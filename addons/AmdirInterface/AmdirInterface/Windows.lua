@@ -91,3 +91,27 @@ A:Module("windows", {
         A:On("ADDON_LOADED", function(_, name) if LATE[name] then All(LATE[name]); LATE[name] = {} end end)
     end,
 })
+
+A:Module("rolls", {
+    name = "Розіграш здобичі", tip = "Вікна «потрібно / не відмовлюсь» можна тягнути мишкою, усі їдуть разом. Угорі екрана наступні стають нижче, внизу - вище.",
+    Enable = function()
+        local first = GroupLootFrame1
+        if not first then return end
+        local m = A:Mover("rolls", "Розіграш здобичі", first:GetWidth(), first:GetHeight(), "TOP", 0, -130)
+        UIPARENT_MANAGED_FRAME_POSITIONS["GroupLootFrame1"] = nil
+        m.OnPlace = function()
+            local _, y = m:GetCenter()
+            local down = (y or 0) > UIParent:GetHeight() / 2
+            local at, to = down and "TOP" or "BOTTOM", down and "BOTTOM" or "TOP"
+            for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
+                local f = _G["GroupLootFrame" .. i]
+                f:ClearAllPoints()
+                if i == 1 then f:SetPoint("CENTER", m) else f:SetPoint(at, _G["GroupLootFrame" .. (i - 1)], to, 0, down and -3 or 3) end
+            end
+        end
+        m:OnPlace()
+        for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
+            A.Grab(_G["GroupLootFrame" .. i], m)
+        end
+    end,
+})

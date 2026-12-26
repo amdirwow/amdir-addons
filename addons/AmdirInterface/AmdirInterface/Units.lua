@@ -245,7 +245,11 @@ local function Style(self, unit)
     if not SIZE[kind] then kind = "raid" end
     local w, h, ph = unpack(SIZE[kind])
     if kind == "raid" and not A.db.raid.mana then ph = 0 end
-    if kind == "player" or kind == "target" then w = db.width end
+    if kind == "player" or kind == "target" then w, h = db.width, db.height; if h < 36 then ph = 5 end
+    elseif kind == "targettarget" or kind == "pet" or kind == "focus" or kind == "focustarget" or kind == "boss" then
+        local k = db.small / 100
+        w, h = math.floor(w * k + 0.5), math.floor(h * k + 0.5)
+    end
     local big, small = kind == "player" or kind == "target", kind == "raid"
     self.kind, self.colors = kind, colors
     self:SetAttribute("initial-width", w)
@@ -339,16 +343,16 @@ local function Style(self, unit)
         n:SetPoint("CENTER")
         self:Tag(n, "[ai:mid]")
     else
-        local v = A.Text(top, big and 13 or 12, C.text, "RIGHT")
+        local v = A.Text(top, big and h >= 36 and 13 or 12, C.text, "RIGHT")
         v:SetPoint("RIGHT", -6, 0)
         self:Tag(v, kind == "player" and "[ai:hpself]" or "[ai:hp]")
         self.hpText = v
-        local n = A.Text(top, big and 14 or 12, C.text)
+        local n = A.Text(top, big and h >= 36 and 14 or 12, C.text)
         n:SetPoint("LEFT", 6, 0)
         n:SetPoint("RIGHT", v, "LEFT", -6, 0)
         n:SetHeight(16)
         self:Tag(n, "[ai:level][ai:long]")
-        if big then
+        if big and h >= 38 then -- на нижчій рамці число мани налазило б на здоров'я
             local m = A.Text(top, 10, C.text, "RIGHT")
             m:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -6, 0)
             self:Tag(m, "[ai:mp]")
@@ -392,25 +396,53 @@ local function Style(self, unit)
 
     -- Аури
     if kind == "target" then
-        self.Debuffs = AuraRow(self, 26, 16, w)
-        self.Debuffs:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 12)
-        self.Buffs = AuraRow(self, 20, 11, w)
-        self.Buffs:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 72)
+        local size = db.auras
+        self.Debuffs = AuraRow(self, size, 16, w)
+        self.Buffs = AuraRow(self, math.floor(size * 0.77 + 0.5), 11, w)
         self.Buffs.showStealableBuffs = true
-        -- бафи опускаються, коли дебафів мало
-        self.Debuffs.PostUpdate = function(d)
-            local rows = math.ceil((d.visibleDebuffs or 0) / 8)
-            self.Buffs:ClearAllPoints()
-            if self.high then self.Buffs:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -30 - rows * 29)
-            else self.Buffs:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 12 + rows * 29) end
+        -- Ефекти впритул до рамки. Під рамкою смуга закляття стає вже після них.
+        local function Tall(d, n)
+            local step = d.size + d.spacing
+            return math.ceil((n or 0) / math.max(1, math.floor(d:GetWidth() / step + 0.5))) * step
         end
+        local pad = (A.CLASS == "ROGUE" or A.CLASS == "DRUID") and 14 or 6
+        self.Stack = function()
+            local d, b = self.Debuffs, self.Buffs
+            local first, second = Tall(d, d.visibleDebuffs), Tall(b, b.visibleBuffs)
+            -- як у стандартній рамці: у своїх спершу бафи, у ворогів дебафи
+            if self.unit and not UnitCanAttack("player", self.unit) then d, b, first, second = b, d, second, first end
+            local at, to, sign, from = "BOTTOMLEFT", "TOPLEFT", 1, pad
+            if self.high then at, to, sign, from = "TOPLEFT", "BOTTOMLEFT", -1, 6 end
+            d:ClearAllPoints(); d:SetPoint(at, self, to, 0, sign * from)
+            b:ClearAllPoints(); b:SetPoint(at, self, to, 0, sign * (from + first))
+            if self.Castbar then
+                self.Castbar.holder:ClearAllPoints()
+                self.Castbar.holder:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, self.high and -6 - first - second or -6)
+            end
+        end
+        self.Debuffs.PostUpdate, self.Buffs.PostUpdate = self.Stack, self.Stack
         if A.CLASS == "ROGUE" or A.CLASS == "DRUID" then
             self.ComboPoints = Pips(self, 5, w, 5)
             for i, b in ipairs(self.ComboPoints) do b:SetStatusBarColor(0.95, 0.35 + i * 0.09, 0.22); b:SetMinMaxValues(0, 1); b:SetValue(1); b.back:Hide() end
         end
     elseif kind == "player" then
-        self.Debuffs = AuraRow(self, 28, 14, w)
-        self.Debuffs:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", 0, 14)
+        self.Debuffs = AuraRow(self, db.auras + 2, 14, w)
+        local pad = (A.CLASS == "DEATHKNIGHT" or A.CLASS == "SHAMAN") and 14 or 6
+        self.Stack = function()
+            local d, y = self.Debuffs, pad
+            if self.high then
+                -- улюбленець стоїть просто під рамкою: ефекти йдуть під нього
+                local pet, bottom = A.units.pet, self:GetBottom()
+                y = -6
+                if pet and bottom and UnitExists("pet") and pet:GetTop() and pet:GetTop() <= bottom + 1 and pet:GetTop() > bottom - 40 and pet:GetLeft() < self:GetRight() and pet:GetRight() > self:GetLeft() then
+                    y = pet:GetBottom() - bottom - 6
+                end
+            end
+            d:ClearAllPoints()
+            d:SetPoint(self.high and "TOPRIGHT" or "BOTTOMRIGHT", self, self.high and "BOTTOMRIGHT" or "TOPRIGHT", 0, y)
+        end
+        self.Debuffs.PostUpdate = self.Stack
+        A:On("UNIT_PET", function(_, unit) if unit == "player" then self.Stack() end end)
         self.Debuffs.initialAnchor, self.Debuffs["growth-x"] = "BOTTOMRIGHT", "LEFT"
         if A.CLASS == "DEATHKNIGHT" then self.Runes = Pips(self, 6, w, 5) end
         if A.CLASS == "SHAMAN" then Totems(self, w) end
@@ -430,8 +462,8 @@ local function Style(self, unit)
     -- Смуги заклять
     if db.castbar then
         if kind == "player" then
-            local c = Castbar(self, 300, 22, true)
-            c:SetPoint("CENTER", A:Mover("castbar", "Закляття", 300, 22, "BOTTOM", 0, 181))
+            local c = Castbar(self, 244, 22, true)
+            c:SetPoint("CENTER", A:Mover("castbar", "Закляття", 244, 22, "BOTTOM", 0, 181))
             local z = self.Castbar:CreateTexture(nil, "ARTWORK")
             z:SetTexture(0.80, 0.25, 0.22, 0.45)
             self.Castbar.SafeZone = z
@@ -453,14 +485,13 @@ local function Flip(f, high)
     if f.high == high or not f.Debuffs then return end
     f.high = high
     local edge = f.unit == "player" and "RIGHT" or "LEFT"
-    local at, to = high and "TOP" or "BOTTOM", high and "BOTTOM" or "TOP"
+    local at = high and "TOP" or "BOTTOM"
     for _, d in ipairs({ f.Debuffs, f.Buffs }) do
         d.initialAnchor, d["growth-y"] = at .. edge, high and "DOWN" or "UP"
-        d:ClearAllPoints()
-        d:SetPoint(at .. edge, f, to .. edge, 0, high and (f.unit == "player" and -42 or -30) or 14)
         d.anchoredIcons = 0
         if d.ForceUpdate then d:ForceUpdate() end
     end
+    f.Stack()
 end
 
 local function Put(unit, key, name, point, x, y)
@@ -487,7 +518,10 @@ A:Module("units", {
         { key = "hpother", type = "choice", text = "Здоров'я цілі, фокуса, босів і групи", list = HP, default = "both", apply = "RefreshUnits" },
         { key = "smooth", type = "switch", text = "Плавні смуги", default = true, reload = true },
         { key = "castbar", type = "switch", text = "Смуги заклять", default = true, reload = true },
-        { key = "width", type = "slider", text = "Ширина гравця й цілі", min = 180, max = 300, step = 10, default = 230, reload = true },
+        { key = "width", type = "slider", text = "Ширина гравця й цілі", min = 120, max = 300, step = 10, default = 230, reload = true },
+        { key = "height", type = "slider", text = "Висота гравця й цілі", min = 24, max = 60, step = 2, default = 44, reload = true },
+        { key = "small", type = "slider", text = "Решта рамок, %", min = 60, max = 120, step = 5, default = 100, reload = true, tip = "Ціль цілі, улюбленець, фокус і боси." },
+        { key = "auras", type = "slider", text = "Іконки ефектів", min = 16, max = 36, step = 1, default = 26, reload = true, tip = "Дебафи біля твоєї рамки й біля цілі. Бафи цілі трохи менші." },
     },
     Enable = function(_, d)
         A.SafeMenu()

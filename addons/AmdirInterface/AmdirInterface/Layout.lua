@@ -124,7 +124,7 @@ function A.Plan()
     end
 
     -- Правий стіс: у кутку, якщо там вільно, інакше над панелями
-    local u = db.units.width
+    local u, uh, k = db.units.width, db.units.height, db.units.small / 100
     local petRight = A.CLASS == "WARLOCK" or A.CLASS == "DEATHKNIGHT" -- у кого є і стійки, і улюбленець; решті вистачить лівого боку
     local room, dockY, dockW = W / 2 - edge.right - 8 - g, g, meterW
     if room >= 230 then dockW = math.min(meterW, room)
@@ -195,35 +195,35 @@ function A.Plan()
     if chatAt == "middle" and chatW / 2 + 305 > W / 2 - g - rw then leftTop = math.max(leftTop, blockTop + 33) end
     local fx = math.min(side + 230, W / 2 - colX - 14 - 85) -- фокус не лізе на бічні панелі
     local high = top + 36 -- усе, що стоїть посередині, має бути вище чату
-    Put("castbar", "cast", 300, 22, "BOTTOM", 0, top + 12)
+    Put("castbar", "cast", 244, 22, "BOTTOM", 0, top + 12)
     if look == "top" then
-        Put("player", "unit", u, 44, "TOPLEFT", 62, -14)
-        Put("target", "unit", u, 44, "TOPLEFT", 86 + u, -14)
-        Put("targettarget", "unit", 126, 28, "TOPLEFT", 148 + 2 * u, -14)
-        Put("pet", "unit", 110, 26, "TOPLEFT", 62, -66)
-        Put("focus", "unit", 170, 36, "TOPLEFT", 148 + 2 * u, -60)
+        Put("player", "unit", u, uh, "TOPLEFT", 62, -14)
+        Put("target", "unit", u, uh, "TOPLEFT", 86 + u, -14)
+        Put("targettarget", "unit", 126 * k, 28 * k, "TOPLEFT", 148 + 2 * u, -14)
+        Put("pet", "unit", 110 * k, 26 * k, "TOPLEFT", 62, -22 - uh)
+        Put("focus", "unit", 170 * k, 36 * k, "TOPLEFT", 148 + 2 * u, -14 - 28 * k - 18)
     elseif look == "near" then
         local x, cy = u / 2 + 170, math.max(-60, high + 74 - H / 2)
-        Put("player", "unit", u, 44, "CENTER", -x, cy)
-        Put("target", "unit", u, 44, "CENTER", x, cy)
-        Put("targettarget", "unit", 126, 28, "CENTER", x + u / 2 - 63, cy - 41)
-        Put("pet", "unit", 110, 26, "CENTER", -x - u / 2 + 55, cy - 41)
-        Put("focus", "unit", 170, 36, "CENTER", math.min(x + u / 2 + 100, W / 2 - colX - 99), cy + 60)
+        Put("player", "unit", u, uh, "CENTER", -x, cy)
+        Put("target", "unit", u, uh, "CENTER", x, cy)
+        Put("targettarget", "unit", 126 * k, 28 * k, "CENTER", x + u / 2 - 63, cy - uh / 2 - 6 - 13 * k)
+        Put("pet", "unit", 110 * k, 26 * k, "CENTER", -x - u / 2 + 55, cy - uh / 2 - 6 - 13 * k)
+        Put("focus", "unit", 170 * k, 36 * k, "CENTER", math.min(x + u / 2 + 100, W / 2 - colX - 99), cy + 60)
         if W / 2 - g - rw < x + u / 2 + 6 then leftTop = math.max(leftTop, H / 2 + cy + 22) end
     else
         -- рамки над правим стосом і над рейдом, якщо стоять в одному стовпчику
         if W / 2 - g - (stacked and 0 or colX + 5) - dockW < side + u / 2 + 6 and base - 35 < dockY + dock then base = dockY + dock + 41 end
-        Put("player", "unit", u, 44, "BOTTOM", -side, base)
-        Put("target", "unit", u, 44, "BOTTOM", side, base)
-        if chatAt == "over" then Put("targettarget", "unit", 126, 28, "BOTTOM", side + u / 2 - 63, base - 35)
-        else Put("targettarget", "unit", 126, 28, "BOTTOM", 0, math.max(base + 8, top + 40)) end
-        Put("pet", "unit", 110, 26, "BOTTOM", -(side + u / 2 - 55), base - 35)
-        Put("focus", "unit", 170, 36, "BOTTOM", fx, fx + 85 > W / 2 + dockX - dockW - 6 and math.max(base + 70, dockY + dock + 8) or base + 70)
+        Put("player", "unit", u, uh, "BOTTOM", -side, base)
+        Put("target", "unit", u, uh, "BOTTOM", side, base)
+        if chatAt == "over" then Put("targettarget", "unit", 126 * k, 28 * k, "BOTTOM", side + u / 2 - 63, base - 35)
+        else Put("targettarget", "unit", 126 * k, 28 * k, "BOTTOM", 0, math.max(base + 8, top + 40)) end
+        Put("pet", "unit", 110 * k, 26 * k, "BOTTOM", -(side + u / 2 - 55), base - 35)
+        Put("focus", "unit", 170 * k, 36 * k, "BOTTOM", fx, fx + 85 > W / 2 + dockX - dockW - 6 and math.max(base + 70, dockY + dock + 8) or base + 70)
         if look == "side" and W / 2 - g - rw < side + u / 2 + 6 then leftTop = math.max(leftTop, base + 44) end
     end
     local free = look == "top" and top + 40 or math.max(high + 10, look == "side" and base + 50 or 0)
     Put("eclipse", "small", 140, 38, "BOTTOM", 0, free + 30)
-    Put("boss", "unit", 180, 38, "RIGHT", -(colX + 14), 200)
+    Put("boss", "unit", 180 * k, 38 * k, "RIGHT", -(colX + 14), 200)
 
     if look == "heal" then Put("raid", "raid", rw, rh, "BOTTOM", 0, math.max(high + 57, base + 52))
     elseif look == "top" then Put("raid", "raid", rw, rh, "TOPLEFT", g, -150)

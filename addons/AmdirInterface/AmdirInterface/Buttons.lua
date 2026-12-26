@@ -25,7 +25,7 @@ local function Square(b)
 end
 
 A:Module("buttons", {
-    name = "Кнопки аддонів", tip = "BTCollector збирає кнопки з мінікарти, а ми показуємо їх рівними комірками під нею.",
+    name = "Кнопки аддонів", tip = "BTCollector збирає кнопки з мінікарти, а ми показуємо їх рівними комірками під нею. Панель можна тягти мишкою за будь-яку кнопку.",
     options = {
         { key = "size", type = "slider", text = "Розмір", min = 18, max = 40, step = 1, default = 24, apply = "RefreshButtons" },
         { key = "columns", type = "slider", text = "Кнопок у ряду", min = 1, max = 12, step = 1, default = 6, apply = "RefreshButtons" },
@@ -48,8 +48,16 @@ A:Module("buttons", {
         local was = { columns = own.columns, buttonSize = own.buttonSize }
         A:On("PLAYER_LOGOUT", function() own.columns, own.buttonSize = was.columns, was.buttonSize end)
 
-        for _, f in ipairs({ panel.dragHandle, panel.resizeTopLeft, panel.resizeTopRight, panel.resizeBottomLeft, panel.resizeBottomRight }) do f:SetAlpha(0); f:EnableMouse(false) end
-        panel:RegisterForDrag()
+        for _, f in ipairs({ panel.resizeTopLeft, panel.resizeTopRight, panel.resizeBottomLeft, panel.resizeBottomRight }) do f:SetAlpha(0); f:EnableMouse(false) end
+        -- ручку видно, коли навести на неї; тягти можна й за самі кнопки
+        local handle = panel.dragHandle
+        A.Grab(panel, m)
+        if handle then
+            A.Grab(handle, m)
+            handle:SetAlpha(0)
+            handle:HookScript("OnEnter", function(f) f:SetAlpha(1) end)
+            handle:HookScript("OnLeave", function(f) f:SetAlpha(0) end)
+        end
         panel:SetBackdrop(nil)
         local back = CreateFrame("Frame", nil, panel)
         back:SetPoint("TOPLEFT", 3, -3); back:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -66,6 +74,7 @@ A:Module("buttons", {
                         slot.amdirSkin = true
                         A.Fill(slot, "BACKGROUND", C.raised):SetAllPoints()
                         Square(b)
+                        if not b:IsProtected() then A.Grab(b, m) end
                         -- лінія поверх іконки, а не під нею
                         local rim = CreateFrame("Frame", nil, b)
                         rim:SetAllPoints(slot)
@@ -75,6 +84,7 @@ A:Module("buttons", {
                     end
                 end
             end
+            if m.pulled then return end
             db.rows = panel:IsShown() and math.max(1, math.ceil(n / db.columns)) or 0
             panel:ClearAllPoints()
             panel:SetPoint("TOPRIGHT", m, "TOPRIGHT", 7, 5) -- у нього власні поля, вирівнюємо самі комірки

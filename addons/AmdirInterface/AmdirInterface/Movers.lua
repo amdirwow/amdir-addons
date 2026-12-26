@@ -39,6 +39,24 @@ local function Save(m)
 end
 A.SaveMover = Save
 
+-- Елемент можна тягти просто за нього самого, без «Рухати елементи».
+function A.Grab(f, m)
+    m:SetMovable(true)
+    m:SetClampedToScreen(true)
+    local function Drop()
+        if m.pulled ~= f then return end
+        m.pulled = nil
+        m:StopMovingOrSizing()
+        m:SetUserPlaced(false)
+        Save(m)
+    end
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function() if not (InCombatLockdown() and m:IsProtected()) then m.pulled = f; m:StartMoving() end end)
+    f:SetScript("OnDragStop", Drop)
+    if not f.amdirGrab then f.amdirGrab = true; f:HookScript("OnHide", Drop) end
+end
+
 -- Прилипання: краї й середини сусідів та екрана. Shift - без нього.
 local NEAR, GAP = 8, 3
 local guide = {}
