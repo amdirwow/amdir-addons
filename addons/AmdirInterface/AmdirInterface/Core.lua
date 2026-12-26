@@ -270,6 +270,7 @@ A:On("PLAYER_LOGIN", function()
         A.Print("працює ElvUI. Два інтерфейси разом не живуть: вимкни один з них.")
         return
     end
+    A.LoadMeter()
     A.plan = A.Plan()
     for _, m in ipairs(A.order) do
         m.rival = A:Rival(m)

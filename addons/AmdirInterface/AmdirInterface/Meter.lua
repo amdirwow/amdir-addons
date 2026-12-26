@@ -1,16 +1,23 @@
--- Amdir Interface: лічильник Skada як частина інтерфейсу. Її власних налаштувань не переписуємо: вимкнув модуль - вона така, як була.
+-- Amdir Interface: лічильник бою. Сам рахунок - Skada з теки AmdirInterface_Skada (збирає tools/embed_skada.py), вантажиться лише коли модуль увімкнений.
 local _, A = ...
 local C = A.C
 
-function A.MeterOn() return A.db.on.meter and A.db.meter.place and IsAddOnLoaded("Skada") and Skada and true or false end
+local OWN = "AmdirInterface_Skada"
+-- Кличемо до розставлення: йому треба знати, чи є лічильник.
+function A.LoadMeter()
+    if not A.db.on.meter or IsAddOnLoaded("Skada") then return end
+    EnableAddOn(OWN)
+    LoadAddOn(OWN)
+end
+function A.MeterOn() return A.db.on.meter and A.db.meter.place and IsAddOnLoaded(OWN) and Skada and true or false end
 
 A:Module("meter", {
-    name = "Лічильник Skada", tip = "Вікно Skada в нашому вигляді й на своєму місці, навпроти чату. Самі дані й меню - її власні.",
+    name = "Лічильник", tip = "Шкода, зцілення, бос, смерті й решта вкладками в одному вікні. Усередині - Skada, її меню під шестернею.", rivals = { "Skada" },
     options = {
-        { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Вимкни, щоб лишити вікно там, де його поставила Skada." },
+        { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Вимкни, щоб поставити вікно самому." },
         { key = "tabs", type = "switch", text = "Вкладки над вікном", default = true, reload = true, tip = "Шкода, лікування, бос, смерті й решта в одному вікні. Наведи на вкладку - побачиш перші рядки, не перемикаючи." },
         { key = "same", type = "switch", text = "Розмір як у чату", default = true, reload = true },
-        { key = "pair", type = "switch", text = "Друге вікно поруч", default = false, reload = true, tip = "Якщо в Skada є друге вікно, обидва поділять місце навпіл. Створити його можна в меню Skada." },
+        { key = "pair", type = "switch", text = "Друге вікно поруч", default = false, reload = true, tip = "Якщо в лічильнику є друге вікно, обидва поділять місце навпіл. Створити його можна в меню лічильника." },
         { key = "w", type = "slider", text = "Ширина", min = 200, max = 640, step = 10, default = 340, reload = true },
         { key = "h", type = "slider", text = "Висота", min = 80, max = 420, step = 10, default = 140, reload = true },
         { key = "row", type = "slider", text = "Висота рядка", min = 12, max = 28, step = 1, default = 17, apply = "RefreshMeter" },
@@ -18,14 +25,13 @@ A:Module("meter", {
         { key = "back", type = "slider", text = "Тло, %", min = 0, max = 100, step = 5, default = 70, apply = "RefreshMeter" },
     },
     Page = function(p, y, w)
-        if not IsAddOnLoaded("Skada") then
-            local t = A.Text(p, 12, C.brass)
-            t:SetPoint("TOPLEFT", 0, y); t:SetWidth(w)
-            t:SetText("Skada не встановлена або вимкнена. Її можна поставити просто в грі: Esc, Аддони.")
-        end
+        if A.modules.meter.rival or not A.db.on.meter or Skada then return end
+        local t = A.Text(p, 12, C.brass)
+        t:SetPoint("TOPLEFT", 0, y); t:SetWidth(w)
+        t:SetText("Лічильник не запустився: поруч з текою AmdirInterface має лежати AmdirInterface_Skada.")
     end,
     Enable = function(_, db)
-        if not IsAddOnLoaded("Skada") or not Skada then return end
+        if not Skada then return end
         local display = Skada:GetModule("BarDisplay", true) or Skada:GetModule("Bar Display", true) -- назва різна в різних версіях
         if not display then return end
         local m

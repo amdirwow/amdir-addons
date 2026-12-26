@@ -192,4 +192,9 @@ function A.MeterTabs(win, m)
     end
     f.set:SetWidth(54); f.set:ClearAllPoints(); f.set:SetPoint("RIGHT", -2, 0)
     f:Show(); f.Paint()
+    -- нове вікно Skada відкриває списком режимів: одразу показуємо першу вкладку
+    if not win.amdirSeen then
+        win.amdirSeen = true
+        if not win.selectedmode and not win.db.mode and list[1] then A.MeterTab(win, list[1].tab.id); f.Paint() end
+    end
 end

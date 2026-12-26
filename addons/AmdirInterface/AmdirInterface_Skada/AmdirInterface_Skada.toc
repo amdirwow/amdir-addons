@@ -1,0 +1,16 @@
+## Interface: 30300
+## Title: Amdir Interface: лічильник
+## Notes: Лічильник бою Skada у складі Amdir Interface. Вмикається в /ai, Лічильник.
+## Author: Kader (bkader#5341)
+## Version: 1.8.87
+## X-Credits: Zarnivoop
+## X-License: MIT/X
+## LoadOnDemand: 1
+## Dependencies: AmdirInterface
+## SavedVariables: SkadaDB
+## SavedVariablesPerCharacter: SkadaCharDB
+
+Libs\Load.xml
+Locales\Load.xml
+Core\Load.xml
+Modules\Load.xml
