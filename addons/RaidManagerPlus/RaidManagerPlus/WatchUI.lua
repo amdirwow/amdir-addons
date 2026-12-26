@@ -23,6 +23,42 @@ local function SpellButton(parent, s, size, click, isOn)
     return b
 end
 
+-- Повзунок 0-100%: тягнути, клацати по смузі або крутити коліщатко.
+local function Slider(parent, w, text, get, set)
+    local f = CreateFrame("Frame", nil, parent)
+    Size(f, w, 24)
+    local label, num = Text(f, 12), Text(f, 12, C.mute, "RIGHT")
+    label:SetPoint("LEFT")
+    label:SetText(text)
+    num:SetPoint("RIGHT")
+    local track = CreateFrame("Button", nil, f)
+    Size(track, w - 150, 18)
+    track:SetPoint("RIGHT", -42, 0)
+    local line = Fill(track, "BACKGROUND", C.line)
+    line:SetPoint("LEFT"); line:SetPoint("RIGHT"); line:SetHeight(4)
+    local full = Fill(track, "BORDER", C.brass)
+    full:SetPoint("LEFT"); full:SetHeight(4)
+    local knob = Fill(track, "ARTWORK", C.text)
+    Size(knob, 8, 16)
+    function f:Draw()
+        local v = get()
+        local x = v * (track:GetWidth() - 8)
+        knob:SetPoint("LEFT", x, 0)
+        full:SetWidth(math.max(1, x))
+        num:SetText(math.floor(v * 100 + 0.5) .. "%")
+    end
+    local function Put(v) set(math.max(0, math.min(1, math.floor(v * 20 + 0.5) / 20))); f:Draw() end
+    local function Follow(self)
+        if not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil) return end
+        Put((GetCursorPosition() / self:GetEffectiveScale() - self:GetLeft() - 4) / (self:GetWidth() - 8))
+    end
+    track:SetScript("OnMouseDown", function(self) self:SetScript("OnUpdate", Follow) end)
+    track:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+    track:EnableMouseWheel(true)
+    track:SetScript("OnMouseWheel", function(_, d) Put(get() + d * 0.05) end)
+    return f
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Вкладка "Бій"
 
@@ -83,6 +119,9 @@ local function BuildBattle()
         end
     end
 
+    p.back = Slider(p, 274, "Фон панелі", function() return w.back end, function(v) w.back = v; R:DrawPanel() end)
+    p.back:SetPoint("TOPLEFT", 0, y - 108)
+
     local X = LEFT + 22
     Head(p, "ЖУРНАЛ БОЮ", X, 0)
     local box = CreateFrame("Frame", nil, p)
@@ -125,7 +164,7 @@ local function DrawBattle()
         for _, b in ipairs(row.icons) do b:Draw() end
     end
     for _, b in ipairs(p.panel) do b:Draw() end
-    p.lead:Draw(); p.combat:Draw(); p.show:Draw(); p.lock:Draw()
+    p.lead:Draw(); p.combat:Draw(); p.show:Draw(); p.lock:Draw(); p.back:Draw()
     R:DrawLog()
     R:DrawPanel()
 end
@@ -234,7 +273,8 @@ local function CreateLine(i)
     local b = CreateFrame("Button", nil, panel)
     Size(b, 158, ROW - 1)
     b:SetPoint("TOPLEFT", 1 + math.floor((i - 1) / COLUMN) * 160, -19 - ((i - 1) % COLUMN) * ROW)
-    Fill(b, "BACKGROUND", C.ink, 0.6):SetAllPoints()
+    b.back = Fill(b, "BACKGROUND", C.ink)
+    b.back:SetAllPoints()
     b.bar = Fill(b, "BORDER", C.raised)
     b.bar:SetPoint("TOPLEFT", ROW, 0)
     b.bar:SetPoint("BOTTOMLEFT", ROW, 0)
@@ -266,7 +306,8 @@ local function CreatePanel()
     local head = CreateFrame("Button", nil, panel)
     head:SetPoint("TOPLEFT")
     Size(head, 160, 18)
-    Fill(head, "BACKGROUND", C.panel, 0.85):SetAllPoints()
+    panel.back = Fill(head, "BACKGROUND", C.panel)
+    panel.back:SetAllPoints()
     local t = Text(head, 11, C.brass)
     t:SetPoint("LEFT", 5, 0)
     t:SetText("Відновлення")
@@ -290,6 +331,8 @@ function R:DrawPanel()
     if #rows == 0 then if panel then panel:Hide() end return end
     if not panel then CreatePanel() end
     panel:Show()
+    local back = self.db.watch.back
+    panel.back:SetAlpha(0.85 * back)
     local n = math.min(#rows, MAX)
     for i = 1, math.max(n, #lines) do
         local r, b = rows[i], lines[i]
@@ -301,7 +344,8 @@ function R:DrawPanel()
             b.icon:SetDesaturated(r.left > 0 or r.state ~= nil)
             b.name:SetText(r.name)
             b.name:SetTextColor(0.45 + cr * 0.55, 0.45 + cg * 0.55, 0.45 + cb * 0.55, r.state and 0.5 or 1)
-            b.bar:SetTexture(cr, cg, cb, r.left > 0 and 0.14 or 0.26)
+            b.bar:SetTexture(cr, cg, cb, (r.left > 0 and 0.14 or 0.26) * back)
+            b.back:SetAlpha(0.6 * back)
             b.bar:SetWidth(math.max(1, (158 - ROW) * (1 - r.left / math.max(r.left, r.spell.cd))))
             local t, c = "готово", C.green
             if r.state == "off" then t, c = "оф", C.mute elseif r.state == "dead" then t, c = r.left > 0 and R.Clock(r.left) or "мертв.", C.red elseif r.left > 0 then t, c = R.Clock(r.left), C.text end

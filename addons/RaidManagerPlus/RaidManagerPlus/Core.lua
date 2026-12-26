@@ -2,7 +2,7 @@
 local _, R = ...
 RaidManagerPlus = R
 
-R.version = "2.1.0"
+R.version = "2.1.1"
 local PREFIX = "RRMPLUS"
 
 -- Порядок ролей - це й порядок у групах: танки, мілі, рендж, хіли.
