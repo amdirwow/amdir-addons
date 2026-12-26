@@ -1,0 +1,109 @@
+-- Amdir Interface: лічильник Skada як частина інтерфейсу. Її власних налаштувань не переписуємо: вимкнув модуль - вона така, як була.
+local _, A = ...
+local C = A.C
+
+function A.MeterOn() return A.db.on.meter and A.db.meter.place and IsAddOnLoaded("Skada") and Skada and true or false end
+
+A:Module("meter", {
+    name = "Лічильник Skada", tip = "Вікно Skada в нашому вигляді й на своєму місці, навпроти чату. Самі дані й меню - її власні.",
+    options = {
+        { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Вимкни, щоб лишити вікно там, де його поставила Skada." },
+        { key = "tabs", type = "switch", text = "Вкладки над вікном", default = true, reload = true, tip = "Шкода, лікування, бос, смерті й решта в одному вікні. Наведи на вкладку - побачиш перші рядки, не перемикаючи." },
+        { key = "same", type = "switch", text = "Розмір як у чату", default = true, reload = true },
+        { key = "pair", type = "switch", text = "Друге вікно поруч", default = false, reload = true, tip = "Якщо в Skada є друге вікно, обидва поділять місце навпіл. Створити його можна в меню Skada." },
+        { key = "w", type = "slider", text = "Ширина", min = 200, max = 640, step = 10, default = 340, reload = true },
+        { key = "h", type = "slider", text = "Висота", min = 80, max = 420, step = 10, default = 140, reload = true },
+        { key = "row", type = "slider", text = "Висота рядка", min = 12, max = 28, step = 1, default = 17, apply = "RefreshMeter" },
+        { key = "font", type = "slider", text = "Розмір шрифту", min = 9, max = 18, step = 1, default = 12, apply = "RefreshMeter" },
+        { key = "back", type = "slider", text = "Тло, %", min = 0, max = 100, step = 5, default = 70, apply = "RefreshMeter" },
+    },
+    Page = function(p, y, w)
+        if not IsAddOnLoaded("Skada") then
+            local t = A.Text(p, 12, C.brass)
+            t:SetPoint("TOPLEFT", 0, y); t:SetWidth(w)
+            t:SetText("Skada не встановлена або вимкнена. Її можна поставити просто в грі: Esc, Аддони.")
+        end
+    end,
+    Enable = function(_, db)
+        if not IsAddOnLoaded("Skada") or not Skada then return end
+        local display = Skada:GetModule("BarDisplay", true) or Skada:GetModule("Bar Display", true) -- назва різна в різних версіях
+        if not display then return end
+        local m
+        if db.place then
+            local r = A.plan.meter
+            m = A:Mover("meter", "Skada", r.w, r.h, "BOTTOMRIGHT", -6, 30)
+            A.meterMover = m
+        end
+
+        -- колір смуг підставляємо лише на час гри, у налаштування Skada він не потрапляє
+        local CALM, colors = { r = 0.33, g = 0.26, b = 0.13, a = 1 }, {}
+        A:On("PLAYER_LOGOUT", function() for p, was in pairs(colors) do p.barcolor = was or nil end end)
+
+        local function Skin(win)
+            local g = win.bargroup
+            if not g or not win.db or win.db.display ~= "bar" then return end
+            local index
+            for i, v in ipairs(Skada:GetWindows()) do if v == win then index = i end end
+            if not g.amdirPanel then
+                local f = CreateFrame("Frame", nil, g)
+                f:SetAllPoints(g)
+                A.Panel(f, 1)
+                f.head = A.Fill(f, "BORDER", C.raised, 0.55)
+                f.head:SetAllPoints(g.button)
+                g.amdirPanel = f
+                -- кольори класів трохи темніші, щоб написи читались і на білому, і на жовтому
+                local wait = 1
+                f:SetScript("OnUpdate", function(_, e)
+                    wait = wait + e
+                    if wait < 0.3 then return end
+                    wait = 0
+                    for _, bar in pairs(g:GetBars() or {}) do
+                        local t = bar.fg or bar.texture
+                        if type(t) == "table" and t.SetAlpha then t:SetAlpha(0.62) end
+                        for _, k in ipairs({ "label", "timerLabel" }) do if bar[k] and bar[k].SetShadowOffset then bar[k]:SetShadowOffset(1, -1); bar[k]:SetShadowColor(0, 0, 0, 1) end end
+                    end
+                end)
+            end
+            local f, a = g.amdirPanel, db.back / 100
+            f:SetFrameLevel(math.max(0, g:GetFrameLevel() - 1))
+            f.bg:SetAlpha(a); f.shadow:SetAlpha(a); f.head:SetAlpha(a)
+            f:SetEdge(C.line, db.back > 0 and 1 or 0)
+            g:SetBackdrop(nil); g.button:SetBackdrop(nil)
+            for _, t in ipairs({ g, g.button }) do if t.borderFrame then t.borderFrame:SetBackdrop(nil) end end
+            g:SetTexture(A.BAR)
+            g:SetBarBackgroundColor(C.panel[1], C.panel[2], C.panel[3], 0.55 * a)
+            g:SetFont(A.TEXT, db.font, "", A.TEXT, db.font, "")
+            -- смуги без кольору класу (список режимів, закляття) - у наш латунний тон, а не сині
+            local p = win.db
+            if p.barcolor ~= CALM then colors[p] = p.barcolor or false; p.barcolor = CALM end
+            if g.UnsetAllColors then g:UnsetAllColors(); g:SetColorAt(0, CALM.r, CALM.g, CALM.b, 1) elseif g.SetColor then g:SetColor(CALM.r, CALM.g, CALM.b, 1) end
+            g:SetSpacing(1)
+            g:SetBarHeight(db.row)
+            g.button:SetHeight(22)
+            local title = g.TitleFont or _G["TitleFont" .. win.db.name]
+            if title then title:SetFont(A.TEXT, 12); title:SetTextColor(1, 0.86, 0.52); title:SetShadowOffset(1, -1); title:SetShadowColor(0, 0, 0, 0.9) end
+            local pair = db.pair and #Skada:GetWindows() > 1
+            if m and (index == 1 or pair and index == 2) then
+                local w = pair and (m:GetWidth() - 3) / 2 or m:GetWidth()
+                g:SetScale(1)
+                g:Lock() -- рухає його наш тримач
+                -- кнопки розміру й розтягування лягали на вкладки
+                for _, f in ipairs({ "SetDisableResize", "SetDisableStretch" }) do if g[f] then g[f](g, true) end end
+                if g.SetEnableStretch then g:SetEnableStretch(false) end
+                local tabs = db.tabs and A.TABS_H or 0
+                g:SetWidth(w); g:SetHeight(m:GetHeight() - tabs); g:SetLength(w)
+                g:ClearAllPoints()
+                g:SetPoint(index == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT", m)
+                if db.tabs then A.MeterTabs(win, w) elseif g.amdirTabs then g.amdirTabs:Hide() end
+            end
+            if g.GuessMaxBars and g.SortBars then local n = g:GuessMaxBars(); if n then g:SetMaxBars(n) end; g:SortBars() end
+        end
+        hooksecurefunc(display, "ApplySettings", function(_, win) if win then Skin(win) end end)
+        function A.RefreshMeter() for _, win in ipairs(Skada:GetWindows()) do Skin(win) end end
+        A.RefreshMeter()
+        A.After("meter", 1, A.RefreshMeter) -- Skada домальовує вікна трохи пізніше
+    end,
+})
+for _, t in ipairs(A.METER_TABS) do
+    tinsert(A.modules.meter.options, { key = "tab_" .. t.id, type = "switch", text = "Вкладка: " .. A.Lower(t.text), default = t.on or false, apply = "RefreshMeter", tip = t.tip })
+end

@@ -1,0 +1,384 @@
+-- Amdir Interface: панелі дій. Кнопки лишаються ігрові (закляття, макроси й призначені клавіші на своїх місцях),
+-- нове тут - самі панелі та вигляд.
+local _, A = ...
+local C = A.C
+local db
+
+local function Skin(b)
+    if not b or b.amdirSkin then return end
+    b.amdirSkin = true
+    local name = b:GetName()
+    local icon, normal, hotkey, count, macro, border = _G[name .. "Icon"], _G[name .. "NormalTexture"] or b:GetNormalTexture(), _G[name .. "HotKey"], _G[name .. "Count"], _G[name .. "Name"], _G[name .. "Border"]
+    local bg = CreateFrame("Frame", nil, b)
+    bg:SetAllPoints()
+    bg:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
+    A.Fill(bg, "BACKGROUND", C.ink, 0.82):SetAllPoints()
+    A.Shadow(bg, 4, 0.55)
+    b.back = bg
+    if icon then
+        A.Crop(icon)
+        icon:ClearAllPoints()
+        icon:SetAllPoints()
+        icon:SetDrawLayer("BORDER")
+        local gloss = b:CreateTexture(nil, "ARTWORK")
+        gloss:SetAllPoints()
+        gloss:SetTexture(A.GLOSS)
+    end
+    A.Edge(b, C.black, 1, 1, "OVERLAY")
+    if normal then normal:SetTexture(nil); normal:SetAlpha(0) end
+    b.amdirNormal = normal
+    for _, get in ipairs({ "GetPushedTexture", "GetHighlightTexture", "GetCheckedTexture" }) do
+        local t = b[get] and b[get](b)
+        if t then
+            t:SetAllPoints()
+            if get == "GetPushedTexture" then t:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.35)
+            elseif get == "GetHighlightTexture" then t:SetTexture(1, 1, 1, 0.16)
+            else t:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.42); t:SetBlendMode("ADD") end
+        end
+    end
+    if hotkey then
+        hotkey:SetFont(A.TEXT, 11, "OUTLINE")
+        hotkey:ClearAllPoints()
+        hotkey:SetPoint("TOPRIGHT", 0, -2)
+        hotkey:SetWidth(0)
+        if not db.keys then hotkey:SetAlpha(0) end
+    end
+    if count then count:SetFont(A.TEXT, 12, "OUTLINE"); count:ClearAllPoints(); count:SetPoint("BOTTOMRIGHT", 0, 1) end
+    if macro then
+        macro:SetFont(A.TEXT, 9, "OUTLINE"); macro:ClearAllPoints(); macro:SetPoint("BOTTOM", 0, 1); macro:SetWidth(b:GetWidth() + 2); macro:SetHeight(10)
+        if not db.macros then macro:SetAlpha(0) end
+    end
+    if border then
+        border:ClearAllPoints(); border:SetAllPoints(); border:SetTexture(1, 1, 1, 0.45); border:SetBlendMode("BLEND")
+    end
+    local flash, cd, auto = _G[name .. "Flash"], _G[name .. "Cooldown"], _G[name .. "AutoCastable"]
+    if flash then flash:SetTexture(0.9, 0.2, 0.15, 0.4); flash:SetAllPoints() end
+    if cd then cd:ClearAllPoints(); cd:SetAllPoints() end
+    if auto then auto:ClearAllPoints(); auto:SetPoint("TOPLEFT", -12, 12); auto:SetPoint("BOTTOMRIGHT", 12, -12) end
+end
+A.SkinButton = Skin
+
+-- "Shift-Мышь 4" на кнопці не вміщується.
+local MODS = { SHIFT = "S", CTRL = "C", ALT = "A" }
+local KEYS = {
+    BUTTON3 = "M3", BUTTON4 = "M4", BUTTON5 = "M5", MOUSEWHEELUP = "К+", MOUSEWHEELDOWN = "К-", SPACE = "Пр", INSERT = "Ins", DELETE = "Del", HOME = "Hm", END = "End",
+    PAGEUP = "PU", PAGEDOWN = "PD", NUMPADPLUS = "N+", NUMPADMINUS = "N-", NUMPADMULTIPLY = "N*", NUMPADDIVIDE = "N/", NUMPADDECIMAL = "N.", CAPSLOCK = "Cp", BACKSPACE = "Bs", TAB = "Tab",
+}
+function A.ShortKey(key)
+    if not key then return "" end
+    local mods = ""
+    for mod, letter in pairs(MODS) do
+        if key:find(mod .. "-", 1, true) then mods = mods .. letter; key = key:gsub(mod .. "%-", "") end
+    end
+    return mods .. (KEYS[key] or key:gsub("NUMPAD", "N"):gsub("BUTTON", "M"))
+end
+
+local bars, BIND = {}, {
+    ActionButton = "ACTIONBUTTON", MultiBarBottomLeftButton = "MULTIACTIONBAR1BUTTON", MultiBarBottomRightButton = "MULTIACTIONBAR2BUTTON", MultiBarRightButton = "MULTIACTIONBAR3BUTTON",
+    MultiBarLeftButton = "MULTIACTIONBAR4BUTTON", PetActionButton = "BONUSACTIONBUTTON", ShapeshiftButton = "SHAPESHIFTBUTTON",
+}
+
+-- Команда, на яку призначають клавішу цієї кнопки.
+function A.Command(bar, i) return BIND[bar.prefix] and BIND[bar.prefix] .. i or "CLICK " .. bar.prefix .. i .. ":LeftButton" end
+A.bars = bars
+
+-- Клавіші натискають саме ті кнопки, які видно, хоч би яку панель гра вважала поточною.
+local function Rebind()
+    for _, bar in ipairs(bars) do
+        ClearOverrideBindings(bar)
+        for i, b in ipairs(bar.buttons) do
+            local keys = { GetBindingKey(A.Command(bar, i)) }
+            if BIND[bar.prefix] then for _, key in ipairs(keys) do SetOverrideBindingClick(bar, false, key, b:GetName(), "LeftButton") end end
+            local hotkey = _G[b:GetName() .. "HotKey"]
+            if hotkey then
+                hotkey:SetText(keys[1] and A.ShortKey(keys[1]) or "")
+                if keys[1] then hotkey:Show() else hotkey:Hide() end
+            end
+        end
+    end
+end
+
+local function Arrange(bar, size, columns)
+    for i, b in ipairs(bar.buttons) do
+        b:SetWidth(size); b:SetHeight(size)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", bar, "TOPLEFT", ((i - 1) % columns) * (size + 3), -math.floor((i - 1) / columns) * (size + 3))
+    end
+end
+
+local function Fade(bar)
+    bar:SetAlpha(0)
+    local function In() bar:SetAlpha(1) end
+    local function Out() if not MouseIsOver(bar) then bar:SetAlpha(0) end end
+    bar:EnableMouse(true)
+    bar:SetScript("OnEnter", In); bar:SetScript("OnLeave", Out)
+    for _, b in ipairs(bar.buttons) do b:HookScript("OnEnter", In); b:HookScript("OnLeave", Out) end
+end
+
+-- Порожні комірки показуємо й ховаємо самі: гра після кожного входу ховає їх за власним налаштуванням.
+local slots = {}
+local function Grid(drag)
+    for _, bar in ipairs(slots) do
+        for _, b in ipairs(bar.buttons) do
+            if drag or db.empty or bar.page == nil or HasAction(b.action) then b:Show() else b:Hide() end
+        end
+    end
+end
+
+local function Bar(key, name, prefix, n, size, columns, visible, page, own)
+    local w, h = columns * (size + 3) - 3, math.ceil(n / columns) * (size + 3) - 3
+    local bar = CreateFrame("Frame", "AmdirInterfaceBar_" .. key, UIParent, "SecureHandlerStateTemplate")
+    bar:SetWidth(w); bar:SetHeight(h)
+    bar:SetPoint("CENTER", A:Mover("bar_" .. key, name, w, h))
+    bar.prefix, bar.buttons, bar.page = prefix, {}, type(page) == "number" and page or nil
+    for i = 1, n do
+        local b = _G[prefix .. i]
+        if own then
+            b = b or CreateFrame("CheckButton", prefix .. i, bar, "ActionBarButtonTemplate")
+            b:SetID(i)
+        end
+        bar.buttons[i] = b
+        b:SetParent(bar)
+        bar:SetFrameRef("b" .. i, b)
+        Skin(b)
+        if page then b:SetAttribute("statehidden", true); b:SetAttribute("showgrid", 100) end
+        if db.down then b:RegisterForClicks("AnyDown") end
+    end
+    Arrange(bar, size, columns)
+    if page then
+        if type(page) == "string" then
+            bar:SetAttribute("_onstate-page", [[ self:SetAttribute("actionpage", tonumber(newstate)); control:ChildUpdate("page", newstate) ]])
+            for _, b in ipairs(bar.buttons) do b:SetAttribute("_childupdate-page", [[ self:SetAttribute("actionpage", tonumber(message)) ]]) end
+            RegisterStateDriver(bar, "page", page)
+        else
+            bar:SetAttribute("actionpage", page)
+            for _, b in ipairs(bar.buttons) do b:SetAttribute("actionpage", page) end
+        end
+        slots[#slots + 1] = bar
+    end
+    RegisterStateDriver(bar, "visibility", visible)
+    bars[#bars + 1] = bar
+    return bar
+end
+
+---------------------------------------------------------------------------------------------------
+-- Дальність: іконка червоніє цілком, а не лише підпис клавіші
+
+local function Tint(b)
+    if not b.amdirSkin or not b.action then return end
+    local icon = _G[b:GetName() .. "Icon"]
+    if IsActionInRange(b.action) == 0 then icon:SetVertexColor(0.85, 0.22, 0.18)
+    else
+        local ok, mana = IsUsableAction(b.action)
+        if ok then icon:SetVertexColor(1, 1, 1) elseif mana then icon:SetVertexColor(0.35, 0.45, 0.95) else icon:SetVertexColor(0.38, 0.38, 0.40) end
+    end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Мікроменю
+
+-- Мікроменю: рівна стрічка іконок. У спокої приглушені, під мишкою й коли вікно відкрите - кольорові.
+local I = "Interface\\Icons\\"
+local MICRO = {
+    { "CharacterMicroButton" }, { "SpellbookMicroButton", I .. "INV_Misc_Book_09" }, { "TalentMicroButton", I .. "Ability_Marksmanship" }, { "AchievementMicroButton", I .. "Achievement_Level_80" },
+    { "QuestLogMicroButton", I .. "INV_Scroll_03" }, { "SocialsMicroButton", I .. "INV_Letter_15" }, { "PVPMicroButton" }, { "LFDMicroButton", I .. "INV_Misc_GroupNeedMore" },
+    { "AmdirCollectionsMicroButton", I .. "Ability_Mount_RidingHorse" }, { "MainMenuMicroButton", I .. "INV_Gizmo_02" }, { "HelpMicroButton", I .. "INV_Misc_QuestionMark" },
+}
+local micro
+local function PaintMicro(b)
+    local open, dead = b:GetButtonState() == "PUSHED", b:IsEnabled() ~= 1
+    local live = (open or b.amdirOver) and not dead
+    if b.amdirIcon then
+        b.amdirIcon:SetDesaturated(not live)
+        b.amdirIcon:SetVertexColor(live and 1 or 0.72, live and 1 or 0.74, live and 1 or 0.80)
+        b.amdirIcon:SetAlpha(dead and 0.3 or 1)
+    end
+    b.amdirRim:SetEdge(live and C.brass or C.black)
+end
+local function LayoutMicro()
+    local list = {}
+    for _, v in ipairs(MICRO) do if _G[v[1]] then list[#list + 1] = v end end
+    local w, h = micro:GetWidth(), micro:GetHeight()
+    local each = (w - (#list - 1) * 3) / #list
+    for i, v in ipairs(list) do
+        local name = v[1]
+        local b = _G[name]
+        if b:GetParent() ~= micro then b:SetParent(micro) end
+        b.__AmdirPosition = name == "AmdirCollectionsMicroButton" and LayoutMicro or nil
+        b:ClearAllPoints()
+        b:SetWidth(each); b:SetHeight(h)
+        b:SetHitRectInsets(0, 0, 0, 0)
+        b:SetPoint("LEFT", (i - 1) * (each + 3), 0)
+        b:Show()
+        for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+            local t = b[get](b)
+            if t then t:SetAlpha(0) end
+        end
+        if not b.amdirSkin then
+            b.amdirSkin = true
+            local hl = b:GetHighlightTexture()
+            if hl then hl:SetTexture(1, 1, 1, 0.10); hl:ClearAllPoints(); hl:SetAllPoints() end
+            A.Fill(b, "BACKGROUND", C.raised):SetAllPoints()
+            local icon
+            if name == "CharacterMicroButton" then icon = MicroButtonPortrait
+            elseif name == "PVPMicroButton" then
+                icon = b:CreateTexture(nil, "ARTWORK")
+                icon:SetTexture(I .. (UnitFactionGroup("player") == "Horde" and "INV_BannerPVP_01" or "INV_BannerPVP_02"))
+                if PVPMicroButtonTexture then PVPMicroButtonTexture:SetAlpha(0) end
+            else icon = b:CreateTexture(nil, "ARTWORK"); icon:SetTexture(v[2]) end
+            b.amdirIcon = icon
+            local rim = CreateFrame("Frame", nil, b)
+            rim:SetAllPoints()
+            A.Edge(rim, C.black, 1, 1, "OVERLAY")
+            A.Shadow(rim, 4, 0.55)
+            b.amdirRim = rim
+            b:HookScript("OnEnter", function(f) f.amdirOver = true; PaintMicro(f) end)
+            b:HookScript("OnLeave", function(f) f.amdirOver = nil; PaintMicro(f) end)
+        end
+        -- комірка ширша, ніж висока: беремо середину іконки, а не сплющуємо її
+        local icon, cut = b.amdirIcon, 0.42 * math.min(1, h / each)
+        local across = 0.42 * math.min(1, each / h)
+        icon:ClearAllPoints(); icon:SetAllPoints(b)
+        icon:SetTexCoord(0.5 - across, 0.5 + across, 0.5 - cut, 0.5 + cut)
+        PaintMicro(b)
+    end
+end
+
+---------------------------------------------------------------------------------------------------
+
+A:Module("bars", {
+    name = "Панелі дій", tip = "До десяти панелей, улюбленець, стійки, мікроменю. Твої закляття й клавіші лишаються на місцях.",
+    rivals = { "Bartender4", "Dominos", "Macaroon", "RazerNaga" },
+    options = {
+        { key = "low", type = "slider", text = "Відступ від низу", min = 0, max = 60, step = 1, default = 4, reload = true, tip = "0 - панелі, чат і меню лежать на самому краю екрана." },
+        { key = "count", default = 5 }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
+        { key = "fade", type = "switch", text = "Стовпчики праворуч лише під мишкою", default = false, reload = true },
+        { key = "empty", type = "switch", text = "Порожні комірки", default = true, reload = true, tip = "Показувати комірки, в які ще нічого не покладено. Нижній ряд видно завжди." },
+        { key = "keys", type = "switch", text = "Підписи клавіш", default = true, reload = true },
+        { key = "macros", type = "switch", text = "Назви макросів", default = false, reload = true },
+        { key = "down", type = "switch", text = "Спрацьовувати на натисканні", default = false, reload = true, tip = "Закляття йде, щойно клавішу натиснуто, а не коли відпущено." },
+    },
+    Page = function(p, y, w, Changed) A.BarsPage(p, y, w, Changed) end,
+    Enable = function(_, d)
+        db = d
+        -- Прибрати ігрове полотно
+        for _, name in ipairs({ "MainMenuBar", "BonusActionBarFrame", "VehicleMenuBar", "ShapeshiftBarFrame", "PetActionBarFrame", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft" }) do
+            _G[name]:SetParent(A.Hidden)
+        end
+        MainMenuBar:UnregisterAllEvents()
+        MainMenuBar:RegisterEvent("KNOWN_CURRENCY_TYPES_UPDATE"); MainMenuBar:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+        MainMenuExpBar:UnregisterAllEvents(); ReputationWatchBar:UnregisterAllEvents()
+        VehicleMenuBar:UnregisterAllEvents(); BonusActionBarFrame:UnregisterAllEvents()
+        for _, name in ipairs({ "MultiBarBottomLeft", "MultiBarRight", "ShapeshiftBarFrame", "PossessBarFrame", "MultiCastActionBarFrame", "PETACTIONBAR_YPOS" }) do UIPARENT_MANAGED_FRAME_POSITIONS[name] = nil end
+
+        local s, forms = A.plan.bar_main.size, ""
+        if A.CLASS == "DRUID" then forms = "[bonusbar:1,nostealth] 7; [bonusbar:1,stealth] 7; [bonusbar:2] 8; [bonusbar:3] 9; [bonusbar:4] 10; "
+        elseif A.CLASS == "WARRIOR" then forms = "[bonusbar:1] 7; [bonusbar:2] 8; [bonusbar:3] 9; "
+        elseif A.CLASS == "PRIEST" then forms = "[bonusbar:1] 7; "
+        elseif A.CLASS == "ROGUE" then forms = "[bonusbar:1] 7; [bonusbar:2] 7; "
+        elseif A.CLASS == "WARLOCK" then forms = "[form:2] 7; " end
+        local paging = "[bonusbar:5] 11; [bar:2] 2; [bar:3] 3; [bar:4] 4; [bar:5] 5; [bar:6] 6; " .. forms .. "1"
+        local main
+        for i = 1, A.BarCount() do
+            local def, r = A.BARS[i], A.plan["bar_" .. A.BARS[i].key]
+            local bar = Bar(def.key, "Панель " .. i, def.prefix, r.n, r.size, r.cols, i == 1 and "show" or "[bonusbar:5] hide; show", def.page or paging, def.own)
+            if r.fade then Fade(bar) end
+            main = main or bar
+        end
+        Grid()
+        A:On("ACTIONBAR_SHOWGRID", function() A.Safe("grid", function() Grid(true) end) end)
+        A:On("ACTIONBAR_HIDEGRID ACTIONBAR_SLOT_CHANGED PLAYER_ENTERING_WORLD", function() A.After("grid", 0.1, function() A.Safe("grid", function() Grid(GetCursorInfo() ~= nil) end) end) end)
+
+        local small = 27
+        if A.CLASS ~= "SHAMAN" and A.CLASS ~= "MAGE" then Bar("stance", "Стійки", "ShapeshiftButton", NUM_SHAPESHIFT_SLOTS, small, NUM_SHAPESHIFT_SLOTS, "[bonusbar:5] hide; show") end
+        Bar("pet", "Панель улюбленця", "PetActionButton", 10, small, 10, "[bonusbar:5] hide; [target=pet,exists] show; hide")
+        PetActionBarFrame.showgrid = 1
+
+        -- Тотеми шамана
+        if A.CLASS == "SHAMAN" and MultiCastActionBarFrame then
+            local m = A:Mover("totems", "Тотеми", 230, 38)
+            MultiCastActionBarFrame:SetParent(UIParent)
+            MultiCastActionBarFrame:SetScript("OnUpdate", nil)
+            MultiCastActionBarFrame:ClearAllPoints()
+            MultiCastActionBarFrame:SetPoint("BOTTOMLEFT", m)
+        end
+        -- Контроль над чужою істотою
+        PossessBarFrame:SetParent(UIParent)
+        PossessBarFrame:ClearAllPoints()
+        PossessBarFrame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, A.plan.low + s + 11)
+
+        -- Вийти з транспорту
+        local leave = A.Button(UIParent, 118, 24, "Вийти", function() VehicleExit() end, "Вийти з транспорту"):Kind("gold")
+        leave:SetPoint("BOTTOM", main, "TOP", 0, 10)
+        leave:Hide()
+        A:On("UNIT_ENTERED_VEHICLE UNIT_EXITED_VEHICLE UNIT_ENTERING_VEHICLE VEHICLE_UPDATE PLAYER_ENTERING_WORLD", function() if CanExitVehicle() then leave:Show() else leave:Hide() end end)
+
+        -- Вигляд, який гра щоразу малює наново
+        hooksecurefunc("ActionButton_Update", function(b) if b.amdirNormal then b.amdirNormal:SetTexture(nil); b.amdirNormal:SetAlpha(0) end end)
+        hooksecurefunc("ActionButton_ShowGrid", function(b) if b.amdirNormal then b.amdirNormal:SetAlpha(0) end end)
+        hooksecurefunc("PetActionBar_Update", function() for i = 1, 10 do local t = _G["PetActionButton" .. i]:GetNormalTexture(); if t then t:SetTexture(nil); t:SetAlpha(0) end end end)
+        hooksecurefunc("ShapeshiftBar_Update", function()
+            for _, bar in ipairs(bars) do if bar.prefix == "ShapeshiftButton" then A.Safe("stance", function() Arrange(bar, small, NUM_SHAPESHIFT_SLOTS) end) end end
+        end)
+        hooksecurefunc("ActionButton_UpdateHotkeys", function(b)
+            local hotkey, prefix, i = _G[b:GetName() .. "HotKey"], b:GetName():match("^(.-Button)(%d+)$")
+            if not b.amdirSkin or not prefix then return end
+            local key = GetBindingKey(A.Command({ prefix = prefix }, i))
+            hotkey:ClearAllPoints()
+            hotkey:SetPoint("TOPRIGHT", 0, -2)
+            hotkey:SetText(A.ShortKey(key))
+            if key then hotkey:Show() else hotkey:Hide() end
+        end)
+        hooksecurefunc("ActionButton_UpdateUsable", Tint)
+        hooksecurefunc("ActionButton_OnUpdate", function(b) if b.rangeTimer == TOOLTIP_UPDATE_TIME then Tint(b) end end)
+        for _, bar in ipairs(bars) do
+            for _, b in ipairs(bar.buttons) do
+                local t = b:GetNormalTexture()
+                if t then t:SetTexture(nil); t:SetAlpha(0) end
+                if b.action then Tint(b) end
+            end
+        end
+        Rebind()
+        A:On("UPDATE_BINDINGS", function() A.Safe("bind", Rebind) end)
+
+        micro = CreateFrame("Frame", "AmdirInterfaceMicro", UIParent)
+        local at = A.plan.micro
+        micro:SetWidth(at.w); micro:SetHeight(at.h)
+        micro:SetPoint("CENTER", A:Mover("micro", "Меню", at.w, at.h))
+        LayoutMicro()
+        hooksecurefunc("UpdateMicroButtons", LayoutMicro)
+        hooksecurefunc("VehicleMenuBar_MoveMicroButtons", LayoutMicro)
+        for _, wait in ipairs({ 1, 3, 7 }) do A.After("micro" .. wait, wait, LayoutMicro) end
+
+        -- Комірки сумок, якщо власної сумки немає
+        if not A.db.on.bags or A:Rival(A.modules.bags) then
+            local m = A:Mover("bagbar", "Сумки", 5 * 30, 28, "BOTTOMRIGHT", -14, (A.plan.micro.y or 0) + 26)
+            for i, name in ipairs({ "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot" }) do
+                local b = _G[name]
+                b:SetParent(UIParent)
+                b:ClearAllPoints()
+                b:SetWidth(27); b:SetHeight(27)
+                b:SetPoint("RIGHT", m, "RIGHT", -(i - 1) * 30, 0)
+                A.SkinItem(b)
+            end
+        end
+    end,
+})
+
+-- Комірка речі: сумка, банк, спорядження.
+function A.SkinItem(b)
+    if b.amdirSkin then return end
+    b.amdirSkin = true
+    local name = b:GetName()
+    local icon, normal, count = _G[name .. "IconTexture"], b:GetNormalTexture(), _G[name .. "Count"]
+    A.Fill(b, "BACKGROUND", C.ink, 0.85):SetAllPoints()
+    if icon then A.Crop(icon); icon:ClearAllPoints(); icon:SetAllPoints() end
+    if normal then normal:SetTexture(nil); normal:SetAlpha(0); b.SetNormalTexture = A.Dummy end
+    A.Edge(b, C.line, 1, 0, "OVERLAY")
+    local h, p = b:GetHighlightTexture(), b:GetPushedTexture()
+    if h then h:SetTexture(1, 1, 1, 0.16); h:SetAllPoints() end
+    if p then p:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.3); p:SetAllPoints() end
+    local ch = b.GetCheckedTexture and b:GetCheckedTexture()
+    if ch then ch:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.3); ch:SetAllPoints() end
+    if count then count:SetFont(A.TEXT, 12, "OUTLINE"); count:ClearAllPoints(); count:SetPoint("BOTTOMRIGHT", -1, 2) end
+end

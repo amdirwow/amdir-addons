@@ -1,0 +1,8 @@
+<Bindings>
+    <Binding name="AMDIRINTERFACE_KEYS" header="AMDIRINTERFACE">
+        AmdirInterface:ToggleKeys()
+    </Binding>
+    <Binding name="AMDIRINTERFACE_OPTIONS">
+        AmdirInterface:ToggleOptions()
+    </Binding>
+</Bindings>

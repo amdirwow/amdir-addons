@@ -1,0 +1,357 @@
+-- Amdir Interface: план екрана. З кількох відповідей (скільки панелей, як їх скласти, де рамки) виходить місце кожного елемента.
+local _, A = ...
+local C = A.C
+
+-- Комірок у грі 120, це десять панелей. Частину займають подоби й стійки, тож у кожного класу вільних різна кількість.
+local FREE = { DRUID = { 2 }, WARRIOR = { 2, 10 }, ROGUE = { 2, 8, 9, 10 }, PRIEST = { 2, 8, 9, 10 }, WARLOCK = { 2, 8, 9, 10 } }
+A.BARS = {
+    { key = "main", prefix = "ActionButton" }, { key = "low1", page = 6, prefix = "MultiBarBottomLeftButton" }, { key = "low2", page = 5, prefix = "MultiBarBottomRightButton" },
+    { key = "side1", page = 3, prefix = "MultiBarRightButton" }, { key = "side2", page = 4, prefix = "MultiBarLeftButton" },
+}
+for i, page in ipairs(FREE[A.CLASS] or { 2, 7, 8, 9, 10 }) do
+    A.BARS[5 + i] = { key = "more" .. i, page = page, prefix = "AmdirInterfaceBar" .. (5 + i) .. "Button", own = true }
+end
+
+A.STYLES = {
+    { "classic", "Класика", "До трьох рядів унизу, далі стовпчики праворуч і блоки обабіч.", { "row", "row", "col", "col", "left", "right", "col", "col", "col" } },
+    { "wall", "Усе внизу", "До п'яти рядів один над одним, решта обабіч.", { "row", "row", "row", "row", "left", "right", "left", "right", "col" } },
+    { "wings", "Крила", "Два ряди посередині й блоки 4 на 3 ліворуч і праворуч.", { "row", "left", "right", "left", "right", "col", "col", "col", "col" } },
+    { "compact", "Вузька", "Блоки по шість кнопок у ряд. Знизу менше зайнято посередині.", { "row", "left", "right", "left", "right", "col", "col", "col", "col" }, 6 },
+    { "min", "Чиста", "Унизу одна панель, решта праворуч.", { "col", "col", "col", "col", "col", "col", "col", "col", "col" } },
+}
+A.LAYOUTS = {
+    { "side", "Обабіч", "Гравець і ціль по боках над панелями, рейд ліворуч." },
+    { "heal", "Для лікаря", "Рейд посередині над панелями, група такими самими рамками." },
+    { "top", "Угорі", "Гравець і ціль у лівому верхньому кутку, як у звичайній грі." },
+    { "near", "Біля персонажа", "Гравець і ціль посередині екрана, поруч із персонажем." },
+}
+A.CHATS = {
+    { "left", "Чат ліворуч", "Чат у лівому кутку." },
+    { "middle", "Чат посередині", "Чат унизу посередині, панелі обабіч нього." },
+    { "over", "Чат над панелями", "Чат посередині над панелями, гравець і ціль обабіч нього." },
+}
+local function Find(list, id) for _, v in ipairs(list) do if v[1] == id then return v end end return list[1] end
+
+function A.BarOwn(i) return A.db.bars.own and A.db.bars.own[i] or {} end
+function A.BarCount() return math.min(A.db.bars.count, #A.BARS) end
+
+function A.Plan()
+    local db, d, W, H = A.db, A.db.bars, UIParent:GetWidth(), UIParent:GetHeight()
+    local plan = { list = {}, W = W, H = H }
+    local function Put(key, kind, w, h, point, x, y)
+        if point == "BOTTOM" then local far = W / 2 - w / 2 - 8; x = math.max(-far, math.min(far, x)) end
+        local r = { key = key, kind = kind, w = w, h = h, point = point, x = x, y = y }
+        plan[key], plan.list[#plan.list + 1] = r, r
+        return r
+    end
+    local map = db.on.minimap and not A:Rival(A.modules.minimap) and db.minimap.size or 150
+    local bars = db.on.bars and not A:Rival(A.modules.bars)
+    local ownChat = db.on.chat and not A:Rival(A.modules.chat)
+    local chatAt = ownChat and Find(A.CHATS, db.chatAt)[1] or "left"
+    if chatAt == "middle" and not bars then chatAt = "over" end -- чужі панелі стоять якраз унизу посередині
+    local g, gap = d.low, 3 -- відступ від країв екрана і між сусідами
+    plan.low = g
+
+    -- Рядок відомостей завжди лежить під чатом, мікроменю такою самою стрічкою під лічильником
+    local strip = 20
+    local xp = db.info.xp and (UnitLevel("player") < MAX_PLAYER_LEVEL or GetWatchedFactionInfo())
+    local under = db.on.info and strip + (xp and 11 or gap) or 0
+    local chatTop = db.chat.h + (db.on.chatbar and not A:Rival(A.modules.chatbar) and db.chatbar.size + 8 or 2)
+    local chatW = math.min(db.chat.w, W / 2 - 40)
+    local meter = A.MeterOn()
+    local meterW, meterH = db.chat.w, db.chat.h
+    if not db.meter.same then meterW, meterH = db.meter.w, db.meter.h end
+    if not meter then meterW, meterH = 300, 0 end
+    local dock = (bars and strip + gap or 0) + meterH -- висота правого стосу
+
+    -- Панелі
+    local s, style = d.size, Find(A.STYLES, d.style)
+    local wide = 12 * (s + 3) - 3
+    local y, topY, colX, edge, blockTop = g, 34, 0, { left = 0, right = 0 }, 0
+    local late, stacked = {}, true
+    local function Dim(i, cols, size)
+        local o = A.BarOwn(i)
+        local n = o.n or 12
+        cols, size = math.min(o.cols or cols, n), o.size or size
+        return cols * (size + 3) - 3, math.ceil(n / cols) * (size + 3) - 3, cols, size, n
+    end
+    local function Bar(i, point, x, by, w, h, cols, size, n)
+        local r = Put("bar_" .. A.BARS[i].key, "bar", w, h, point, x, by)
+        r.cols, r.size, r.n, r.fade = cols, size, n, A.BarOwn(i).fade
+        return r
+    end
+    if bars then
+        local w, h, cols, size, n
+        local side = 0
+        if chatAt == "middle" then
+            -- по черзі ліворуч і праворуч від чату
+            local turn = "left"
+            edge.left, edge.right = chatW / 2, chatW / 2
+            for i = 1, A.BarCount() do
+                local slot = i == 1 and "row" or style[4][i - 1]
+                if slot == "col" then late[#late + 1] = i else
+                    w, h, cols, size, n = Dim(i, slot == "row" and 6 or style[5] or 4, s)
+                    if i == 1 or edge[turn] + 8 + w <= W / 2 - g then
+                        Bar(i, "BOTTOM", (turn == "left" and -1 or 1) * (edge[turn] + 8 + w / 2), g, w, h, cols, size, n)
+                        edge[turn], blockTop = edge[turn] + 8 + w, math.max(blockTop, g + h)
+                        turn = turn == "left" and "right" or "left"
+                    else late[#late + 1] = i end
+                end
+            end
+            wide = chatW
+        else
+            w, h, cols, size, n = Dim(1, style[5] or 12, s)
+            Bar(1, "BOTTOM", 0, y, w, h, cols, size, n)
+            wide, y, side = w, y + h + gap, w / 2
+            for i = 2, A.BarCount() do if style[4][i - 1] == "row" then
+                w, h, cols, size, n = Dim(i, style[5] or 12, s)
+                Bar(i, "BOTTOM", 0, y, w, h, cols, size, n)
+                y, side = y + h + gap, math.max(side, w / 2)
+            end end
+            edge.left, edge.right = side, side
+            for i = 2, A.BarCount() do
+                local slot = style[4][i - 1]
+                if slot == "left" or slot == "right" then
+                    w, h, cols, size, n = Dim(i, style[5] or 4, s)
+                    -- у кутах мають лишитися чат і лічильник
+                    if edge[slot] + 8 + w <= W / 2 - 250 then
+                        Bar(i, "BOTTOM", (slot == "left" and -1 or 1) * (edge[slot] + 8 + w / 2), g, w, h, cols, size, n)
+                        edge[slot], blockTop = edge[slot] + 8 + w, math.max(blockTop, g + h)
+                    else late[#late + 1] = i end
+                elseif slot == "col" then late[#late + 1] = i end
+            end
+        end
+    end
+
+    -- Правий стіс: у кутку, якщо там вільно, інакше над панелями
+    local u = db.units.width
+    local petRight = A.CLASS == "WARLOCK" or A.CLASS == "DEATHKNIGHT" -- у кого є і стійки, і улюбленець; решті вистачить лівого боку
+    local room, dockY, dockW = W / 2 - edge.right - 8 - g, g, meterW
+    if room >= 230 then dockW = math.min(meterW, room)
+    else
+        dockY = blockTop + 6
+        dockW = math.max(200, math.min(meterW, W / 2 - g - (u + 135)))
+        if petRight and W / 2 - g - dockW < edge.right and chatAt == "middle" and W / 2 - g - dockW < chatW / 2 + 8 + 297 then dockY = dockY + 30 end
+    end
+    if bars then
+        -- Стовпчики над стосом; якщо для цього довелося б дуже здрібнити кнопки - стіс відступає ліворуч
+        local rows = A.ButtonsOn() and db.buttons.rows * (db.buttons.size + 3) + 6 or 0
+        local roof, floor = H - map - 48 - rows, dockY + dock + 8
+        local function Fit(from) return math.floor((roof - from + 3) / 12) - 3 end
+        if #late > 0 and Fit(floor) < s * 0.85 then
+            local shift = #late * (math.min(s, Fit(g + 4)) + gap) + 5
+            if dockY == g and room - shift >= 200 then stacked, floor, dockW = false, g + 4, math.min(dockW, room - shift) end
+        end
+        for _, i in ipairs(late) do
+            local w, h, cols, size, n = Dim(i, 1, math.max(16, math.min(s, Fit(floor))))
+            local cy = math.min(-10, roof - H / 2 - h / 2)
+            cy = math.max(cy, floor + h / 2 - H / 2)
+            local r = Bar(i, "RIGHT", -g - colX, cy, w, h, cols, size, n)
+            r.fade = r.fade or d.fade
+            colX = colX + w + gap
+        end
+        if chatAt == "middle" then
+            local x, by = chatW / 2 + 8, blockTop + 6
+            Put("bar_stance", "small", 297, 27, "BOTTOM", -x - 148.5, by)
+            Put("totems", "small", 230, 38, "BOTTOM", -x - 115, by)
+            Put("bar_pet", "small", 297, 27, "BOTTOM", petRight and x + 148.5 or -x - 148.5, by)
+            topY = math.max(g + under + chatTop, by + (A.CLASS == "SHAMAN" and 38 or 27))
+        else
+            local narrow = wide < 600
+            y = y + gap
+            Put("bar_stance", "small", 297, 27, "BOTTOM", narrow and 0 or -wide / 2 + 148.5, y)
+            Put("totems", "small", 230, 38, "BOTTOM", narrow and 0 or -wide / 2 + 115, y)
+            Put("bar_pet", "small", 297, 27, "BOTTOM", narrow and 0 or wide / 2 - 148.5, narrow and y + 30 or y)
+            topY = math.max(y + (narrow and 57 or 27) + (A.CLASS == "SHAMAN" and 11 or 0), blockTop + 6)
+        end
+    else topY = 169 end
+    plan.wide, plan.right = math.max(wide, 400), stacked and colX or 0
+    local dockX = -g - (stacked and 0 or colX + 5)
+    if bars then Put("micro", "micro", dockW, strip, "BOTTOMRIGHT", dockX, dockY) end
+    if meter then Put("meter", "chat", dockW, meterH, "BOTTOMRIGHT", dockX, dockY + (bars and strip + gap or 0)) end
+    plan.right = colX
+
+    -- Рамки
+    local look = Find(A.LAYOUTS, db.layout)[1]
+    local side, base, top = u / 2 + 125, topY + 36, topY
+    local leftTop = g -- звідси вгору лівий край вільний
+    if chatAt == "over" then
+        side = math.max(side, chatW / 2 + u / 2 + 16)
+        Put("info", "micro", chatW, strip, "BOTTOM", 0, topY + 6)
+        Put("chat", "chat", chatW, db.chat.h, "BOTTOM", 0, topY + 6 + under)
+        top = topY + 6 + under + chatTop
+    elseif chatAt == "middle" then
+        Put("info", "micro", chatW, strip, "BOTTOM", 0, g)
+        Put("chat", "chat", chatW, db.chat.h, "BOTTOM", 0, g + under)
+    else
+        -- чат не лізе під панелі: на вузькому екрані він вужчий
+        local w = math.min(db.chat.w, math.max(230, W / 2 - math.max(edge.left, wide / 2) - 8 - g))
+        Put("info", "micro", w, strip, "BOTTOMLEFT", g, g)
+        Put("chat", "chat", w, db.chat.h, "BOTTOMLEFT", g, g + under)
+        leftTop = g + under + chatTop
+    end
+    local rw, rh = db.raid.w * 5 + 12, db.raid.h * 5 + 12
+    if edge.left > W / 2 - g - rw - 8 then leftTop = math.max(leftTop, blockTop) end
+    if chatAt == "middle" and chatW / 2 + 305 > W / 2 - g - rw then leftTop = math.max(leftTop, blockTop + 33) end
+    local fx = math.min(side + 230, W / 2 - colX - 14 - 85) -- фокус не лізе на бічні панелі
+    local high = top + 36 -- усе, що стоїть посередині, має бути вище чату
+    Put("castbar", "cast", 300, 22, "BOTTOM", 0, top + 12)
+    if look == "top" then
+        Put("player", "unit", u, 44, "TOPLEFT", 62, -14)
+        Put("target", "unit", u, 44, "TOPLEFT", 86 + u, -14)
+        Put("targettarget", "unit", 126, 28, "TOPLEFT", 148 + 2 * u, -14)
+        Put("pet", "unit", 110, 26, "TOPLEFT", 62, -66)
+        Put("focus", "unit", 170, 36, "TOPLEFT", 148 + 2 * u, -60)
+    elseif look == "near" then
+        local x, cy = u / 2 + 170, math.max(-60, high + 74 - H / 2)
+        Put("player", "unit", u, 44, "CENTER", -x, cy)
+        Put("target", "unit", u, 44, "CENTER", x, cy)
+        Put("targettarget", "unit", 126, 28, "CENTER", x + u / 2 - 63, cy - 41)
+        Put("pet", "unit", 110, 26, "CENTER", -x - u / 2 + 55, cy - 41)
+        Put("focus", "unit", 170, 36, "CENTER", math.min(x + u / 2 + 100, W / 2 - colX - 99), cy + 60)
+        if W / 2 - g - rw < x + u / 2 + 6 then leftTop = math.max(leftTop, H / 2 + cy + 22) end
+    else
+        -- рамки над правим стосом і над рейдом, якщо стоять в одному стовпчику
+        if W / 2 - g - (stacked and 0 or colX + 5) - dockW < side + u / 2 + 6 and base - 35 < dockY + dock then base = dockY + dock + 41 end
+        Put("player", "unit", u, 44, "BOTTOM", -side, base)
+        Put("target", "unit", u, 44, "BOTTOM", side, base)
+        if chatAt == "over" then Put("targettarget", "unit", 126, 28, "BOTTOM", side + u / 2 - 63, base - 35)
+        else Put("targettarget", "unit", 126, 28, "BOTTOM", 0, math.max(base + 8, top + 40)) end
+        Put("pet", "unit", 110, 26, "BOTTOM", -(side + u / 2 - 55), base - 35)
+        Put("focus", "unit", 170, 36, "BOTTOM", fx, fx + 85 > W / 2 + dockX - dockW - 6 and math.max(base + 70, dockY + dock + 8) or base + 70)
+        if look == "side" and W / 2 - g - rw < side + u / 2 + 6 then leftTop = math.max(leftTop, base + 44) end
+    end
+    local free = look == "top" and top + 40 or math.max(high + 10, look == "side" and base + 50 or 0)
+    Put("eclipse", "small", 140, 38, "BOTTOM", 0, free + 30)
+    Put("boss", "unit", 180, 38, "RIGHT", -(colX + 14), 200)
+
+    if look == "heal" then Put("raid", "raid", rw, rh, "BOTTOM", 0, math.max(high + 57, base + 52))
+    elseif look == "top" then Put("raid", "raid", rw, rh, "TOPLEFT", g, -150)
+    else Put("raid", "raid", rw, rh, "BOTTOMLEFT", g, leftTop + 10) end
+    if db.raid.tanks then
+        local r, tw = plan.raid, db.raid.w * 2 + 3
+        local ty = look == "top" and r.y - rh - 12 or r.y + rh + 12
+        if look ~= "top" and ty + db.raid.h > H - 20 then -- угорі місця нема, стаємо збоку
+            Put("tanks", "unit", tw, db.raid.h, r.point, r.x + (r.point == "BOTTOM" and rw / 2 + tw / 2 + 6 or rw + 6), r.y + rh - db.raid.h)
+        else Put("tanks", "unit", tw, db.raid.h, r.point, r.x - (r.point == "BOTTOM" and (rw - tw) / 2 or 0), ty) end
+    end
+    if look == "top" then Put("party", "party", 170, 206, "TOPLEFT", 24, -150) else Put("party", "party", 170, 206, "LEFT", 24, 60) end
+
+    local m = math.max(g, 4)
+    Put("minimap", "map", map, map, "TOPRIGHT", -m, -m)
+    local below = map + m + 6
+    if A.ButtonsOn() then
+        local bw = db.buttons.columns * (db.buttons.size + 3) - 3
+        if db.buttons.rows > 0 then
+            Put("buttons", "micro", bw, db.buttons.rows * (db.buttons.size + 3) - 3, "TOPRIGHT", -m, -below)
+            below = below + db.buttons.rows * (db.buttons.size + 3)
+        else Put("buttons", "small", bw, db.buttons.size, "TOPRIGHT", -m, -below) end
+    end
+    Put("auras", "small", 420, 90, "TOPRIGHT", -(map + m + 14), -m)
+    Put("watch", "small", 210, 30, "TOPRIGHT", -m - 2 - colX, -(below + 14))
+    Put("tooltip", "small", 160, 30, "BOTTOMRIGHT", -14 - colX, dockY + dock + 8)
+    Put("bags", "small", 200, 60, "BOTTOMRIGHT", dockX, dockY + (bars and strip + gap or 0))
+    return plan
+end
+
+---------------------------------------------------------------------------------------------------
+-- Зменшений екран: що вийде, видно одразу
+
+local COLOR = { bar = { 0.84, 0.63, 0.24 }, unit = { 0.36, 0.62, 0.34 }, raid = { 0.30, 0.52, 0.66 }, chat = { 0.20, 0.25, 0.36 }, map = { 0.22, 0.34, 0.30 }, cast = { 0.62, 0.42, 0.16 }, micro = { 0.30, 0.33, 0.42 } }
+local LABEL = { player = "Гравець", target = "Ціль", raid = "Рейд", chat = "Чат", minimap = "Карта", boss = "Боси", focus = "Фокус", meter = "Skada", tanks = "МТ" }
+function A.Preview(parent, w)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetWidth(w)
+    A.Fill(f, "BACKGROUND", { 0.10, 0.13, 0.16 }):SetAllPoints()
+    A.Edge(f, C.line)
+    local pool, texts = {}, {}
+    function f:Draw()
+        local plan, used, said = A.Plan(), 0, 0
+        local k = w / plan.W
+        self:SetHeight(plan.H * k)
+        local function Box(x, y, bw, bh, c, a)
+            used = used + 1
+            local t = pool[used] or A.Fill(self, "ARTWORK")
+            pool[used] = t
+            t:SetTexture(c[1], c[2], c[3], a)
+            t:ClearAllPoints()
+            t:SetPoint("BOTTOMLEFT", x * k, y * k)
+            t:SetWidth(math.max(1, bw * k)); t:SetHeight(math.max(1, bh * k))
+            t:Show()
+        end
+        for _, r in ipairs(plan.list) do
+            local c, p = COLOR[r.kind], A.db.pos[r.key]
+            if c then
+                local point, x, y = r.point, r.x, r.y
+                if p then point, x, y = p[1], p[2], p[3] end
+                x = point:find("LEFT") and x or point:find("RIGHT") and plan.W + x - r.w or plan.W / 2 + x - r.w / 2
+                y = point:find("BOTTOM") and y or point:find("TOP") and plan.H + y - r.h or plan.H / 2 + y - r.h / 2
+                if r.kind == "bar" then
+                    for i = 0, r.n - 1 do
+                        Box(x + (i % r.cols) * (r.size + 3), y + r.h - r.size - math.floor(i / r.cols) * (r.size + 3), r.size - 2, r.size - 2, c, r.fade and 0.35 or 0.95)
+                    end
+                elseif r.kind == "raid" then
+                    local cw, ch = (r.w - 12) / 5, (r.h - 12) / 5
+                    for i = 0, 24 do Box(x + (i % 5) * (cw + 3), y + math.floor(i / 5) * (ch + 3), cw, ch, c, 0.8) end
+                else Box(x, y, r.w, r.h, c, 0.95) end
+                if LABEL[r.key] then
+                    said = said + 1
+                    local t = texts[said] or A.Text(self, 10, C.text, "CENTER")
+                    texts[said] = t
+                    t:SetText(LABEL[r.key])
+                    t:ClearAllPoints()
+                    t:SetPoint("CENTER", self, "BOTTOMLEFT", (x + r.w / 2) * k, (y + r.h / 2) * k)
+                    t:Show()
+                end
+            end
+        end
+        for i = used + 1, #pool do pool[i]:Hide() end
+        for i = said + 1, #texts do texts[i]:Hide() end
+    end
+    return f
+end
+
+-- Готові варіанти з мініатюрою. Changed() кличемо після кожного вибору.
+function A.LayoutControls(parent, y, w, Changed)
+    local db, view, undo, note, all = A.db, A.Preview(parent, w), nil, nil, {}
+    local function Redraw()
+        for _, f in ipairs(all) do f() end
+        view:Draw()
+        if A.db.oldPos then undo:Show() else undo:Hide() end
+        note:SetText(Find(A.STYLES, db.bars.style)[3] .. " " .. Find(A.LAYOUTS, db.layout)[3] .. " " .. Find(A.CHATS, db.chatAt)[3] .. (db.bars.fade and " |cffd6a13dСтовпчики праворуч видно лише під мишкою.|r" or ""))
+    end
+    -- розставлене руками не губимо: його можна повернути
+    local function Fresh() if next(db.pos) then db.oldPos = db.pos; db.pos = {} end end
+    local function Set() Changed(); Redraw() end
+    local function Row(list, at, get, set)
+        local bw = (w - (#list - 1) * 6) / #list
+        for i, v in ipairs(list) do
+            local b = A.Button(parent, bw, 24, v[2], function() Fresh(); set(v[1]); Set() end, v[2], v[3])
+            b:SetPoint("TOPLEFT", (i - 1) * (bw + 6), at)
+            all[#all + 1] = function() b:On(get() == v[1]) end
+        end
+    end
+    local half = (w - 48) / 3
+    A.Slider(parent, half, "Відступ від низу", 0, 60, 1, function() return db.bars.low end, function(v) db.bars.low = v; Set() end,
+        "0 - панелі, чат і меню лежать на самому краю екрана."):SetPoint("TOPLEFT", 2 * (half + 24), y)
+    A.Slider(parent, half, "Скільки панелей", 1, #A.BARS, 1, function() return A.BarCount() end, function(v) db.bars.count = v; Set() end,
+        "У грі 120 комірок на персонажа. Частину займають подоби або стійки, тому в різних класів вільних панелей від 6 до 10."):SetPoint("TOPLEFT", 0, y)
+    A.Slider(parent, half, "Розмір кнопок", 24, 48, 1, function() return db.bars.size end, function(v) db.bars.size = v; Set() end):SetPoint("TOPLEFT", half + 24, y)
+    Row(A.STYLES, y - 48, function() return db.bars.style end, function(v)
+        -- "Чиста" вмикає той самий перемикач, що й на сторінці панелей: його видно й можна вимкнути
+        if (v == "min") ~= (db.bars.style == "min") then db.bars.fade = v == "min" end
+        db.bars.style = v
+    end)
+    Row(A.LAYOUTS, y - 78, function() return Find(A.LAYOUTS, db.layout)[1] end, function(v)
+        if (v == "heal") ~= (db.layout == "heal") then db.raid.compact = v == "heal" end
+        db.layout = v
+    end)
+    Row(A.CHATS, y - 108, function() return Find(A.CHATS, db.chatAt)[1] end, function(v) db.chatAt = v end)
+    note = A.Text(parent, 11, C.mute)
+    note:SetPoint("TOPLEFT", 0, y - 138); note:SetWidth(w)
+    view:SetPoint("TOPLEFT", 0, y - 168)
+    undo = A.Button(view, 190, 22, "Повернути моє розставлення", function() db.pos, db.oldPos = db.oldPos, nil; Set() end)
+    undo:SetPoint("CENTER", 0, 34)
+    Redraw()
+    return Redraw
+end

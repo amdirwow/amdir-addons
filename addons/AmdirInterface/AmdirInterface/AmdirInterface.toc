@@ -1,0 +1,43 @@
+## Interface: 30300
+## Title: Amdir Interface
+## Notes: Цілісний інтерфейс: рамки, панелі дій, мінікарта, чат, сумка, підказки, імена над головами. Налаштування: /ai
+## Author: Amdir
+## Version: 1.4.0
+## SavedVariables: AmdirInterfaceDB
+## SavedVariablesPerCharacter: AmdirInterfaceCharDB
+## OptionalDeps: ElvUI, Bartender4, Dominos, OmniCC, Bagnon, Chatter, ChatBar, TipTac, TidyPlates, SexyMap, Quartz, ShadowedUnitFrames, XPerl, HealBot, AmdirSpaces, WorldBid, Skada, BTCollector
+
+Libs\HealComm\LibStub.lua
+Libs\HealComm\CallbackHandler-1.0.lua
+Libs\HealComm\ChatThrottleLib.lua
+Libs\HealComm\LibHealComm-4.0.lua
+Libs\HealComm\LibResComm-1.0.lua
+Libs\oUF\oUF.xml
+Core.lua
+Widgets.lua
+Movers.lua
+Layout.lua
+Fonts.lua
+Cooldowns.lua
+Menu.lua
+Raid.lua
+Units.lua
+Bars.lua
+Minimap.lua
+Auras.lua
+Chat.lua
+ChatPlus.lua
+ChatBar.lua
+Tooltip.lua
+Bags.lua
+Nameplates.lua
+Windows.lua
+Paper.lua
+Skins.lua
+MeterTabs.lua
+Meter.lua
+Buttons.lua
+Example.lua
+Info.lua
+Keys.lua
+Options.lua

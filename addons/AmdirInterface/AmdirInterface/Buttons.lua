@@ -1,0 +1,110 @@
+-- Amdir Interface: BTCollector (кнопки аддонів з мінікарти) рівним рядком під картою.
+local _, A = ...
+local C = A.C
+
+function A.ButtonsOn() return A.db.on.buttons and IsAddOnLoaded("BTCollector") and BTCollectorPanel and true or false end
+
+-- Кругла кнопка мінікарти стає квадратною: без кільця, іконка на всю комірку.
+local function Square(b)
+    local icon
+    for _, r in ipairs({ b:GetRegions() }) do
+        if r:IsObjectType("Texture") and r ~= b:GetHighlightTexture() then
+            local p = r:GetTexture()
+            p = type(p) == "string" and p:lower() or ""
+            if p:find("trackingborder", 1, true) or p:find("minimap%-background") or p:find("tempportraitalphamask", 1, true) then r:SetTexture(nil); r:SetAlpha(0)
+            elseif p ~= "" and r:IsShown() and r:GetAlpha() > 0 and (not icon or r:GetWidth() > icon:GetWidth()) then icon = r end
+        end
+    end
+    local h = b:GetHighlightTexture()
+    if h then h:SetTexture(1, 1, 1, 0.18); h:ClearAllPoints(); h:SetAllPoints(b) end
+    if not icon then return end
+    icon:ClearAllPoints()
+    icon:SetAllPoints(b)
+    if icon:GetTexture():lower():find("interface\\icons\\", 1, true) then A.Crop(icon) end
+    return true
+end
+
+A:Module("buttons", {
+    name = "Кнопки аддонів", tip = "BTCollector збирає кнопки з мінікарти, а ми показуємо їх рівними комірками під нею.",
+    options = {
+        { key = "size", type = "slider", text = "Розмір", min = 18, max = 40, step = 1, default = 24, apply = "RefreshButtons" },
+        { key = "columns", type = "slider", text = "Кнопок у ряду", min = 1, max = 12, step = 1, default = 6, apply = "RefreshButtons" },
+        { key = "back", type = "switch", text = "Тло панелі", default = false, apply = "RefreshButtons" },
+        { key = "rows", default = 1 },
+    },
+    Page = function(p, y, w)
+        if not IsAddOnLoaded("BTCollector") then
+            local t = A.Text(p, 12, C.brass)
+            t:SetPoint("TOPLEFT", 0, y); t:SetWidth(w)
+            t:SetText("BTCollector не встановлений або вимкнений. Його можна поставити просто в грі: Esc, Аддони.")
+        end
+    end,
+    Enable = function(_, db)
+        local panel, own = BTCollectorPanel, BTCollectorDB
+        if not IsAddOnLoaded("BTCollector") or not panel or not own then return end
+        local m = A:Mover("buttons", "Кнопки аддонів", 170, 30, "TOPRIGHT", -14, -200)
+        if not A.modules.minimap.running then m.follow = { "TOP", Minimap, "BOTTOM", 0, -26 }; A:PlaceMover(m) end
+        -- свої числа він читає щоразу, тож наші підставляємо лише на час гри
+        local was = { columns = own.columns, buttonSize = own.buttonSize }
+        A:On("PLAYER_LOGOUT", function() own.columns, own.buttonSize = was.columns, was.buttonSize end)
+
+        for _, f in ipairs({ panel.dragHandle, panel.resizeTopLeft, panel.resizeTopRight, panel.resizeBottomLeft, panel.resizeBottomRight }) do f:SetAlpha(0); f:EnableMouse(false) end
+        panel:RegisterForDrag()
+        panel:SetBackdrop(nil)
+        local back = CreateFrame("Frame", nil, panel)
+        back:SetPoint("TOPLEFT", 3, -3); back:SetPoint("BOTTOMRIGHT", -3, 3)
+        back:SetFrameLevel(math.max(0, panel:GetFrameLevel() - 1))
+        A.Panel(back, 0.85)
+
+        local function Look()
+            local n = 0
+            for _, slot in ipairs({ panel:GetChildren() }) do
+                local b = slot ~= back and slot:GetChildren()
+                if b and b.GetHighlightTexture and slot:IsShown() then
+                    n = n + 1
+                    if not slot.amdirSkin then
+                        slot.amdirSkin = true
+                        A.Fill(slot, "BACKGROUND", C.raised):SetAllPoints()
+                        Square(b)
+                        -- лінія поверх іконки, а не під нею
+                        local rim = CreateFrame("Frame", nil, b)
+                        rim:SetAllPoints(slot)
+                        A.Edge(rim, C.black, 1, 1, "OVERLAY")
+                        b:HookScript("OnEnter", function() rim:SetEdge(C.brass) end)
+                        b:HookScript("OnLeave", function() rim:SetEdge(C.black) end)
+                    end
+                end
+            end
+            db.rows = panel:IsShown() and math.max(1, math.ceil(n / db.columns)) or 0
+            panel:ClearAllPoints()
+            panel:SetPoint("TOPRIGHT", m, "TOPRIGHT", 7, 5) -- у нього власні поля, вирівнюємо самі комірки
+            m:SetWidth(math.max(24, panel:GetWidth() - 14)); m:SetHeight(math.max(24, panel:GetHeight() - 10))
+        end
+        function A.RefreshButtons()
+            own.columns, own.buttonSize = db.columns, db.size
+            if db.back then back:Show() else back:Hide() end
+            A.After("buttons", 0.4, Look) -- він перекладає кнопки чотири рази на секунду
+        end
+        A.RefreshButtons()
+        local wait, scans = 0, 0
+        CreateFrame("Frame"):SetScript("OnUpdate", function(self, dt)
+            wait = wait + dt
+            if wait < (scans < 12 and 1 or 6) then return end
+            wait, scans = 0, scans + 1
+            if not A.unlocked then Look() end
+        end)
+
+        -- Його власна кнопка на карті
+        local b = BTCollectorButton
+        if b and A.modules.minimap.running then
+            Square(b)
+            b:RegisterForDrag()
+            b:SetWidth(20); b:SetHeight(20)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", Minimap, 3, -3)
+            local rim = CreateFrame("Frame", nil, b)
+            rim:SetAllPoints()
+            A.Edge(rim, C.black, 1, 1, "OVERLAY")
+        end
+    end,
+})

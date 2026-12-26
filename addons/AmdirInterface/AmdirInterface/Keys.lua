@@ -1,0 +1,126 @@
+-- Amdir Interface: клавіші наведенням. Наводиш на кнопку панелі й натискаєш клавішу. І сторінка окремих налаштувань панелей.
+local _, A = ...
+local C = A.C
+local panel, catcher, target
+
+local MOUSE = { MiddleButton = "BUTTON3" }
+local function Tip()
+    local keys = { GetBindingKey(target.command) }
+    GameTooltip:SetOwner(catcher, "ANCHOR_TOP")
+    GameTooltip:SetText(target.name, 1, 1, 1)
+    if #keys == 0 then GameTooltip:AddLine("Клавіші ще немає", 0.56, 0.60, 0.68) end
+    for _, k in ipairs(keys) do GameTooltip:AddLine(GetBindingText(k, "KEY_"), 0.84, 0.63, 0.24) end
+    GameTooltip:Show()
+end
+local function Press(key)
+    if not target or InCombatLockdown() then return end
+    if key == "ESCAPE" then
+        for _, k in ipairs({ GetBindingKey(target.command) }) do SetBinding(k) end
+        Tip()
+        return
+    end
+    if key ~= "ESCAPE" and GetBindingAction((IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key) == "AMDIRINTERFACE_KEYS" then A:ToggleKeys() return end
+    if key:find("SHIFT") or key:find("CTRL") or key:find("ALT") or key == "UNKNOWN" or key == "PRINTSCREEN" or key == "LeftButton" or key == "RightButton" then return end
+    key = MOUSE[key] or key:gsub("^Button(%d+)$", "BUTTON%1")
+    key = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
+    SetBinding(key, target.command)
+    Tip()
+end
+
+local function Create()
+    panel = CreateFrame("Frame", "AmdirInterfaceKeys", UIParent)
+    panel:SetFrameStrata("FULLSCREEN_DIALOG")
+    panel:SetWidth(470); panel:SetHeight(82)
+    panel:SetPoint("TOP", 0, -120)
+    A.Panel(panel, 0.97)
+    local t = A.Text(panel, 13, C.text, "CENTER")
+    t:SetPoint("TOP", 0, -10); t:SetWidth(446)
+    t:SetText("Наведи мишку на кнопку панелі й натисни клавішу. Shift, Ctrl, Alt, коліщатко й бокові кнопки мишки теж працюють. Esc над кнопкою стирає її клавіші.")
+    A.Button(panel, 150, 24, "Зберегти", function() SaveBindings(GetCurrentBindingSet()); A:Keys(false) end):Kind("gold"):SetPoint("BOTTOMLEFT", 80, 8)
+    A.Button(panel, 150, 24, "Не зберігати", function() LoadBindings(GetCurrentBindingSet()); A:Keys(false) end):SetPoint("BOTTOMRIGHT", -80, 8)
+
+    catcher = CreateFrame("Button", nil, panel)
+    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    catcher:RegisterForClicks("AnyUp")
+    catcher:EnableKeyboard(true)
+    catcher:EnableMouseWheel(true)
+    A.Fill(catcher, "BACKGROUND", C.brass, 0.35):SetAllPoints()
+    A.Edge(catcher, C.brass)
+    catcher:SetScript("OnKeyDown", function(_, key) Press(key) end)
+    catcher:SetScript("OnClick", function(_, button) Press(button) end)
+    catcher:SetScript("OnMouseWheel", function(_, d) Press(d > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
+    catcher:SetScript("OnLeave", function(self) self:Hide(); target = nil; GameTooltip:Hide() end)
+    catcher:Hide()
+    for _, bar in ipairs(A.bars) do
+        for i, b in ipairs(bar.buttons) do
+            local command, name = A.Command(bar, i), "Кнопка " .. i
+            b:HookScript("OnEnter", function(self)
+                if not panel:IsShown() then return end
+                target = { command = command, name = name }
+                catcher:ClearAllPoints()
+                catcher:SetAllPoints(self)
+                catcher:Show()
+                Tip()
+            end)
+        end
+    end
+end
+
+function A:Keys(on)
+    if #self.bars == 0 then self.Print("панелями зараз керує інший аддон, клавіші призначай там.") return end
+    if on and InCombatLockdown() then self.Print("у бою клавіші не змінюються.") return end
+    if on and not panel then Create() end
+    if panel then if on then panel:Show() else catcher:Hide(); panel:Hide() end end
+end
+-- Клавіша з меню "Призначення клавіш": перше натискання відкриває, друге зберігає й закриває.
+BINDING_HEADER_AMDIRINTERFACE = "Amdir Interface"
+BINDING_NAME_AMDIRINTERFACE_KEYS = "Призначити клавіші наведенням"
+BINDING_NAME_AMDIRINTERFACE_OPTIONS = "Відкрити налаштування"
+function A:ToggleKeys()
+    if panel and panel:IsShown() then SaveBindings(GetCurrentBindingSet()); self:Keys(false) else self:Keys(true) end
+end
+-- Один раз пропонуємо Ctrl+K, якщо гравець її нічим не зайняв.
+A.After("keybind", 4, function()
+    if not A.db or A.db.keyset or not A.bars or #A.bars == 0 or InCombatLockdown() then return end
+    A.db.keyset = true
+    if GetBindingKey("AMDIRINTERFACE_KEYS") or GetBindingAction("CTRL-K") ~= "" then return end
+    SetBinding("CTRL-K", "AMDIRINTERFACE_KEYS")
+    SaveBindings(GetCurrentBindingSet())
+end)
+A:On("PLAYER_REGEN_DISABLED", function() if panel and panel:IsShown() then A.Print("бій почався, призначення клавіш закрито. Зміни діють, але не збережені: відкрий ще раз і натисни \"Зберегти\"."); A:Keys(false) end end)
+
+---------------------------------------------------------------------------------------------------
+-- Кожна панель окремо
+
+function A.BarsPage(p, y, w, Changed)
+    local half = (w - 24) / 2
+    local third = (w - 12) / 3
+    A.Button(p, third, 26, "Кількість і вигляд", function() A:OpenPage("layout") end):Kind("gold"):SetPoint("TOPLEFT", 0, y)
+    A.Button(p, third, 26, "Рухати мишкою", function() AmdirInterfaceOptions:Hide(); A:Unlock(true) end):Kind("gold"):SetPoint("TOPLEFT", third + 6, y)
+    A.Button(p, third, 26, "Призначити клавіші", function() AmdirInterfaceOptions:Hide(); A:Keys(true) end):SetPoint("TOPLEFT", 2 * (third + 6), y)
+    local line = A.Text(p, 13, C.brass)
+    line:SetPoint("TOPLEFT", 0, y - 42)
+    line:SetText("Окрема панель")
+    local own = A.db.bars.own
+    local buttons, box, pick = {}, nil, 1
+    local function Draw()
+        for i, b in ipairs(buttons) do b:On(i == pick); b:Use(i <= A.BarCount()) end
+        if box then box:Hide() end
+        box = CreateFrame("Frame", nil, p)
+        box:SetPoint("TOPLEFT", 0, y - 96); box:SetWidth(w); box:SetHeight(140)
+        local r = A.Plan()["bar_" .. A.BARS[pick].key]
+        if not r then return end
+        local function Set(k, v) own[pick] = own[pick] or {}; own[pick][k] = v; Changed() end
+        A.Slider(box, half, "Скільки кнопок", 1, 12, 1, function() return A.BarOwn(pick).n or 12 end, function(v) Set("n", v) end):SetPoint("TOPLEFT")
+        A.Slider(box, half, "Кнопок у ряду", 1, 12, 1, function() return A.BarOwn(pick).cols or r.cols end, function(v) Set("cols", v) end):SetPoint("TOPLEFT", half + 24, 0)
+        A.Slider(box, half, "Розмір", 20, 60, 1, function() return A.BarOwn(pick).size or r.size end, function(v) Set("size", v) end):SetPoint("TOPLEFT", 0, -48)
+        A.Switch(box, half, "Лише під мишкою", function() return A.BarOwn(pick).fade end, function(v) Set("fade", v) end):SetPoint("TOPLEFT", half + 24, -52)
+        A.Button(box, half, 24, "Як у решти", function() own[pick] = nil; Changed(); Draw() end):SetPoint("TOPLEFT", 0, -98)
+    end
+    local bw = (w - 9 * 4) / 10
+    for i = 1, #A.BARS do
+        buttons[i] = A.Button(p, bw, 22, tostring(i), function() pick = i; Draw() end)
+        buttons[i]:SetPoint("TOPLEFT", (i - 1) * (bw + 4), y - 62)
+    end
+    Draw()
+end
