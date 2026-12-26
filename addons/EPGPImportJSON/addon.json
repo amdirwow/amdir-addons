@@ -1,0 +1,13 @@
+{
+  "title": "EPGPImportJSON",
+  "category": "Гільдія і рейди",
+  "description": "Імпорт EPGP-даних у JSON-форматі для швидкої синхронізації рейдової інформації.",
+  "source": "https://amdir.in.ua/addons.php",
+  "icon": "INV_Misc_GroupNeedMore",
+  "tags": [
+    "Amdir"
+  ],
+  "upstream": "https://amdir.in.ua/files/EPGPImportJSON.zip",
+  "author": "you",
+  "main": "EPGPImportJSON"
+}

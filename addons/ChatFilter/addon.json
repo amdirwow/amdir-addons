@@ -1,0 +1,10 @@
+{
+  "title": "ChatFilter",
+  "category": "Інтерфейс",
+  "description": "Простий фільтр чату з чорним списком слів. Дозволяє приховувати небажані повідомлення у /say, /yell та глобальних каналах, зокрема флуд і нав’язливий спам.",
+  "source": "https://forum.warmane.com/showthread.php?t=404523",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/ChatFilter.zip",
+  "author": "Xcom",
+  "main": "ChatFilter"
+}

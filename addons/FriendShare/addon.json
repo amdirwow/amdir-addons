@@ -1,0 +1,10 @@
+{
+  "title": "Friend & Ignore Share",
+  "category": "Гільдія і рейди",
+  "description": "Синхронізує списки друзів та ігнорування між персонажами акаунта.",
+  "source": "https://www.curseforge.com/wow/addons/friend-ignore-share",
+  "icon": "INV_Misc_GroupNeedMore",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/FriendShare.zip",
+  "author": "Vimrasha",
+  "main": "FriendShare"
+}

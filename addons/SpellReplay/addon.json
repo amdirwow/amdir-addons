@@ -1,0 +1,10 @@
+{
+  "title": "SpellReplay",
+  "category": "Бій і класи",
+  "description": "Показує останні використані здібності плавною стрічкою, подібно до TrufiGCD. Корисний для стрімів, відео та аналізу швидких бойових дій.",
+  "source": "https://warperia.com/addon-wotlk/spellreplay/",
+  "icon": "Ability_DualWield",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/SpellReplay.zip",
+  "author": "Oldsalt (Smolderforge)",
+  "main": "SpellReplay"
+}

@@ -1,0 +1,12 @@
+tag v0.6.18
+b12cf35a37b91890570185e16cdb13fcd80b3581
+Chris Heald <cheald@gmail.com>
+2010-04-13 17:44:22 -0700
+
+Tagging as 0.6.18
+
+
+--------------------
+
+Chris Heald:
+	- Don't assume only one spell in the recent spell queue; lets non-GCD spells chained with other spells to work.

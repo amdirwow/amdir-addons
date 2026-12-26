@@ -1,0 +1,10 @@
+{
+  "title": "InspectEquip",
+  "category": "Рейди і підземелля",
+  "description": "Додає до вікна огляду панель зі спорядженням персонажа, відсортованим за джерелом отримання — рейд, торговець, крафт тощо. Допомагає швидко оцінити екіпірування.",
+  "source": "https://www.wowace.com/projects/inspect-equip/files?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_Spyglass_03",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/InspectEquip.zip",
+  "author": "emelio",
+  "main": "InspectEquip"
+}

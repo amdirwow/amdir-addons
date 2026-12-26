@@ -1,0 +1,10 @@
+{
+  "title": "AddEmote",
+  "category": "Інше",
+  "description": "Дозволяє створювати власні емоції та /команди для персонажів. Налаштування відкривається через /addemote.",
+  "source": "https://warperia.com/addon-wotlk/add-emote/",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/addemote.zip",
+  "author": "Travis S. Casey",
+  "main": "AddEmote"
+}

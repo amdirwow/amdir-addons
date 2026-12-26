@@ -1,0 +1,10 @@
+{
+  "title": "Decursive",
+  "category": "Бій і класи",
+  "description": "Аддон для швидкого зняття негативних ефектів. Полегшує dispel/cleanse для класів, які можуть знімати хвороби, магію, отрути або прокляття.",
+  "source": "https://www.curseforge.com/wow/addons/decursive/files/all?filter-game-version=2020709689%3A98",
+  "icon": "Spell_Nature_RemoveCurse",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Decursive.zip",
+  "author": "Archarodim",
+  "main": "Decursive"
+}

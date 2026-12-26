@@ -1,0 +1,11 @@
+{
+  "title": "GroupBulletinBoard",
+  "category": "Квести і карта",
+  "description": "Збирає повідомлення про пошук групи з чат-каналів, розпізнає запити до підземель і рейдів, сортує їх та показує в окремому зручному вікні.",
+  "source": "https://github.com/fondlez/GroupBulletinBoard",
+  "icon": "INV_Misc_Map_01",
+  "upstream": "https://github.com/fondlez/GroupBulletinBoard/archive/refs/heads/main.zip",
+  "author": "fondlez",
+  "main": "GroupBulletinBoard",
+  "license": "BSD-3-Clause"
+}

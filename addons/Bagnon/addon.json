@@ -1,0 +1,10 @@
+{
+  "title": "Bagnon",
+  "category": "Інтерфейс",
+  "description": "Популярна заміна стандартного інтерфейсу сумок і банку. Об’єднує речі в одному вікні, має пошук і допомагає швидше знаходити потрібні предмети.",
+  "source": "https://github.com/RichSteini/Bagnon-3.3.5",
+  "icon": "INV_Misc_Bag_08",
+  "upstream": "https://github.com/RichSteini/Bagnon-3.3.5/archive/refs/heads/main.zip",
+  "author": "Tuller",
+  "main": "Bagnon"
+}

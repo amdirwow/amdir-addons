@@ -1,0 +1,10 @@
+{
+  "title": "Pawn",
+  "category": "Персонаж і речі",
+  "description": "Порівнює предмети за вагами характеристик і допомагає швидко оцінювати апгрейди для персонажа. Версія адаптована під WotLK 3.3.5.",
+  "source": "https://github.com/Road-block/Pawn",
+  "icon": "INV_Misc_Gem_Pearl_04",
+  "upstream": "https://github.com/Road-block/Pawn/archive/refs/tags/1.3.12.zip",
+  "author": "",
+  "main": "Pawn"
+}

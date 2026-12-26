@@ -1,0 +1,10 @@
+{
+  "title": "AutoInvite",
+  "category": "Рейди і підземелля",
+  "description": "Автоматично запрошує гравців у групу або рейд за заданими ключовими словами в чаті. Інтерфейс відкривається через /ai або /autoinvite.",
+  "source": "https://www.wowace.com/projects/autoinvite-martag/",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/AutoInvite.zip",
+  "author": "Martag of Greymane",
+  "main": "AutoInvite"
+}

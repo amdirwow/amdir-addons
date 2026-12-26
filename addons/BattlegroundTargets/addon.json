@@ -1,0 +1,10 @@
+{
+  "title": "BattlegroundTargets",
+  "category": "PvP",
+  "description": "Фрейми ворогів на полях бою з можливістю швидко брати ціль або фокус. Показує ролі, ціль, фокус, прапороносців і допомагає краще контролювати ситуацію в BG.",
+  "source": "https://github.com/KhalGH/BattlegroundTargets-WotlK",
+  "icon": "Achievement_PVP_H_08",
+  "upstream": "https://github.com/KhalGH/BattlegroundTargets-WotLK/releases/download/v1.2.3/BattlegroundTargets-v1.2.3.zip",
+  "author": "kunda",
+  "main": "BattlegroundTargets"
+}

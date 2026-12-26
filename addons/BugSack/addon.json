@@ -1,0 +1,10 @@
+{
+  "title": "BugSack",
+  "category": "Інше",
+  "description": "Збирає й показує Lua-помилки, що виникають під час гри, включно з повним стеком викликів. Корисний для розробників і гравців, які хочуть швидко зрозуміти, який аддон помиляється.",
+  "source": "https://www.curseforge.com/wow/addons/bugsack",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/BugSack.zip",
+  "author": "Rabbit",
+  "main": "BugSack"
+}

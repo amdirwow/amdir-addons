@@ -1,0 +1,10 @@
+{
+  "title": "Outfitter",
+  "category": "Рейди і підземелля",
+  "description": "Дозволяє швидко перемикати комплекти екіпірування. Підтримує автоматичну зміну зброї та сумісність із DBM weaponswitch.",
+  "source": "https://wotlkaddons.com/addon/outfitter",
+  "icon": "INV_Chest_Cloth_17",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Outfitter.zip",
+  "author": "John Stephen",
+  "main": "Outfitter"
+}

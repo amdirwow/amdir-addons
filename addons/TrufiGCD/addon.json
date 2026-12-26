@@ -1,0 +1,10 @@
+{
+  "title": "TrufiGCD",
+  "category": "Бій і класи",
+  "description": "Невеликий аддон, який показує останні використані здібності гравця, членів групи або арени. Корисний для стрімів і швидкого аналізу ротації.",
+  "source": "https://github.com/BannZay/TrufiGCD",
+  "icon": "Ability_DualWield",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/TrufiGCD.zip",
+  "author": "",
+  "main": "TrufiGCD"
+}

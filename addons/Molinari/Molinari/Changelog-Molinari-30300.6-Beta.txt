@@ -1,0 +1,14 @@
+tag 30300.6-Beta
+add7bec3ef9375db7d7cba2055aaba046f796d7c
+Adrian L Lange <adrianlund@gmail.com>
+2010-03-01 18:10:30 +0100
+
+Tag 30300.6-Beta
+
+
+--------------------
+
+Adrian L Lange:
+	- Update version
+	- Removed disenchanting support - See project "Dolemite"
+	- Welcome 2010!

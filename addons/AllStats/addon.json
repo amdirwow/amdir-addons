@@ -1,0 +1,10 @@
+{
+  "title": "AllStats",
+  "category": "Персонаж і речі",
+  "description": "Переносить показники характеристик у панель праворуч від вікна персонажа, щоб усі основні статі були видимі одночасно.",
+  "source": "https://warperia.com/addon-wotlk/all-stats",
+  "icon": "INV_Chest_Plate06",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/AllStats.zip",
+  "author": "Ganoran",
+  "main": "AllStats"
+}

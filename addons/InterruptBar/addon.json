@@ -1,0 +1,10 @@
+{
+  "title": "InterruptBar",
+  "category": "Інтерфейс",
+  "description": "Відстежує ворожі переривання та показує їх кулдауни на компактній панелі. Корисний для арени, BG і PvP-зон.",
+  "source": "https://warperia.com/addon-wotlk/interruptbar/",
+  "icon": "Ability_Kick",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/InterruptBar.zip",
+  "author": "Kollektiv",
+  "main": "InterruptBar"
+}

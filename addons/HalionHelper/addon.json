@@ -1,0 +1,10 @@
+{
+  "title": "HalionHelper",
+  "category": "Інтерфейс",
+  "description": "Показує наочний індикатор Corporeality у третій фазі бою з Халіоном у Рубіновому святилищі. Допомагає зрозуміти, коли потрібно збільшити, зменшити або не змінювати DPS.",
+  "source": "https://github.com/bkader/HalionHelper-WoTLK",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/bkader/HalionHelper-WoTLK/archive/refs/heads/main.zip",
+  "author": "Kader (bkader#5341)",
+  "main": "HalionHelper"
+}

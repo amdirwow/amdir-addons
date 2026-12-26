@@ -1,0 +1,2121 @@
+---@class QuestieTracker
+local QuestieTracker = QuestieLoader:CreateModule("QuestieTracker")
+local QuestFocusButton = QuestieLoader:ImportModule("QuestFocusButton")
+-------------------------
+--Import QuestieTracker modules.
+-------------------------
+---@type TrackerBaseFrame
+local TrackerBaseFrame = QuestieLoader:ImportModule("TrackerBaseFrame")
+---@type TrackerHeaderFrame
+local TrackerHeaderFrame = QuestieLoader:ImportModule("TrackerHeaderFrame")
+---@type TrackerQuestFrame
+local TrackerQuestFrame = QuestieLoader:ImportModule("TrackerQuestFrame")
+---@type TrackerLinePool
+local TrackerLinePool = QuestieLoader:ImportModule("TrackerLinePool")
+---@type TrackerFadeTicker
+local TrackerFadeTicker = QuestieLoader:ImportModule("TrackerFadeTicker")
+---@type TrackerQuestTimers
+local TrackerQuestTimers = QuestieLoader:ImportModule("TrackerQuestTimers")
+---@type TrackerNearestQuestItem
+local TrackerNearestQuestItem = QuestieLoader:ImportModule("TrackerNearestQuestItem")
+---@type TrackerQuestOrder
+local TrackerQuestOrder = QuestieLoader:ImportModule("TrackerQuestOrder")
+---@type TrackerVisibility
+local TrackerVisibility = QuestieLoader:ImportModule("TrackerVisibility")
+---@type TrackerAchievements
+local TrackerAchievements = QuestieLoader:ImportModule("TrackerAchievements")
+---@type TrackerObjectiveText
+local TrackerObjectiveText = QuestieLoader:ImportModule("TrackerObjectiveText")
+---@type TrackerUtils
+local TrackerUtils = QuestieLoader:ImportModule("TrackerUtils")
+---@type AutoRoute
+local AutoRoute = QuestieLoader:ImportModule("AutoRoute")
+-------------------------
+--Import Questie modules.
+-------------------------
+---@type QuestieQuest
+local QuestieQuest = QuestieLoader:ImportModule("QuestieQuest")
+---@type MapIconVisibility
+local MapIconVisibility = QuestieLoader:ImportModule("MapIconVisibility")
+---@type ThreadLib
+local ThreadLib = QuestieLoader:ImportModule("ThreadLib")
+---@type QuestieMap
+local QuestieMap = QuestieLoader:ImportModule("QuestieMap")
+---@type QuestieTooltips
+local QuestieTooltips = QuestieLoader:ImportModule("QuestieTooltips")
+---@type QuestieLib
+local QuestieLib = QuestieLoader:ImportModule("QuestieLib")
+---@type QuestiePlayer
+local QuestiePlayer = QuestieLoader:ImportModule("QuestiePlayer")
+---@type QuestieCombatQueue
+local QuestieCombatQueue = QuestieLoader:ImportModule("QuestieCombatQueue")
+---@type QuestEventHandler
+local QuestEventHandler = QuestieLoader:ImportModule("QuestEventHandler")
+local _QuestEventHandler = QuestEventHandler.private
+---@type QuestieDB
+local QuestieDB = QuestieLoader:ImportModule("QuestieDB")
+---@type QuestLogCache
+local QuestLogCache = QuestieLoader:ImportModule("QuestLogCache")
+local TrackerData = QuestieLoader:ImportModule("TrackerData")
+---@type l10n
+local l10n = QuestieLoader:ImportModule("l10n")
+---@type CommsVisibility
+local CommsVisibility = QuestieLoader:ImportModule("CommsVisibility")
+
+--- COMPATIBILITY ---
+local C_Timer = QuestieCompat.C_Timer
+local GetQuestLogTitle = QuestieCompat.GetQuestLogTitle
+local GetQuestLogIndexByID = QuestieCompat.GetQuestLogIndexByID
+local GetItemInfo = QuestieCompat.GetItemInfo
+
+local LSM30 = LibStub("LibSharedMedia-3.0")
+
+local math_max = math.max
+local strfind = string.find
+
+-- Local Vars
+local trackerLineWidth = 0
+local questItemMinWidth = 0
+local requestedWidth
+local trackerMarginRight = 30
+local trackerMarginLeft = 14
+local lastAQW = GetTime()
+local lastTrackerUpdate = GetTime()
+local durabilityInitialPosition
+
+local voiceOverInitialPosition
+if VoiceOverFrame then
+    voiceOverInitialPosition = {VoiceOverFrame:GetPoint()}
+end
+
+local questsWatched = GetNumQuestWatches()
+
+local isFirstRun = true
+local allowFormattingUpdate = false
+local trackerBaseFrame, trackerHeaderFrame, trackerQuestFrame
+local QuestLogFrame = QuestLogExFrame or ClassicQuestLog or QuestLogFrame
+
+local disabledWatchRefreshPending = false
+local disabledWatchRefreshAgain = false
+local RefreshDisabledWatches
+
+RefreshDisabledWatches = function()
+    if Questie.db.profile.trackerEnabled or not Questie.db.profile.hideUntrackedQuestsMapIcons then
+        return
+    end
+
+    if disabledWatchRefreshPending then
+        disabledWatchRefreshAgain = true
+        return
+    end
+
+    disabledWatchRefreshPending = true
+
+    QuestieCombatQueue:Queue(function()
+        if Questie.db.profile.trackerEnabled or not Questie.db.profile.hideUntrackedQuestsMapIcons then
+            disabledWatchRefreshPending = false
+            disabledWatchRefreshAgain = false
+            return
+        end
+
+        disabledWatchRefreshAgain = false
+
+        ThreadLib.Thread(function()
+            for questId, quest in pairs(QuestiePlayer.currentQuestlog) do
+                if type(quest) == "table" and QuestieQuest:ShouldShowQuestNotes(questId) then
+                    QuestieQuest:PopulateObjectiveNotes(quest)
+                end
+            end
+
+            MapIconVisibility.ShowQuestIcons()
+            MapIconVisibility.HideQuestIcons()
+
+            for questId in pairs(QuestiePlayer.currentQuestlog) do
+                if not QuestieQuest:ShouldShowQuestNotes(questId) and not QuestieQuest:KeepsUntrackedTurnIn(questId) then
+                    QuestieTooltips:RemoveQuest(questId)
+                end
+            end
+        end, 0, "Disabled tracker watch refresh", function()
+            disabledWatchRefreshPending = false
+
+            if disabledWatchRefreshAgain then
+                disabledWatchRefreshAgain = false
+                RefreshDisabledWatches()
+            end
+        end)
+    end)
+end
+
+function QuestieTracker.SetupDisabledWatchRefresh()
+    if QuestieTracker._disabledWatchRefreshHooked then
+        return
+    end
+
+    QuestieTracker._disabledWatchRefreshHooked = true
+
+    hooksecurefunc("AddQuestWatch", RefreshDisabledWatches)
+    hooksecurefunc("RemoveQuestWatch", RefreshDisabledWatches)
+end
+
+function QuestieTracker.Initialize()
+    assert(coroutine.running(), "QuestieTracker.Initialize must be called from a coroutine")
+
+    if QuestieTracker.started then
+        -- The Tracker was already initialized, so we don't need to do it again.
+        return
+    end
+
+    -- Register the keybinding label even when the tracker starts disabled.
+    QuestieTracker.SetupKeybinding()
+    TrackerNearestQuestItem.Initialize()
+
+    if not Questie.db.profile.trackerEnabled then
+        QuestieTracker.SetupDisabledWatchRefresh()
+        C_Timer.After(0.5, TrackerAchievements.Initialize)
+        return
+    end
+
+    durabilityInitialPosition = {DurabilityFrame:GetPoint()}
+
+    -- Initialize tracker frames
+    trackerBaseFrame = TrackerBaseFrame.Initialize()
+    trackerHeaderFrame = TrackerHeaderFrame.Initialize(trackerBaseFrame)
+    trackerQuestFrame = TrackerQuestFrame.Initialize(trackerBaseFrame, trackerHeaderFrame)
+
+    -- Initialize tracker functions
+    TrackerLinePool.Initialize(trackerQuestFrame)
+    TrackerFadeTicker.Initialize(trackerBaseFrame, trackerHeaderFrame)
+    QuestieTracker.started = true
+
+    -- Initialize hooks
+    QuestieTracker:HookBaseTracker()
+
+    -- Insures all other data we're getting from other addons and WoW is loaded. There are edge
+    -- cases where Questie loads too fast before everything else is available.
+    C_Timer.After(0.5, function()
+        -- Hide frames during startup
+        if QuestieTracker.alreadyHooked then
+            if Questie.db.profile.stickyDurabilityFrame then DurabilityFrame:Hide() end
+            if TrackerUtils:IsVoiceOverLoaded() then VoiceOverFrame:Hide() end
+        end
+
+        -- Quest Focus Feature
+        if Questie.db.char.TrackerFocus then
+            local focusType = type(Questie.db.char.TrackerFocus)
+            if focusType == "number" then
+                TrackerUtils:FocusQuest(Questie.db.char.TrackerFocus)
+                QuestieQuest:ToggleNotes(false)
+            elseif focusType == "string" then
+                local questId, objectiveIndex = string.match(Questie.db.char.TrackerFocus, "(%d+) (%d+)")
+                questId = tonumber(questId)
+                objectiveIndex = tonumber(objectiveIndex)
+
+                ---@cast questId number
+                ---@cast objectiveIndex number
+                TrackerUtils:FocusObjective(questId, objectiveIndex)
+                QuestieQuest:ToggleNotes(false)
+            end
+        end
+
+        QuestieCombatQueue:Queue(function()
+            -- Apply automatic instance state during login or reloadUI.
+            QuestieTracker.HandleZoneChanged()
+
+            -- Sync and populate the QuestieTracker - this should only run when a player has loaded
+            -- Questie for the first time or when Re-enabling the QuestieTracker after it's disabled.
+
+            -- The questsWatched variable is populated by the Unhooked GetNumQuestWatches(). If Questie
+            -- is enabled, this is always 0 unless it's run with a true var RE:GetNumQuestWatches(true).
+            if questsWatched > 0 then
+                -- When a quest is removed from the Watch Frame, the questIndex can change so we need to snag
+                -- the entire list and build a temp table with QuestIDs instead to ensure we remove them all.
+                local tempQuestIDs = {}
+                for i = 1, questsWatched do
+                    local questIndex = GetQuestIndexForWatch(i)
+                    if questIndex then
+                        local questId = select(8, GetQuestLogTitle(questIndex))
+                        if questId then
+                            tempQuestIDs[i] = questId
+                        end
+                    end
+                end
+
+                -- Remove quest from the Blizzard Quest Watch and populate the tracker.
+                for _, questId in pairs(tempQuestIDs) do
+                    local questIndex = GetQuestLogIndexByID(questId)
+                    if questIndex then
+                        QuestieTracker:AQW_Insert(questIndex, QUEST_WATCH_NO_EXPIRE, true)
+                    end
+                end
+            end
+
+            -- Look for any QuestID's that don't belong in the Questie.db.char.TrackedQuests or
+            -- the Questie.db.char.AutoUntrackedQuests tables. They can get out of sync.
+            if Questie.db.char.AutoUntrackedQuests then
+                for untrackedQuestId in pairs(Questie.db.char.AutoUntrackedQuests) do
+                    if not TrackerData.ContainsQuest(untrackedQuestId) then
+                        Questie.db.char.AutoUntrackedQuests[untrackedQuestId] = nil
+                    end
+                end
+            end
+            if not Questie.db.profile.autoTrackQuests and Questie.db.char.TrackedQuests then
+                for trackedQuestId in pairs(Questie.db.char.TrackedQuests) do
+                    if not TrackerData.ContainsQuest(trackedQuestId) then
+                        Questie.db.char.TrackedQuests[trackedQuestId] = nil
+                    end
+                end
+            end
+
+            TrackerAchievements.Initialize()
+
+            if QuestLogFrame:IsShown() then QuestLog_Update() end
+            QuestieTracker:Update()
+        end)
+    end)
+end
+
+function QuestieTracker:ResetLocation()
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:ResetLocation]")
+    trackerHeaderFrame.trackedQuests:SetMode(1) -- maximized
+    Questie.db.char.isTrackerExpanded = true
+    Questie.db.char.AutoUntrackedQuests = {}
+    CommsVisibility:ScheduleSnapshot("RESET_TRACKER_LOCATION")
+    Questie.db.profile.TrackerLocation = nil
+    Questie.db.char.collapsedQuests = {}
+    Questie.db.char.collapsedZones = {}
+    Questie.db.profile.TrackerWidth = 0
+    Questie.db.profile.TrackerHeight = 0
+
+    trackerBaseFrame:SetSize(25, 25)
+    TrackerBaseFrame:SetSafePoint()
+
+    QuestieTracker:Update()
+end
+
+function QuestieTracker:ResetDurabilityFrame()
+    if durabilityInitialPosition then
+        -- Only reset if it's been moved from it's default position set by Blizzard
+        if durabilityInitialPosition ~= {DurabilityFrame:GetPoint()} then
+            Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:ResetDurabilityFrame]")
+
+            -- Resets Durability Frame back to it's default position
+            DurabilityFrame:ClearAllPoints()
+            DurabilityFrame:SetPoint(unpack(durabilityInitialPosition))
+
+            local numAlerts = 0
+
+            for i = 1, #INVENTORY_ALERT_STATUS_SLOTS do
+                if GetInventoryAlertStatus(i) > 0 then
+                    numAlerts = numAlerts + 1
+                end
+            end
+
+            -- Check the alert status and reset visibility
+            if numAlerts > 0 then
+                DurabilityFrame:Show()
+            else
+                if DurabilityFrame:IsShown() then
+                    DurabilityFrame:Hide()
+                end
+            end
+        end
+    end
+end
+
+function QuestieTracker:UpdateDurabilityFrame()
+    if QuestieTracker.started and Questie.db.profile.trackerEnabled and Questie.db.profile.stickyDurabilityFrame then
+        if Questie.db.char.isTrackerExpanded and QuestieTracker:HasQuest() then
+            local numAlerts = 0
+
+            for i = 1, #INVENTORY_ALERT_STATUS_SLOTS do
+                if GetInventoryAlertStatus(i) > 0 then
+                    numAlerts = numAlerts + 1
+                end
+            end
+
+            if numAlerts > 0 then
+                -- screen width accounting for scale
+                local screenWidth = GetScreenWidth() * UIParent:GetEffectiveScale()
+                -- middle of the frame, first return is x value, second return is the y value
+                local trackerFrameX = trackerBaseFrame:GetCenter()
+
+                DurabilityFrame:ClearAllPoints()
+                DurabilityFrame:SetClampedToScreen(true)
+                DurabilityFrame:SetFrameStrata("MEDIUM")
+                DurabilityFrame:SetFrameLevel(0)
+
+                if trackerFrameX <= (screenWidth / 2) then
+                    DurabilityFrame:SetPoint("LEFT", trackerBaseFrame, "TOPRIGHT", 0, -40)
+                else
+                    DurabilityFrame:SetPoint("RIGHT", trackerBaseFrame, "TOPLEFT", 0, -40)
+                end
+
+                DurabilityFrame:Show()
+            else
+                if DurabilityFrame:IsShown() then
+                    DurabilityFrame:Hide()
+                end
+            end
+
+            if TrackerBaseFrame.isSizing == true or TrackerBaseFrame.isMoving == true then
+                Questie.Debug(Questie.DEBUG_SPAM, "[QuestieTracker:UpdateDurabilityFrame]")
+            else
+                Questie.Debug(Questie.DEBUG_INFO, "[QuestieTracker:UpdateDurabilityFrame]")
+            end
+        else
+            QuestieTracker:ResetDurabilityFrame()
+        end
+    end
+end
+
+function QuestieTracker:ResetVoiceOverFrame()
+    if voiceOverInitialPosition then
+        if voiceOverInitialPosition ~= {VoiceOverFrame:GetPoint()} then
+            Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:ResetVoiceOverFrame]")
+
+            VoiceOverFrame:ClearAllPoints()
+            VoiceOverFrame:SetPoint(unpack(voiceOverInitialPosition))
+
+            VoiceOverFrame:SetClampedToScreen(true)
+            VoiceOverFrame:SetFrameStrata("MEDIUM")
+            VoiceOverFrame:SetFrameLevel(0)
+            VoiceOver.Addon.db.profile.SoundQueueUI.LockFrame = false
+            VoiceOver.SoundQueueUI:RefreshConfig()
+
+            if VoiceOverFrame:IsShown() then
+                VoiceOver.SoundQueue:RemoveAllSoundsFromQueue()
+                VoiceOverFrame:Hide()
+            end
+        end
+    end
+end
+
+function QuestieTracker:UpdateVoiceOverFrame()
+    if TrackerUtils:IsVoiceOverLoaded() then
+        if QuestieTracker.started and Questie.db.profile.trackerEnabled and Questie.db.profile.stickyVoiceOverFrame then
+            if Questie.db.char.isTrackerExpanded and QuestieTracker:HasQuest() then
+                -- screen width accounting for scale
+                local screenWidth = GetScreenWidth() * UIParent:GetEffectiveScale()
+                -- middle of the frame, first return is x value, second return is the y value
+                local trackerFrameX = trackerBaseFrame:GetCenter()
+
+                VoiceOverFrame:SetClampedToScreen(true)
+                VoiceOverFrame:SetFrameStrata("MEDIUM")
+                VoiceOverFrame:SetFrameLevel(0)
+
+                local verticalOffSet
+
+                if Questie.db.profile.stickyDurabilityFrame then
+                    if DurabilityFrame:IsVisible() then
+                        verticalOffSet = -125
+                    else
+                        verticalOffSet = -7
+                    end
+                end
+
+                if trackerFrameX <= (screenWidth / 2) then
+                    VoiceOverFrame:ClearAllPoints()
+                    VoiceOverFrame:SetPoint("TOPLEFT", trackerBaseFrame, "TOPRIGHT", 15, verticalOffSet)
+                else
+                    VoiceOverFrame:ClearAllPoints()
+                    VoiceOverFrame:SetPoint("TOPRIGHT", trackerBaseFrame, "TOPLEFT", -15, verticalOffSet)
+                end
+
+                VoiceOverFrame:SetWidth(500)
+                VoiceOverFrame:SetHeight(120)
+                VoiceOver.Addon.db.profile.SoundQueueUI.LockFrame = true
+                VoiceOver.SoundQueueUI:RefreshConfig()
+                VoiceOver.SoundQueueUI:UpdateSoundQueueDisplay()
+
+                if TrackerBaseFrame.isSizing == true or TrackerBaseFrame.isMoving == true then
+                    Questie.Debug(Questie.DEBUG_SPAM, "[QuestieTracker:UpdateVoiceOverFrame]")
+                else
+                    Questie.Debug(Questie.DEBUG_INFO, "[QuestieTracker:UpdateVoiceOverFrame]")
+                end
+            else
+                QuestieTracker:ResetVoiceOverFrame()
+            end
+        end
+    end
+end
+
+local pendingQuestLoot = {}
+
+---@param text string
+---@param isOwnLoot boolean
+function QuestieTracker:QuestItemLooted(text, isOwnLoot)
+    if not isOwnLoot then return end
+    local itemId = tonumber(text:match("item:(%d+)"))
+    if not itemId then return end
+    local itemClass = QuestieDB.QueryItemSingle(itemId, "class")
+    if not itemClass then
+        local _, _, _, _, _, itemType, _, _, _, _, _, classID = GetItemInfo(itemId)
+        if itemType ~= "Quest" and classID ~= 12 then return end
+    elseif itemClass ~= 12 then
+        return
+    end
+
+    -- Loot chat and BAG_UPDATE can arrive in either order.
+    pendingQuestLoot[itemId] = GetTime() + 5
+    _QuestEventHandler:BagUpdate()
+end
+
+function QuestieTracker.ConsumeQuestLoot()
+    local changed = false
+    for itemId, expires in pairs(pendingQuestLoot) do
+        if GetTime() >= expires then
+            pendingQuestLoot[itemId] = nil
+        elseif GetItemCount(itemId) > 0 then
+            pendingQuestLoot[itemId] = nil
+            if TrackerUtils:IsQuestItemUsable(itemId) then changed = true end
+        end
+    end
+    return changed
+end
+
+function QuestieTracker:HasQuest()
+    return TrackerUtils.HasQuest()
+end
+
+function QuestieTracker:Enable()
+    Questie.db.profile.trackerEnabled = true
+    StaticPopup_Show("QUESTIE_RELOAD")
+end
+
+local function _GetFocusedQuestId()
+    local focus = Questie.db.char.TrackerFocus
+    if type(focus) == "number" then return focus end
+    if type(focus) == "string" then return tonumber(focus:match("^(%d+)%s")) end
+end
+
+local function _ClearTrackerFocus()
+    local focus = Questie.db.char.TrackerFocus
+    if not focus then return end
+    TrackerUtils:UnFocus()
+    MapIconVisibility.RefreshQuestIconVisibility(focus)
+end
+
+function QuestieTracker:Disable()
+    Questie.db.profile.trackerEnabled = false
+    QuestieTracker:ResetDurabilityFrame()
+    QuestieTracker:ResetVoiceOverFrame()
+    Questie.db.char.TrackedQuests = {}
+    Questie.db.char.AutoUntrackedQuests = {}
+    _ClearTrackerFocus()
+
+    StaticPopup_Show("QUESTIE_RELOAD")
+end
+
+-- Function for the Slash handler
+function QuestieTracker:Toggle()
+    if Questie.db.profile.trackerEnabled then
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:Toggle] - Tracker Disabled.")
+        Questie.db.profile.trackerEnabled = false
+        _ClearTrackerFocus()
+    else
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:Toggle] - Tracker Enabled.")
+        Questie.db.profile.trackerEnabled = true
+    end
+    QuestieTracker:Update()
+    AutoRoute.ScheduleUpdate()
+end
+
+-- Minimizes the QuestieTracker
+function QuestieTracker:Collapse()
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:Collapse]")
+    if trackerHeaderFrame and trackerHeaderFrame.trackedQuests and Questie.db.char.isTrackerExpanded then
+        trackerHeaderFrame.trackedQuests:Click()
+        QuestieTracker:Update(true)
+    end
+end
+
+-- Maximizes the QuestieTracker
+function QuestieTracker:Expand()
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:Expand]")
+    if trackerHeaderFrame and trackerHeaderFrame.trackedQuests and (not Questie.db.char.isTrackerExpanded) then
+        trackerHeaderFrame.trackedQuests:Click()
+        QuestieTracker:Update(true)
+    end
+end
+
+-- Hides the QuestieTracker
+function QuestieTracker:Hide()
+    if trackerBaseFrame and trackerBaseFrame:IsShown() then
+        trackerBaseFrame:Hide()
+    end
+end
+
+-- Shows the QuestieTracker
+function QuestieTracker:Show()
+    if TrackerVisibility.IsHidden() then
+        return
+    end
+
+    if trackerBaseFrame and Questie.db.profile.trackerEnabled then
+        if not trackerBaseFrame:IsShown() then
+            trackerBaseFrame:Show()
+        end
+
+        QuestieTracker.QueueUpdate("force")
+    end
+end
+
+-- Keep the event-handler and options entry points stable.
+QuestieTracker.HandleZoneChanged = TrackerVisibility.HandleZoneChanged
+QuestieTracker.OnMinimizeInInstancesChanged = TrackerVisibility.OnMinimizeInInstancesChanged
+QuestieTracker.OnHideInInstancesChanged = TrackerVisibility.OnHideInInstancesChanged
+QuestieTracker.HandleCombatStarted = TrackerVisibility.HandleCombatStarted
+QuestieTracker.HandleCombatEnded = TrackerVisibility.HandleCombatEnded
+QuestieTracker.OnMinimizeInCombatChanged = TrackerVisibility.OnMinimizeInCombatChanged
+QuestieTracker.OnHideInCombatChanged = TrackerVisibility.OnHideInCombatChanged
+
+-- Toggles the QuestieTracker (Expand/Collapse)
+function QuestieTracker.ToggleTracker()
+    if (not Questie.db.profile.trackerEnabled) then
+        return
+    end
+
+    if Questie.db.char.isTrackerExpanded then
+        QuestieTracker:Collapse()
+    else
+        QuestieTracker:Expand()
+    end
+end
+
+function QuestieTracker.SetupKeybinding()
+    _G.BINDING_NAME_QUESTIE_TOGGLE_TRACKER = l10n("Toggle Questie Tracker")
+    TrackerNearestQuestItem.SetupKeybinding()
+end
+
+local function _UpdateLineWidth(line, objectiveMarginLeft)
+    local trackerMaxWidth = GetScreenWidth() * Questie.db.profile.trackerWidthRatio
+    local margin = objectiveMarginLeft + trackerMarginRight
+    local contentMaxWidth = trackerMaxWidth - margin
+
+    local unboundedWidth = line.label:GetUnboundedStringWidth()
+    if (unboundedWidth + margin) < contentMaxWidth then
+        -- If the text width is less than the max tracker width, we update the base frame width to fit the text
+        QuestieTracker:UpdateWidth(unboundedWidth + margin)
+    else
+        -- If the text width exceeds the max tracker width, we set the base frame width to the max and allow text to wrap
+        QuestieTracker:UpdateWidth(trackerMaxWidth)
+    end
+
+    line.label:SetWidth(trackerBaseFrame:GetWidth() - margin)
+    line:SetWidth(line.label:GetWidth() + objectiveMarginLeft)
+
+    local labelWidth = line.label:GetWidth()
+    if unboundedWidth <= labelWidth + 1 then
+        trackerLineWidth = math_max(trackerLineWidth, unboundedWidth + objectiveMarginLeft)
+    else
+        -- We use the fontSize as reliable way to determine the line height. GetStringHeight can be inconsistent.
+        -- Add an extra pixel per line to account for WoW's internal line spacing on top of the raw font size.
+        local _, fontSize = line.label:GetFont()
+        local lineHeight = ((fontSize + 1) * line.label:GetNumLines()) + 1 -- add an extra pixel to make sure it really wraps
+        line.label:SetHeight(lineHeight)
+        line:SetHeight(line.label:GetHeight() + 1)
+
+        trackerLineWidth = math_max(trackerLineWidth, line.label:GetWrappedWidth() + objectiveMarginLeft)
+    end
+end
+
+local QUEST_ITEM_GAP = 4
+
+local function _SetQuestItemButton(line, quest, itemId, size)
+    local button = TrackerLinePool.GetNextItemButton()
+    if not button then return end
+
+    button.line = line
+    if button:SetItem(itemId, quest.Id, size, TrackerData.IsNativeQuestItem(quest, itemId)) then
+        button:SetParent(line)
+        button:Show()
+        return button
+    end
+
+    button.line = nil
+    button:SetParent(UIParent)
+    button:Hide()
+end
+
+local function _LayoutQuestTitle(line, questMarginLeft, updateWidth)
+    local button, altButton = line.button, line.altButton
+    local reserve = 0
+    if button then
+        reserve = button:GetWidth() + QUEST_ITEM_GAP
+        if altButton then reserve = reserve + altButton:GetWidth() + QUEST_ITEM_GAP end
+        if updateWidth then
+            local minimumTitleWidth = Questie.db.profile.trackerFontSizeQuest * 2
+            questItemMinWidth = math_max(questItemMinWidth, questMarginLeft + minimumTitleWidth + reserve + trackerMarginRight)
+        end
+    end
+
+    local textWidth = line.label:GetUnboundedStringWidth()
+    local contentWidth = textWidth + questMarginLeft + reserve
+    if updateWidth then QuestieTracker:UpdateWidth(contentWidth + trackerMarginRight) end
+
+    local titleWidth = math_max(1, trackerBaseFrame:GetWidth() - questMarginLeft - trackerMarginRight - reserve)
+    line.label:SetWidth(titleWidth)
+    line:SetWidth(titleWidth + questMarginLeft + reserve)
+    line:SetHeight(line.label:GetHeight() + 4)
+
+    if button and not InCombatLockdown() then
+        local itemLeft = questMarginLeft + math.min(textWidth, titleWidth) + QUEST_ITEM_GAP
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", line, "TOPLEFT", itemLeft, 1)
+        if altButton then
+            altButton:ClearAllPoints()
+            altButton:SetPoint("TOPLEFT", line, "TOPLEFT", itemLeft + button:GetWidth() + QUEST_ITEM_GAP, 1)
+        end
+    end
+    return contentWidth
+end
+
+-- Only a completed layout is current. Explicit requests invalidate before throttling.
+local layoutRevision
+local pendingUpdate
+local throttleTimer, throttledLogOnly
+
+local function RetryThrottledUpdate()
+    local logOnly = throttledLogOnly
+    throttleTimer, throttledLogOnly = nil, nil
+    if InCombatLockdown() or pendingUpdate then
+        QuestieTracker.QueueUpdate(logOnly and "log" or nil)
+    elseif logOnly then
+        QuestieTracker:UpdateFromQuestLog()
+    else
+        QuestieTracker:Update()
+    end
+end
+
+local function _Update(self, force, onlyIfChanged)
+    if not onlyIfChanged then layoutRevision = nil end
+    if not QuestieTracker.started or InCombatLockdown() then return end
+
+    local now = GetTime()
+    local remaining = lastTrackerUpdate + 0.1 - now
+    if not force and remaining > 0 then
+        if not throttleTimer then
+            throttledLogOnly = onlyIfChanged
+            throttleTimer = C_Timer.NewTimer(remaining, RetryThrottledUpdate)
+        elseif not onlyIfChanged then
+            throttledLogOnly = false
+        end
+        return
+    end
+
+    -- A refresh reaching the layout now also satisfies the pending retry.
+    if throttleTimer then
+        throttleTimer:Cancel()
+        onlyIfChanged = onlyIfChanged and throttledLogOnly
+        throttleTimer, throttledLogOnly = nil, nil
+    end
+
+    -- Tracker has started but not enabled, hide the frames
+    if (not Questie.db.profile.trackerEnabled or QuestieTracker.disableHooks == true) then
+        if trackerBaseFrame and trackerBaseFrame:IsShown() then
+            QuestieCombatQueue:Queue(function()
+                if Questie.db.profile.stickyDurabilityFrame then
+                    QuestieTracker:ResetDurabilityFrame()
+                end
+
+                if Questie.db.profile.stickyVoiceOverFrame then
+                    QuestieTracker:ResetVoiceOverFrame()
+                end
+
+                trackerBaseFrame:Hide()
+            end)
+        end
+        return
+    end
+
+    if TrackerBaseFrame.isSizing == true or TrackerBaseFrame.isMoving == true or TrackerQuestOrder.FilterProximityTimer == true then
+        Questie.Debug(Questie.DEBUG_SPAM, "[QuestieTracker:Update]")
+    else
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:Update]")
+    end
+
+    if not isFirstRun and TrackerVisibility.IsHidden() then
+        layoutRevision = nil
+        return
+    end
+
+    local logIndices = {}
+    local quests = TrackerData.Refresh(logIndices)
+    local zoneMatches = Questie.db.profile.trackerShowOnlyCurrentZoneQuests and TrackerData.GetCurrentZoneMatches(quests)
+    local revision = TrackerData.GetLayoutRevision(quests, zoneMatches, logIndices)
+    if onlyIfChanged and revision == layoutRevision then return end
+    -- No-change checks must not throttle the next explicit update.
+    lastTrackerUpdate = now
+
+    TrackerHeaderFrame:Update()
+    TrackerQuestFrame:Update()
+    TrackerBaseFrame:Update()
+    TrackerLinePool.ResetLinesForChange()
+    TrackerLinePool.ResetButtonsForChange()
+    TrackerLinePool.HideAllStatusIcons()
+
+    -- This is needed so the Tracker can also decrease its width
+    trackerLineWidth = 0
+    questItemMinWidth = 0
+    requestedWidth = nil
+
+    if allowFormattingUpdate and Questie.db.profile.trackerHeaderEnabled and not Questie.db.char.isTrackerExpanded then
+        QuestieTracker:UpdateFormatting()
+        QuestieTracker:UpdateWidth(0)
+        QuestieTracker:UpdateHeight()
+        TrackerLinePool.RefreshHighlight()
+        layoutRevision = revision
+        return
+    end
+
+    -- Setup local QuestieTracker:Update vars
+    local sortedQuestIds, questDetails, flatQuestGroup = TrackerQuestOrder:GetSortedQuestIds(quests, zoneMatches)
+    local trackerFontSizeZone = Questie.db.profile.trackerFontSizeZone
+    local trackerFontSizeQuest = Questie.db.profile.trackerFontSizeQuest
+    local questTitlesShown = false
+    for _, questId in ipairs(sortedQuestIds) do
+        if not Questie.db.char.collapsedZones[questDetails[questId].zoneName] then
+            questTitlesShown = true
+            break
+        end
+    end
+    TrackerUtils:SetQuestTitlesShown(questTitlesShown)
+    local margins = TrackerUtils:GetTrackerMargins()
+    local questMarginLeft, objectiveMarginLeft = margins.quest, margins.objective
+    local objectiveColor = Questie.db.profile.trackerColorObjectives
+
+    local line
+
+    local firstQuestInZone = false
+    local zoneCheck
+
+    -- Begin populating the Tracker with Quests
+    local _UpdateQuests = function()
+        local char = Questie.db.char
+        local appliedDefaults = Questie.db.profile.collapseQuestsByDefault and char.questsWithCollapseDefault
+        for _, questId in ipairs(sortedQuestIds) do
+            if appliedDefaults and not appliedDefaults[questId] then
+                -- Manual expansion clears collapsedQuests while retaining the applied default.
+                appliedDefaults[questId] = true
+                char.collapsedQuests[questId] = true
+            end
+
+            local quest = questDetails[questId].quest
+            local cachedObjectives = QuestLogCache.questLog_DO_NOT_MODIFY[questId] and QuestLogCache.questLog_DO_NOT_MODIFY[questId].objectives
+            local complete = quest:IsComplete()
+            local zoneName = questDetails[questId].zoneName
+            local timeRemainingString, timeRemaining = TrackerQuestTimers:GetRemainingTime(quest, nil, true, logIndices[questId])
+            local timedQuest = quest.trackTimedQuest
+
+            do
+                -- Add Quest Zones
+                if zoneCheck ~= zoneName then
+                    firstQuestInZone = true
+                end
+
+                if firstQuestInZone then
+                    -- Get first line in linePool
+                    line = TrackerLinePool.GetNextLine()
+
+                    -- Safety check - make sure we didn't run over our linePool limit.
+                    if not line then break end
+
+                    -- Set Line Mode, Types, Clickers
+                    line:SetMode("zone")
+                    line:SetZone(zoneName)
+                    line.expandQuest:Hide()
+                    line.criteriaMark:Hide()
+                    line.playButton:Hide()
+
+                    -- Setup Zone Label
+                    line.label:ClearAllPoints()
+                    line.label:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 0)
+
+                    -- Set Zone Title and default Min/Max states
+                    local zoneLabel = zoneName
+                    if flatQuestGroup then
+                        zoneLabel = l10n("Quests")
+                    elseif zoneName == "Unknown Zone" then
+                        zoneLabel = l10n("Unknown Zone")
+                    end
+                    if Questie.db.char.collapsedZones[zoneName] then
+                        line.expandZone:SetMode(0)
+                        line.label:SetText("|cFFC0C0C0" .. zoneLabel .. " +|r")
+                    else
+                        line.expandZone:SetMode(1)
+                        line.label:SetText("|cFFC0C0C0" .. zoneLabel .. "|r")
+                    end
+
+                    -- Checks the minAllQuestsInZone[zone] table and if empty, zero out the table.
+                    if Questie.db.char.minAllQuestsInZone[zoneName] ~= nil and not Questie.db.char.minAllQuestsInZone[zoneName].isTrue and not Questie.db.char.collapsedZones[zoneName] then
+                        local minQuestIdCount = 0
+                        for minQuestId, _ in pairs(Questie.db.char.minAllQuestsInZone[zoneName]) do
+                            if type(minQuestId) == "number" then
+                                minQuestIdCount = minQuestIdCount + 1
+                            end
+                        end
+
+                        if minQuestIdCount == 0 then
+                            Questie.db.char.minAllQuestsInZone[zoneName] = nil
+                        end
+                    end
+
+                    -- Check and measure Zone Label text width and update tracker width
+                    QuestieTracker:UpdateWidth(line.label:GetUnboundedStringWidth() + trackerMarginLeft + trackerMarginRight)
+
+                    -- Set Zone Label and Line widths
+                    line.label:SetWidth(trackerBaseFrame:GetWidth() - trackerMarginLeft - trackerMarginRight)
+                    line:SetWidth(line.label:GetWidth())
+
+                    -- Compare largest text Label in the tracker with current Label, then save widest width
+                    trackerLineWidth = math_max(trackerLineWidth, line.label:GetUnboundedStringWidth() + trackerMarginLeft)
+
+                    -- Setup Min/Max Button
+                    line.expandZone:ClearAllPoints()
+                    line.expandZone:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 0)
+                    line.expandZone:SetWidth(line.label:GetUnboundedStringWidth())
+                    line.expandZone:SetHeight(line.label:GetHeight())
+                    line.expandZone:Show()
+
+                    -- Adds 4 pixels between Zone and first Quest Title
+                    line:SetHeight(line.label:GetHeight() + 4)
+
+                    -- Set Zone states
+                    line:Show()
+                    line.label:Show()
+                    line.Quest = nil
+                    line.Objective = nil
+                    firstQuestInZone = false
+                    zoneCheck = zoneName
+                end
+
+                -- Add quest
+                if (not Questie.db.char.collapsedZones[zoneName]) then
+                    -- Get next line in linePool
+                    line = TrackerLinePool.GetNextLine()
+
+                    -- Safety check - make sure we didn't run over our linePool limit.
+                    if not line then break end
+
+                    -- Set Line Mode, Types, Clickers
+                    line:SetMode("quest")
+                    line:SetOnClick("quest")
+                    line:SetQuest(quest)
+                    line:SetObjective(nil)
+                    line.expandZone:Hide()
+                    line.criteriaMark:Hide()
+
+                    -- Set Min/Max Button and default states
+                    line.expandQuest:ClearAllPoints()
+                    line.expandQuest:SetPoint("TOPRIGHT", line, "TOPLEFT", margins.expandQuestRight, 1)
+                    line.expandQuest.zoneId = zoneName
+
+
+                    -- Set Completion Text
+                    local completionText = TrackerUtils:GetCompletionText(quest, logIndices[questId])
+
+                    -- Clear Blizzard Completion Text
+                    if (Questie.db.profile.hideBlizzardCompletionText or objectiveColor == "minimal") and (not timedQuest or complete ~= 0) or complete == -1 then
+                        completionText = nil
+                    end
+
+                    -- This removes any blank lines from Completion Text
+                    if completionText ~= nil then
+                        if strfind(completionText, "\r\n") then
+                            completionText = completionText:gsub("\r\n", "")
+                        else
+                            completionText = completionText:gsub("(.\r?\n?)\r?\n?", "%1")
+                        end
+
+                        -- Completion Text should always be green
+                        completionText = "|cFF28FF28" .. completionText
+                    end
+
+                    -- Set minimizable quest flag
+                    local isMinimizable = (complete == 1 or complete == -1) or (#quest.Objectives == 0 and quest.isComplete == true)
+
+                    -- Handles the collapseCompletedQuests option from the Questie Config --> Tracker options.
+                    if Questie.db.profile.collapseCompletedQuests and isMinimizable and not timedQuest then
+                        if not Questie.db.char.collapsedQuests[quest.Id] then
+                            Questie.db.char.collapsedQuests[quest.Id] = true
+                        end
+                    else
+                        -- The minAllQuestsInZone table is always blank until a player Shift+Clicks the Zone header (MouseDown).
+                        -- QuestieTracker:Update is triggered and the table is then filled with all Quest ID's in the same Zone.
+                        if Questie.db.char.minAllQuestsInZone[zoneName] ~= nil and Questie.db.char.minAllQuestsInZone[zoneName].isTrue then
+                            Questie.db.char.minAllQuestsInZone[zoneName][quest.Id] = true
+                        end
+
+                        -- Handles all the Min/Max behavior individually for each quest.
+                        if Questie.db.char.collapsedQuests[quest.Id] then
+                            line.expandQuest:SetMode(0)
+                        else
+                            line.expandQuest:SetMode(1)
+                        end
+                    end
+
+                    -- Setup Quest Label
+                    line.label:ClearAllPoints()
+                    line.label:SetPoint("TOPLEFT", line, "TOPLEFT", questMarginLeft, 0)
+
+                    -- Set Quest Title - This handles the "Auto Minimize Completed Quests" option but we don't auto-minimize timed quests.
+                    local coloredQuestName
+
+                    if timedQuest then
+                        local showTimedState = isMinimizable and (Questie.db.profile.collapseCompletedQuests or Questie.db.char.collapsedQuests[quest.Id] ~= nil)
+                        coloredQuestName = TrackerData.GetColoredQuestName(quest, Questie.db.profile.trackerShowQuestLevel, showTimedState, false)
+                    else
+                        coloredQuestName = TrackerData.GetColoredQuestName(quest, Questie.db.profile.trackerShowQuestLevel, ((isMinimizable and Questie.db.profile.collapseCompletedQuests) or Questie.db.char.collapsedQuests[quest.Id] ~= nil), false)
+                    end
+
+                    line.label:SetText(TrackerObjectiveText.GetQuestTitleText(coloredQuestName, questDetails[quest.Id] and questDetails[quest.Id].questCompletePercent))
+
+                    if Questie.db.profile.trackerShowQuestFocusButtons then
+                        QuestFocusButton.SetQuest(line.statusIcon, quest, complete == 1 or (complete ~= -1 and quest.isComplete == true))
+                    elseif line.statusIcon and line.statusIcon.texture then
+                        line.statusIcon.isFocusButton = nil
+                        line.statusIcon:EnableMouse(false)
+                        line.statusIcon:SetAlpha(1)
+                        local completeIcon = Questie.usedIcons[Questie.ICON_TYPE_COMPLETE] or Questie.icons["complete"]
+                        local incompleteIcon = Questie.usedIcons[Questie.ICON_TYPE_INCOMPLETE] or Questie.icons["incomplete"]
+                        local pct = questDetails[quest.Id] and questDetails[quest.Id].questCompletePercent
+                        if type(pct) == "number" and pct >= 1 then
+                            line.statusIcon.texture:SetTexture(completeIcon)
+                        else
+                            line.statusIcon.texture:SetTexture(incompleteIcon)
+                        end
+                    end
+
+                    local items, usableWhenComplete = TrackerUtils:GetQuestItemButtonState(quest, complete)
+                    if items[1] and (complete ~= 1 or usableWhenComplete) then
+                        line.button = _SetQuestItemButton(line, quest, items[1], margins.buttonSize)
+                        if line.button and items[2] and complete ~= 1 then
+                            line.altButton = _SetQuestItemButton(line, quest, items[2], margins.buttonSize)
+                        end
+                    end
+
+                    if Questie.db.profile.collapseCompletedQuests and isMinimizable and not timedQuest then
+                        line.expandQuest:Hide()
+                        if not Questie.db.profile.trackerShowQuestFocusButtons and line.statusIcon then
+                            line.statusIcon:Hide()
+                        end
+                    else
+                        line.expandQuest:Show()
+                    end
+
+                    local titleContentWidth = _LayoutQuestTitle(line, questMarginLeft, true)
+                    trackerLineWidth = math_max(trackerLineWidth, titleContentWidth)
+                    line.playButton:SetPlayButton(questId)
+                    line:Show()
+                    line.label:Show()
+
+                    -- Add Quest Timers (if applicable) - always shown for timed quests, even when collapsed
+                    if timedQuest then
+                        local timerLabelText
+                        local activeTimer = false
+
+                        if timeRemaining then
+                            if timeRemaining <= 0 then
+                                timerLabelText = Questie:Colorize(l10n("Time's up!"), "lightBlue")
+                            else
+                                timerLabelText = Questie:Colorize(timeRemainingString, "lightBlue")
+                                activeTimer = true
+                            end
+                        end
+
+                        -- Only create a timer line when there is text to display.
+                        if timerLabelText then
+                            -- Get next line in linePool
+                            line = TrackerLinePool.GetNextLine()
+
+                            -- Safety check - make sure we didn't run over our linePool limit.
+                            if not line then break end
+
+                            -- Set Line Mode, Types, Clickers
+                            line:SetMode("objective")
+                            line:SetOnClick("quest")
+                            line:SetQuest(quest)
+                            line:SetObjective(nil)
+                            line.expandZone:Hide()
+                            line.expandQuest:Hide()
+                            line.criteriaMark:Hide()
+                            line.playButton:Hide()
+
+                            -- Setup Timer Label
+                            line.label:ClearAllPoints()
+                            line.label:SetPoint("TOPLEFT", line, "TOPLEFT", objectiveMarginLeft, 0)
+
+                            -- Set Timer font
+                            line.label:SetFont(LSM30:Fetch("font", Questie.db.profile.trackerFontObjective), Questie.db.profile.trackerFontSizeObjective, Questie.db.profile.trackerFontOutline)
+
+                            -- Set Timer Title based on states
+                            line.label.activeTimer = activeTimer
+                            line.label:SetText(timerLabelText)
+                            line:RefreshTimedQuestUpdater()
+
+                            -- Reserve enough width for "MM Minutes SS Seconds" so timer text
+                            -- does not intermittently truncate when seconds change.
+                            local timerSampleText = SecondsToTime(3599, false, true)
+                            if not strfind(timerSampleText, "Seconds?") then
+                                timerSampleText = timerSampleText .. " 0 Seconds"
+                            end
+                            line.label:SetText(Questie:Colorize(timerSampleText, "lightBlue"))
+                            local timerReserveWidth = line.label:GetUnboundedStringWidth()
+                            line.timerReserveWidth = timerReserveWidth + 2
+                            line.label:SetText(timerLabelText)
+                            local timerLabelWidth = math_max(line.label:GetUnboundedStringWidth(), timerReserveWidth)
+
+                            -- Check and measure Timer text width and update tracker width
+                            QuestieTracker:UpdateWidth(timerLabelWidth + objectiveMarginLeft + trackerMarginRight)
+
+                            -- Set Timer Label and Line widths. We add 40 pixels, because timers start with "15 Minutes" and will then be "14 Minutes 59 Seconds" right after.
+                            line.label:SetWidth(math_max(trackerBaseFrame:GetWidth() - objectiveMarginLeft - trackerMarginRight + 40, timerReserveWidth + 2))
+                            line:SetWidth(line.label:GetWidth() + objectiveMarginLeft)
+
+                            -- Compare largest text Label in the tracker with current Label, then save widest width
+                            trackerLineWidth = math_max(trackerLineWidth, timerLabelWidth + objectiveMarginLeft)
+
+                            line:SetHeight(line.label:GetHeight() + 1)
+                            
+                            -- Set Timer states
+                            line:Show()
+                            line.label:Show()
+                        end
+                    end
+
+                    -- Add quest Objectives (if applicable)
+                    if (not Questie.db.char.collapsedQuests[quest.Id]) then
+                        -- Add incomplete Quest Objectives
+                        if complete == 0 and quest.isComplete ~= true then
+                            for _, objective in pairs(quest.Objectives) do
+                                if not Questie.db.profile.hideCompletedQuestObjectives
+                                    or (quest.NativeOnly and not objective.Completed)
+                                    or ((not quest.NativeOnly) and objective.Needed ~= objective.Collected) then
+                                    -- Get next line in linePool
+                                    line = TrackerLinePool.GetNextLine()
+
+                                    -- Safety check - make sure we didn't run over our linePool limit.
+                                    if not line then break end
+
+                                    -- Set Line Mode, Types, Clickers
+                                    line:SetMode("objective")
+                                    line:SetOnClick("quest")
+                                    line:SetQuest(quest)
+                                    line:SetObjective(objective)
+                                    line.expandZone:Hide()
+                                    line.expandQuest:Hide()
+                                    line.criteriaMark:Hide()
+                                    line.playButton:Hide()
+
+                                    -- Setup Objective Label based on states.
+                                    line.label:ClearAllPoints()
+                                    line.label:SetPoint("TOPLEFT", line, "TOPLEFT", objectiveMarginLeft, 0)
+
+                                    -- Set Objective based on states
+                                    local objDesc = QuestieLib:GetObjectiveDescription(objective)
+
+                                    -- Sometimes the API returns messy objective data (finished=false, but numRequired==numFulfilled)
+                                    local questIsIncompleteButObjectiveIsComplete = ((not quest.isComplete) and objective.Completed == true and #quest.Objectives == 1)
+                                    if (objective.Completed ~= true or (objective.Completed == true and #quest.Objectives > 1) or questIsIncompleteButObjectiveIsComplete) then
+                                        -- Quest objective objects can lag one update behind in 3.3.5 manual loot flow.
+                                        -- Prefer latest values from QuestLogCache when available.
+                                        local nativeIndex = objective.NativeIndex or objective.Index
+                                        if cachedObjectives and nativeIndex and cachedObjectives[nativeIndex] then
+                                            local cachedObjective = cachedObjectives[nativeIndex]
+                                            if type(cachedObjective.numFulfilled) == "number" then
+                                                objective.Collected = cachedObjective.numFulfilled
+                                            end
+                                            if type(cachedObjective.numRequired) == "number" then
+                                                objective.Needed = cachedObjective.numRequired
+                                            end
+                                            if not quest.NativeOnly and objective.Needed and objective.Collected then
+                                                objective.Completed = (objective.Needed == objective.Collected and objective.Needed > 0) or objective.Completed
+                                            end
+                                        end
+
+                                        line.label:SetText(TrackerObjectiveText.GetQuestObjectiveText(objective, objDesc))
+                                        _UpdateLineWidth(line, objectiveMarginLeft)
+
+                                        -- Edge case where the quest is still flagged incomplete for single objectives and yet the objective itself is flagged complete
+                                    elseif (objective.Completed == true and completionText ~= nil and #quest.Objectives == 1) and objectiveColor ~= "minimal" then
+                                        -- Set Blizzard Completion text for single objectives
+                                        line.label:SetText(completionText)
+                                        _UpdateLineWidth(line, objectiveMarginLeft)
+
+                                    end
+
+                                    -- Adds 1 pixel between multiple Objectives
+                                    line:SetHeight(line.label:GetHeight() + 1)
+
+                                    -- Set Objective state
+                                    line:Show()
+                                    line.label:Show()
+                                end
+                            end
+
+                            -- For quests with no trackable objectives (e.g. scripted event quests like 12032),
+                            -- show the first extraObjectives description as a hint so the player knows what to do.
+                            if #quest.Objectives == 0 and next(quest.SpecialObjectives) then
+                                for _, specialObj in pairs(quest.SpecialObjectives) do
+                                    if specialObj.Description then
+                                        line = TrackerLinePool.GetNextLine()
+                                        if not line then break end
+                                        line:SetMode("objective")
+                                        line:SetOnClick("quest")
+                                        line:SetQuest(quest)
+                                        line:SetObjective(nil)
+                                        line.expandZone:Hide()
+                                        line.expandQuest:Hide()
+                                        line.criteriaMark:Hide()
+                                        line.playButton:Hide()
+                                        line.label:ClearAllPoints()
+                                        line.label:SetPoint("TOPLEFT", line, "TOPLEFT", objectiveMarginLeft, 0)
+                                        line.label:SetText("|cFFFFD100" .. specialObj.Description)
+                                        _UpdateLineWidth(line, objectiveMarginLeft)
+                                        line:SetHeight(line.label:GetHeight() + 1)
+                                        line:Show()
+                                        line.label:Show()
+                                        break -- show only the first description
+                                    end
+                                end
+                            end
+
+                            -- Add complete/failed Quest Objectives and tag them as either complete or failed so as to always have at least one objective.
+                            -- Some quests have "Blizzard Completion Text" that is displayed to show where to go next or where to turn in the quest.
+                        elseif (complete == 1 or complete == -1 or quest.isComplete == true) and (not (timedQuest and isMinimizable and Questie.db.profile.collapseCompletedQuests)) then
+                            -- Get next line in linePool
+                            line = TrackerLinePool.GetNextLine()
+
+                            -- Safety check - make sure we didn't run over our linePool limit.
+                            if not line then break end
+
+                            -- Set Line Mode, Types, Clickers
+                            line:SetMode("objective")
+                            line:SetOnClick("quest")
+                            line:SetQuest(quest)
+                            line:SetObjective(nil)
+                            line.expandZone:Hide()
+                            line.expandQuest:Hide()
+                            line.criteriaMark:Hide()
+                            line.playButton:Hide()
+
+                            -- Setup Objective Label
+                            line.label:ClearAllPoints()
+                            line.label:SetPoint("TOPLEFT", line, "TOPLEFT", objectiveMarginLeft, 0)
+
+                            -- Set Objective label based on states
+                            if ((complete == 1 and completionText ~= nil and #quest.Objectives == 0) or (quest.isComplete == true and completionText ~= nil)) and objectiveColor ~= "minimal" then
+                                -- Set Blizzard Completion text for single objectives
+                                line.label:SetText(completionText)
+                                _UpdateLineWidth(line, objectiveMarginLeft)
+
+                            else
+                                if complete == 1 or (#quest.Objectives == 0 and quest.isComplete == true and completionText == nil and complete ~= -1) then
+                                    line.label:SetText(Questie:Colorize(l10n("Quest Complete!"), "28FF28"))
+                                elseif complete == -1 then
+                                    line.label:SetText(Questie:Colorize(l10n("Quest Failed!"), "red"))
+                                end
+
+                                -- Check and measure Objective text width and update tracker width
+                                QuestieTracker:UpdateWidth(line.label:GetUnboundedStringWidth() + objectiveMarginLeft + trackerMarginRight)
+
+                                -- Set Objective Label and Line widths
+                                line.label:SetWidth(trackerBaseFrame:GetWidth() - objectiveMarginLeft - trackerMarginRight)
+                                line:SetWidth(line.label:GetWidth() + objectiveMarginLeft)
+
+                                -- Compare largest text Label in the tracker with current Label, then save widest width
+                                trackerLineWidth = math_max(trackerLineWidth, line.label:GetUnboundedStringWidth() + objectiveMarginLeft)
+                            end
+
+                            -- Set Objective state
+                            line:Show()
+                            line.label:Show()
+                        end
+                    end
+
+                    -- Safety check in case we hit the linePool limit
+                    if not line then
+                        line = TrackerLinePool.GetLastLine()
+                    end
+
+                    -- Adds 2 pixels and "Padding Between Quests" setting in Tracker Options
+                    line:SetHeight(line.label:GetHeight() + (Questie.db.profile.trackerQuestPadding + 2))
+
+                end
+
+            end
+        end
+    end
+
+    -- Begin populating the tracker with achievements
+    local _UpdateAchievements = function()
+        -- Begin populating the tracker with achievements
+        do
+            -- Begin populating the tracker with tracked achievements - Note: We're limited to tracking only 10 Achievements at a time.
+            -- For all intents and purposes at a code level we're going to treat each tracked Achievement the same way we treat and add Quests. This loop is
+            -- necessary to keep separate from the above tracked Quests loop so we can place all tracked Achievements into it's own "Zone" called Achievements.
+            -- This will force Achievements to always appear at the bottom of the tracker. Obviously it'll show at the top if there are no quests being tracked.
+            local firstAchieveInZone = false
+            local achieveId, achieveName, achieveDescription, achieveComplete, numCriteria, zoneName, achieve
+
+            local trackedAchievementIds = TrackerAchievements.GetTrackedIds()
+            for trackedId, _ in pairs(trackedAchievementIds) do
+                achieveId, achieveName, _, _, _, _, _, achieveDescription, _, _, _, _, achieveComplete, _, _ = GetAchievementInfo(trackedId)
+                numCriteria = GetAchievementNumCriteria(trackedId)
+                zoneName = "Achievements"
+
+                achieve = {
+                    Id = achieveId,
+                    Name = achieveName,
+                    Description = achieveDescription
+                }
+
+                if achieveId and (not achieveComplete) and trackedAchievementIds[achieveId] == true then
+                    -- Add Achievement Zone
+                    if zoneCheck ~= zoneName then
+                        firstAchieveInZone = true
+                    end
+
+                    if firstAchieveInZone then
+                        -- Get first line in linePool
+                        line = TrackerLinePool.GetNextLine()
+
+                        -- Safety check - make sure we didn't run over our linePool limit.
+                        if not line then break end
+
+                        -- Set Line Mode, Types, Clickers
+                        line:SetMode("zone")
+                        line:SetZone(zoneName)
+                        line.expandQuest:Hide()
+                        line.criteriaMark:Hide()
+                        line.playButton:Hide()
+
+                        -- Setup Zone Label
+                        line.label:ClearAllPoints()
+                        line.label:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 0)
+
+                        -- Set Zone Title and Min/Max states
+                        if Questie.db.char.collapsedZones[zoneName] then
+                            line.expandZone:SetMode(0)
+                            local text = zoneName == "Achievements" and l10n("Achievements") or zoneName
+                            line.label:SetText("|cFFC0C0C0" .. text .. " +|r")
+                        else
+                            line.expandZone:SetMode(1)
+                            local text = zoneName == "Achievements" and l10n("Achievements") or zoneName
+                            line.label:SetText("|cFFC0C0C0" .. text .. ": " .. GetNumTrackedAchievements() .. "/10|r")
+                        end
+
+                        -- Checks the minAllQuestsInZone[zone] table and if empty, zero out the table.
+                        if Questie.db.char.minAllQuestsInZone[zoneName] ~= nil and not Questie.db.char.minAllQuestsInZone[zoneName].isTrue and not Questie.db.char.collapsedZones[zoneName] then
+                            local minQuestIdCount = 0
+                            for minQuestId, _ in pairs(Questie.db.char.minAllQuestsInZone[zoneName]) do
+                                if type(minQuestId) == "number" then
+                                    minQuestIdCount = minQuestIdCount + 1
+                                end
+                            end
+
+                            if minQuestIdCount == 0 then
+                                Questie.db.char.minAllQuestsInZone[zoneName] = nil
+                            end
+                        end
+
+                        -- Check and measure Zone Label text width and update tracker width
+                        QuestieTracker:UpdateWidth(line.label:GetUnboundedStringWidth() + trackerMarginLeft + trackerMarginRight)
+
+                        -- Set Zone Label and Line widths
+                        line.label:SetWidth(trackerBaseFrame:GetWidth() - trackerMarginLeft - trackerMarginRight)
+                        line:SetWidth(line.label:GetWidth())
+
+                        -- Compare largest text Label in the tracker with current Label, then save widest width
+                        trackerLineWidth = math_max(trackerLineWidth, line.label:GetUnboundedStringWidth() + trackerMarginLeft)
+
+                        -- Setup Min/Max Button
+                        line.expandZone:ClearAllPoints()
+                        line.expandZone:SetPoint("TOPLEFT", line.label, "TOPLEFT", 0, 0)
+                        line.expandZone:SetWidth(line.label:GetUnboundedStringWidth())
+                        line.expandZone:SetHeight(line.label:GetHeight())
+                        line.expandZone:Show()
+
+                        -- Adds 4 pixels between Zone and first Achievement Title
+                        line:SetHeight(line.label:GetHeight() + 4)
+
+                        -- Set Zone states
+                        line:Show()
+                        line.label:Show()
+                        line.Quest = nil
+                        line.Objective = nil
+                        firstAchieveInZone = false
+                        zoneCheck = zoneName
+                    end
+
+                    -- Add Achievements
+                    if (not Questie.db.char.collapsedZones[zoneName]) then
+                        -- Get next line in linePool
+                        line = TrackerLinePool.GetNextLine()
+
+                        -- Safety check - make sure we didn't run over our linePool limit.
+                        if not line then break end
+
+                        -- Set Line Mode, Types, Clickers
+                        line:SetMode("achieve")
+                        line:SetOnClick("achieve")
+                        line:SetQuest(achieve)
+                        line:SetObjective(nil)
+                        line.expandZone:Hide()
+                        line.criteriaMark:Hide()
+                        line.playButton:Hide()
+
+                        -- Set Min/Max Button and default states
+                        line.expandQuest:Show()
+                        line.expandQuest:ClearAllPoints()
+                        line.expandQuest:SetPoint("TOPRIGHT", line, "TOPLEFT", margins.expandQuestRight, 1)
+                        line.expandQuest.zoneId = zoneName
+
+                        -- The minAllQuestsInZone table is always blank until a player Shift+Clicks the Zone header (MouseDown).
+                        -- QuestieTracker:Update is triggered and the table is then filled with all Achievement ID's in the same Zone.
+                        if Questie.db.char.minAllQuestsInZone[zoneName] ~= nil and Questie.db.char.minAllQuestsInZone[zoneName].isTrue then
+                            Questie.db.char.minAllQuestsInZone[zoneName][achieve.Id] = true
+                        end
+
+                        -- Handles all the Min/Max behavior individually for each Achievement.
+                        if Questie.db.char.collapsedQuests[achieve.Id] then
+                            line.expandQuest:SetMode(0)
+                        else
+                            line.expandQuest:SetMode(1)
+                        end
+
+                        -- Setup Achievement Label
+                        line.label:ClearAllPoints()
+                        line.label:SetPoint("TOPLEFT", line, "TOPLEFT", questMarginLeft, 0)
+
+                        -- Set Achievement Title
+                        if Questie.db.profile.showTrackerQuestID then
+                            line.label:SetText("|cFFFFFF00" .. achieve.Name .. " (" .. achieve.Id .. ")|r")
+                        else
+                            line.label:SetText("|cFFFFFF00" .. achieve.Name .. "|r")
+                        end
+
+                        -- Check and measure Achievement Label text width and update tracker width
+                        QuestieTracker:UpdateWidth(line.label:GetUnboundedStringWidth() + questMarginLeft + trackerMarginRight)
+
+                        -- Set Achievement Label and Line widths
+                        line.label:SetWidth(trackerBaseFrame:GetWidth() - questMarginLeft - trackerMarginRight)
+                        line:SetWidth(line.label:GetWidth() + questMarginLeft)
+
+                        -- Compare largest text Label in the tracker with current Label, then save widest width
+                        trackerLineWidth = math_max(trackerLineWidth, line.label:GetUnboundedStringWidth() + questMarginLeft)
+
+                        -- Adds 4 pixels between Achievement Title and first Objective
+                        line:SetHeight(line.label:GetHeight() + 4)
+
+                        -- Set Achievement states
+                        line:Show()
+                        line.label:Show()
+
+                        -- Add achievement Objective (if applicable)
+                        if (not Questie.db.char.collapsedQuests[achieve.Id]) then
+                            -- Achievements with no number criteria
+                            if numCriteria == 0 then
+                                -- Get next line in linePool
+                                line = TrackerLinePool.GetNextLine()
+
+                                -- Safety check - make sure we didn't run over our linePool limit.
+                                if not line then break end
+
+                                -- Set Line Mode, Types, Clickers
+                                line:SetMode("objective")
+                                line:SetOnClick("achieve")
+                                line:SetQuest(achieve)
+                                line:SetObjective("objective")
+                                line.expandZone:Hide()
+                                line.expandQuest:Hide()
+                                line.criteriaMark:Hide()
+                                line.playButton:Hide()
+
+                                -- Setup Objective Label
+                                line.label:ClearAllPoints()
+                                line.label:SetPoint("TOPLEFT", line, "TOPLEFT", objectiveMarginLeft, 0)
+
+                                -- Set Objective text
+                                local objDesc = achieve.Description:gsub("%.", "")
+                                line.label:SetText(TrackerObjectiveText.GetAchievementLabelText(objDesc, false))
+                                _UpdateLineWidth(line, objectiveMarginLeft)
+
+                                -- Set Objective state
+                                line:Show()
+                                line.label:Show()
+                            end
+
+                            -- Achievements with number criteria
+                            for objCriteria = 1, numCriteria do
+                                local criteriaString, _, completed, quantityProgress, quantityNeeded, _, _, refId, quantityString = GetAchievementCriteriaInfo(achieve.Id, objCriteria)
+                                if ((Questie.db.profile.hideCompletedAchieveObjectives) and (not completed)) or (not Questie.db.profile.hideCompletedAchieveObjectives) then
+                                    -- Get next line in linePool
+                                    line = TrackerLinePool.GetNextLine()
+
+                                    -- Safety check - make sure we didn't run over our linePool limit.
+                                    if not line then break end
+
+                                    -- Set Line Mode, Types, Clickers
+                                    line:SetMode("objective")
+                                    line:SetOnClick("achieve")
+
+                                    -- Set correct Objective ID. Sometimes stand alone trackable Achievements are part of a group of Achievements under a parent Achievement.
+                                    local objId
+
+                                    if refId and select(2, GetAchievementInfo(refId)) == criteriaString and ((GetAchievementInfo(refId) and refId ~= 0) or (refId > 0 and (not QuestieDB.GetQuest(refId)))) then
+                                        objId = refId
+                                    else
+                                        objId = achieve
+                                    end
+
+                                    line:SetQuest(objId)
+                                    line:SetObjective("objective")
+                                    line.expandZone:Hide()
+                                    line.expandQuest:Hide()
+                                    line.criteriaMark:Hide()
+                                    line.playButton:Hide()
+
+                                    -- Setup Objective Label
+                                    line.label:ClearAllPoints()
+                                    line.label:SetPoint("TOPLEFT", line, "TOPLEFT", objectiveMarginLeft, 0)
+
+                                    -- Set Objective label based on state
+                                    if (criteriaString == "") then
+                                        criteriaString = achieve.Description
+                                    end
+
+                                    local objDesc = criteriaString:gsub("%.", "")
+
+                                    -- Set Objectives with more than one Objective number criteria
+                                    if not (completed or quantityNeeded == 1 or quantityProgress == quantityNeeded) then
+                                        local objectiveText = TrackerObjectiveText.GetAchievementProgressText(objDesc, quantityProgress, quantityNeeded, quantityString)
+                                        line.label:SetText(objectiveText)
+                                        _UpdateLineWidth(line, objectiveMarginLeft)
+
+                                        -- Set Objectives with a single Objective number criteria
+                                    else
+                                        -- Set Objective text
+                                        line.label:SetText(TrackerObjectiveText.GetAchievementLabelText(objDesc, completed))
+
+                                        -- Set Objective criteria mark
+                                        if not Questie.db.profile.hideCompletedAchieveObjectives and (not objectiveColor or objectiveColor == "white") then
+                                            line.criteriaMark:SetCriteria(completed)
+
+                                            if line.criteriaMark.mode == true then
+                                                line.criteriaMark:Show()
+                                            end
+                                        end
+
+                                        -- Check and measure Objective text width and update tracker width
+                                        QuestieTracker:UpdateWidth(line.label:GetUnboundedStringWidth() + objectiveMarginLeft + trackerMarginRight)
+
+                                        -- Set Objective Label and Line widths
+                                        line.label:SetWidth(trackerBaseFrame:GetWidth() - objectiveMarginLeft - trackerMarginRight)
+                                        line:SetWidth(line.label:GetWidth() + objectiveMarginLeft)
+
+                                        -- Compare largest text Label in the tracker with current Label, then save widest width
+                                        trackerLineWidth = math_max(trackerLineWidth, line.label:GetUnboundedStringWidth() + objectiveMarginLeft)
+                                    end
+
+                                    -- Adds 1 pixel between multiple Objectives
+                                    line:SetHeight(line.label:GetHeight() + 1)
+
+                                    -- Set Objective state
+                                    line:Show()
+                                    line.label:Show()
+                                end
+                            end
+                        end
+
+                        -- Safety check in case we hit the linePool limit
+                        if not line then
+                            line = TrackerLinePool.GetLastLine()
+                        end
+
+                        -- Adds 2 pixels and "Padding Between Quests" setting in Tracker Options
+                        line:SetHeight(line.label:GetHeight() + (Questie.db.profile.trackerQuestPadding + 2))
+                    end
+                end
+            end
+        end
+    end
+
+    -- Populate Achievements first then Quests
+    if Questie.db.profile.listAchievementsFirst then
+        _UpdateAchievements()
+        _UpdateQuests()
+    else
+        _UpdateQuests()
+        _UpdateAchievements()
+    end
+
+    -- Safety check in case we hit the linePool limit
+    if not line then
+        line = TrackerLinePool.GetLastLine()
+    end
+
+    -- Update tracker formatting
+    if line then
+        QuestieTracker:UpdateFormatting()
+    end
+    TrackerLinePool.RefreshHighlight()
+
+    layoutRevision = revision
+
+    -- First run clean up
+    if isFirstRun then
+        trackerBaseFrame:Hide()
+        isFirstRun = false
+        C_Timer.After(0.3, function()
+            QuestieCombatQueue:Queue(function()
+                allowFormattingUpdate = true
+                QuestieTracker:Update(true)
+            end)
+        end)
+    end
+end
+
+-- Only update existing counters. Row visibility, sizing and secure buttons wait for the queued layout.
+function QuestieTracker.UpdateCombatProgress(changes)
+    if not QuestieTracker.started or not Questie.db.profile.trackerEnabled or QuestieTracker.disableHooks then return end
+    TrackerLinePool.UpdateObjectiveLines(function(line)
+        local objective = line.Objective
+        if type(objective) ~= "table" or objective.IsRequiredSourceItem or not line:IsVisible() then return end
+        local id = line.Quest.Id
+        if not changes[id] or (objective.NativeText and not objective.HasCounter) then return end
+
+        local cached = QuestLogCache.questLog_DO_NOT_MODIFY[id]
+        local live = cached and cached.objectives and cached.objectives[objective.NativeIndex or objective.Index]
+        if not live or type(live.numFulfilled) ~= "number" or type(live.numRequired) ~= "number" or live.numRequired <= 0 then return end
+
+        local progress = {
+            Collected = live.numFulfilled, Needed = live.numRequired,
+            NativeOnly = objective.NativeOnly, NativeText = objective.NativeText,
+            HasCounter = objective.HasCounter, Completed = live.raw_finished,
+        }
+        local text = TrackerObjectiveText.GetQuestObjectiveText(progress, QuestieLib:GetObjectiveDescription(objective))
+        if line.label:GetText() ~= text then line.label:SetText(text) end
+    end)
+end
+
+---Explicit requests always lay out; true retains the legacy throttle bypass.
+function QuestieTracker:Update(force)
+    _Update(self, force, false)
+end
+
+---Quest-log events refresh data but only lay out when display inputs changed.
+function QuestieTracker:UpdateFromQuestLog()
+    _Update(self, false, true)
+end
+
+local function RunQueuedUpdate()
+    local mode = pendingUpdate
+    pendingUpdate = nil
+    if mode == "log" then
+        QuestieTracker:UpdateFromQuestLog()
+    else
+        QuestieTracker:Update(mode == "force")
+    end
+end
+
+---A full refresh supersedes a log check, and a forced refresh bypasses throttling.
+---@param mode "log"|"force"|nil
+function QuestieTracker.QueueUpdate(mode)
+    if pendingUpdate then
+        if pendingUpdate == "log" or mode == "force" then
+            pendingUpdate = mode or "full"
+        end
+    elseif QuestieCombatQueue:Queue(RunQueuedUpdate) then
+        pendingUpdate = mode or "full"
+    end
+end
+
+function QuestieTracker:UpdateFormatting()
+    if not allowFormattingUpdate then
+        return
+    end
+    -- Formatting can run without a new draw after the width or font changes.
+    requestedWidth = nil
+
+    if TrackerBaseFrame.isSizing == true or TrackerBaseFrame.isMoving == true or TrackerQuestOrder.FilterProximityTimer == true then
+        Questie.Debug(Questie.DEBUG_SPAM, "[QuestieTracker:UpdateFormatting]")
+    else
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:UpdateFormatting]")
+    end
+
+    -- The Proximity Timer only pulses every 5 secs while running.
+    -- Flip back to false so we're not hiding other valid updates.
+    TrackerQuestOrder.FilterProximityTimer = nil
+
+    -- Hide unused lines
+    TrackerLinePool.HideUnusedLines()
+
+    -- Hide unused item buttons
+    QuestieCombatQueue:Queue(function()
+        TrackerLinePool.HideUnusedButtons()
+    end)
+
+    -- This is responsible for handling the visibility of the Tracker
+    -- when nothing is tracked or when alwaysShowTracker is being used.
+    TrackerVisibility.UpdateFrameVisibility(trackerBaseFrame)
+
+    TrackerHeaderFrame:Update()
+
+    if TrackerLinePool.GetCurrentLine() and trackerLineWidth > 1 then
+        local trackerVarsCombined = trackerLineWidth + trackerMarginRight
+        TrackerLinePool.UpdateWrappedLineWidths(trackerLineWidth)
+        local margins = TrackerUtils:GetTrackerMargins()
+        local questMarginLeft, objectiveMarginLeft = margins.quest, margins.objective
+
+        TrackerLinePool.UpdateObjectiveLines(function(line)
+            _UpdateLineWidth(line, objectiveMarginLeft)
+        end)
+
+        QuestieTracker:UpdateWidth(trackerVarsCombined)
+
+        -- Reserve the full width for counter changes during combat.
+        TrackerLinePool.UpdateObjectiveLines(function(line)
+            local margin = objectiveMarginLeft + trackerMarginRight
+            line.label:SetWidth(trackerBaseFrame:GetWidth() - margin)
+            line:SetWidth(line.label:GetWidth() + objectiveMarginLeft)
+        end)
+
+        TrackerLinePool.UpdateQuestTitleLines(function(line)
+            trackerLineWidth = math_max(trackerLineWidth, _LayoutQuestTitle(line, questMarginLeft))
+        end)
+        QuestieTracker:UpdateHeight()
+        TrackerQuestFrame:Update()
+    end
+
+    TrackerBaseFrame:Update()
+
+    if Questie.db.profile.trackerHeaderEnabled or (Questie.db.profile.alwaysShowTracker and not QuestieTracker:HasQuest()) then
+        trackerBaseFrame:SetMinResize(trackerHeaderFrame:GetWidth() + Questie.db.profile.trackerFontSizeHeader + 10, trackerHeaderFrame:GetHeight() + Questie.db.profile.trackerFontSizeZone + 23)
+    else
+        trackerBaseFrame:SetMinResize(TrackerLinePool.GetFirstLine().label:GetUnboundedStringWidth() + 40, Questie.db.profile.trackerFontSizeZone + 22)
+    end
+
+    TrackerUtils:UpdateVoiceOverPlayButtons()
+end
+
+function QuestieTracker:UpdateWidth(trackerVarsCombined)
+    -- Only grow during each layout pass; narrower rows must not resize the whole tracker again.
+    trackerVarsCombined = math_max(trackerVarsCombined, questItemMinWidth)
+    if requestedWidth and trackerVarsCombined <= requestedWidth then
+        return
+    end
+    requestedWidth = trackerVarsCombined
+    local trackerWidthByRatio = GetScreenWidth() * Questie.db.profile.trackerWidthRatio
+    local trackerWidthByManual = Questie.db.profile.TrackerWidth
+    local trackerHeaderFrameWidth = (trackerHeaderFrame:GetWidth() + Questie.db.profile.trackerFontSizeHeader + 10)
+    local firstLine = TrackerLinePool.GetFirstLine()
+    local trackerHeaderlessWidth = firstLine and firstLine.label:GetUnboundedStringWidth() + 30 or 0
+
+    local headerShown = Questie.db.profile.trackerHeaderEnabled or (Questie.db.profile.alwaysShowTracker and (not TrackerUtils.HasQuest()))
+    local trackerWidthCheck
+
+    if (not Questie.db.char.isTrackerExpanded) and headerShown then
+        trackerWidthCheck = trackerHeaderFrameWidth
+    elseif TrackerBaseFrame.isSizing and Questie.db.profile.TrackerWidth == 0 then
+        -- In auto mode, show live width-ratio preview while dragging the options slider.
+        if headerShown and trackerWidthByRatio < trackerHeaderFrameWidth then
+            trackerWidthCheck = trackerHeaderFrameWidth
+        elseif trackerWidthByRatio < trackerHeaderlessWidth then
+            trackerWidthCheck = trackerHeaderlessWidth
+        else
+            trackerWidthCheck = trackerWidthByRatio
+        end
+    elseif trackerWidthByManual > 0 then
+        if TrackerBaseFrame.isSizing then
+            trackerWidthCheck = trackerWidthByManual
+        elseif trackerWidthByManual < trackerHeaderFrameWidth and headerShown then
+            trackerWidthCheck = trackerHeaderFrameWidth
+        elseif trackerWidthByManual < trackerHeaderlessWidth then
+            trackerWidthCheck = trackerHeaderlessWidth
+        else
+            trackerWidthCheck = trackerWidthByManual
+        end
+    else
+        if trackerVarsCombined < trackerHeaderFrameWidth and headerShown then
+            trackerWidthCheck = trackerHeaderFrameWidth
+        else
+            trackerWidthCheck = trackerVarsCombined
+        end
+
+        if trackerWidthCheck > trackerWidthByRatio then
+            trackerWidthCheck = trackerWidthByRatio
+        end
+    end
+
+    if Questie.db.char.isTrackerExpanded or not headerShown then
+        trackerWidthCheck = math_max(trackerWidthCheck, questItemMinWidth)
+    end
+
+    trackerBaseFrame:SetWidth(trackerWidthCheck)
+    trackerQuestFrame:SetWidth(trackerWidthCheck)
+    trackerQuestFrame.ScrollChildFrame:SetWidth(trackerWidthCheck)
+end
+
+function QuestieTracker:UpdateHeight()
+    local trackerHeaderFrameHeight = trackerHeaderFrame:GetHeight() + Questie.db.profile.trackerFontSizeZone + 23
+    local trackerHeightByRatio = GetScreenHeight() * Questie.db.profile.trackerHeightRatio
+    local trackerHeightByManual = Questie.db.profile.TrackerHeight
+    local trackerHeightCheck = trackerHeightByManual > 0 and trackerHeightByManual or trackerHeightByRatio
+    local trackerHeaderlessHeight = Questie.db.profile.trackerFontSizeZone + 22
+
+    if Questie.db.char.isTrackerExpanded then
+        -- Removes any padding from the last line in the tracker
+        local currentLine = TrackerLinePool.GetCurrentLine()
+        if not currentLine then
+            return
+        end
+
+        local currentLineHeight = math_max(currentLine.label:GetHeight() or 0, currentLine.label:GetStringHeight() or 0)
+        currentLine:SetHeight(currentLineHeight)
+
+        local contentHeight = 0
+        for i = 1, TrackerLinePool.GetHighestIndex() do
+            local trackerLine = TrackerLinePool.GetLine(i)
+            if trackerLine and trackerLine:IsShown() then
+                contentHeight = contentHeight + trackerLine:GetHeight()
+            end
+        end
+
+        local bottomScrollPadding = 0
+        if currentLine.mode ~= "zone" then
+            -- Leave enough extra scroll range for a final objective that sits flush against the bottom edge.
+            bottomScrollPadding = math_max(3, Questie.db.profile.trackerFontSizeObjective + 3)
+        end
+        trackerQuestFrame.ScrollChildFrame:SetHeight(contentHeight + bottomScrollPadding)
+
+        -- Set the baseFrame to full height so we can measure it
+        trackerQuestFrame:SetHeight(contentHeight)
+
+        if Questie.db.profile.trackerHeaderEnabled or (Questie.db.profile.alwaysShowTracker and not QuestieTracker:HasQuest()) then
+            trackerBaseFrame:SetHeight(trackerQuestFrame:GetHeight() + trackerHeaderFrame:GetHeight() + 20)
+        else
+            trackerBaseFrame:SetHeight(trackerQuestFrame:GetHeight() + 20)
+        end
+
+        -- Use trackerHeightCheck (Sizer Manual or Auto) and set the heights
+        if (not TrackerBaseFrame.isSizing) then
+            -- Tracker is not being re-sized
+            if trackerBaseFrame:GetHeight() > trackerHeightCheck then
+                if trackerHeightCheck < trackerHeaderFrameHeight + 10 and (Questie.db.profile.trackerHeaderEnabled or (Questie.db.profile.alwaysShowTracker and not QuestieTracker:HasQuest())) then
+                    trackerBaseFrame:SetHeight(trackerHeaderFrameHeight)
+                elseif trackerHeightCheck < trackerHeaderlessHeight then
+                    trackerBaseFrame:SetHeight(trackerHeaderlessHeight)
+                else
+                    trackerBaseFrame:SetHeight(trackerHeightCheck)
+                end
+            end
+        else
+            trackerBaseFrame:SetHeight(trackerHeightCheck)
+        end
+
+        -- Resize the questFrame to match the baseFrame after the trackerHeightCheck is applied
+        if Questie.db.profile.trackerHeaderEnabled or (Questie.db.profile.alwaysShowTracker and not QuestieTracker:HasQuest()) then
+            -- With Header Frame
+            trackerQuestFrame:SetHeight(trackerBaseFrame:GetHeight() - trackerHeaderFrame:GetHeight() - 20)
+        else
+            -- Without Header Frame
+            trackerQuestFrame:SetHeight(trackerBaseFrame:GetHeight() - 20)
+        end
+    else
+        trackerBaseFrame:SetHeight(trackerHeaderFrameHeight - 20)
+        trackerQuestFrame:SetHeight(trackerHeaderFrameHeight - 20)
+        trackerQuestFrame.ScrollChildFrame:SetHeight(trackerHeaderFrameHeight - 20)
+    end
+
+    -- Clamp scroll offset and scrollbar range to valid values to avoid stuck scrolling.
+    if trackerQuestFrame.ScrollFrame and trackerQuestFrame.ScrollChildFrame then
+        local scrollFrame = trackerQuestFrame.ScrollFrame
+        local contentHeight = trackerQuestFrame.ScrollChildFrame:GetHeight()
+        local viewHeight = trackerQuestFrame:GetHeight()
+        local maxScroll = math.max(0, contentHeight - viewHeight)
+        if scrollFrame.GetVerticalScroll and scrollFrame.SetVerticalScroll then
+            local currentScroll = scrollFrame:GetVerticalScroll()
+            if currentScroll > maxScroll then
+                scrollFrame:SetVerticalScroll(maxScroll)
+            end
+        end
+        if trackerQuestFrame.ScrollBar and trackerQuestFrame.ScrollBar.SetMinMaxValues then
+            trackerQuestFrame.ScrollBar:SetMinMaxValues(0, maxScroll)
+            if trackerQuestFrame.ScrollBar.GetValue and trackerQuestFrame.ScrollBar.SetValue then
+                local currentValue = trackerQuestFrame.ScrollBar:GetValue()
+                if currentValue > maxScroll then
+                    trackerQuestFrame.ScrollBar:SetValue(maxScroll)
+                end
+            end
+        end
+    end
+end
+
+function QuestieTracker:Unhook()
+    if (not QuestieTracker.alreadyHooked) then
+        return
+    end
+
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:Unhook]")
+
+    QuestieTracker.disableHooks = true
+
+    if WatchFrame then
+        WatchFrame:Show()
+    end
+
+    -- Quest Hooks
+    if QuestieTracker.IsQuestWatched then
+        IsQuestWatched = QuestieTracker.IsQuestWatched
+        GetNumQuestWatches = QuestieTracker.GetNumQuestWatches
+    end
+
+    TrackerAchievements.RestoreBlizzardAchievements()
+
+    QuestieTracker.alreadyHooked = nil
+end
+
+function QuestieTracker:HookBaseTracker()
+    if QuestieTracker.alreadyHooked then
+        return
+    end
+
+    QuestieTracker.disableHooks = nil
+
+    if not QuestieTracker.alreadyHookedSecure then
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:HookBaseTracker] - Secure hooks")
+
+        -- Durability Frame hook
+        hooksecurefunc("UIParent_ManageFramePositions", QuestieTracker.UpdateDurabilityFrame)
+
+        -- QuestWatch secure hook
+        if AutoQuestWatch_Insert then
+            hooksecurefunc("AutoQuestWatch_Insert", function(index, watchTimer) QuestieTracker:AQW_Insert(index, watchTimer) end)
+        end
+
+        hooksecurefunc("AddQuestWatch", function(index, watchTimer) QuestieTracker:AQW_Insert(index, watchTimer) end)
+        hooksecurefunc("RemoveQuestWatch", QuestieTracker.RemoveQuestWatch)
+
+        QuestieTracker.alreadyHookedSecure = true
+    end
+
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:HookBaseTracker] - Non-secure hooks")
+
+    -- Quest Hooks
+    if not QuestieTracker.IsQuestWatched then
+        QuestieTracker.IsQuestWatched = IsQuestWatched
+        QuestieTracker.GetNumQuestWatches = GetNumQuestWatches
+    end
+
+    -- Intercept and return a Questie boolean value
+    IsQuestWatched = function(index)
+        local questId = select(8, GetQuestLogTitle(index))
+        if questId == 0 then
+            -- When an objective progresses in TBC "index" is the questId, but when a quest is manually added to the quest watch
+            -- (e.g. shift clicking it in the quest log) "index" is the questLogIndex.
+            questId = index
+        end
+
+        if not Questie.db.profile.autoTrackQuests then
+            return Questie.db.char.TrackedQuests[questId or -1]
+        else
+            return questId and TrackerData.ContainsQuest(questId) and (not Questie.db.char.AutoUntrackedQuests[questId])
+        end
+    end
+
+    -- Intercept and return only what Questie is tracking
+    GetNumQuestWatches = function(isQuestie)
+        local activeQuests = 0
+        if isQuestie and Questie.db.profile.autoTrackQuests and Questie.db.char.AutoUntrackedQuests then
+            for questId in pairs(QuestieCompat.GetQuestLogQuestIds()) do
+                if not Questie.db.char.AutoUntrackedQuests[questId] then
+                    activeQuests = activeQuests + 1
+                end
+            end
+            return activeQuests
+        elseif isQuestie and Questie.db.char.TrackedQuests then
+            local autoTrackedQuests = 0
+            for _ in pairs(Questie.db.char.TrackedQuests) do
+                autoTrackedQuests = autoTrackedQuests + 1
+            end
+            return autoTrackedQuests
+        else
+            return 0
+        end
+    end
+
+    TrackerAchievements.HideBlizzardAchievements()
+
+    TrackerQuestTimers:HideBlizzardTimer()
+
+    QuestieTracker.alreadyHooked = true
+    QuestieTracker.QueueUpdate()
+end
+
+function QuestieTracker:RemoveQuest(questId)
+    TrackerData.RemoveQuest(questId)
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:RemoveQuest] - ", questId)
+    if Questie.db.char.collapsedQuests then
+        Questie.db.char.collapsedQuests[questId] = nil
+    end
+    if Questie.db.char.questsWithCollapseDefault then
+        Questie.db.char.questsWithCollapseDefault[questId] = nil
+    end
+
+    -- Let's remove the Quest from the Tracker tables just in case...
+    Questie.db.char.AutoUntrackedQuests[questId] = nil
+    Questie.db.char.TrackedQuests[questId] = nil
+
+    if _GetFocusedQuestId() == questId then
+        TrackerUtils:UnFocus()
+        QuestieQuest:ToggleNotes(true)
+    end
+end
+
+function QuestieTracker.RemoveQuestWatch(index, isQuestie)
+    if QuestieTracker.disableHooks then
+        return
+    end
+
+    if not isQuestie then
+        if index then
+            local questId = select(8, GetQuestLogTitle(index))
+            if questId == 0 then
+                -- When an objective progresses in TBC "index" is the questId, but when a quest is manually removed from
+                --  the quest watch (e.g. shift clicking it in the quest log) "index" is the questLogIndex.
+                questId = index
+            end
+
+            if questId then
+                QuestieTracker:UntrackQuestId(questId)
+                Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker.RemoveQuestWatch] - by Blizzard")
+            end
+        end
+    else
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker.RemoveQuestWatch] - by Questie")
+    end
+end
+
+function QuestieTracker:UntrackQuestId(questId)
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:UntrackQuestId] - ", questId)
+    if not Questie.db.profile.autoTrackQuests then
+        Questie.db.char.TrackedQuests[questId] = nil
+    end
+    Questie.db.char.AutoUntrackedQuests[questId] = true
+    if _GetFocusedQuestId() == questId then
+        _ClearTrackerFocus()
+    end
+    AutoRoute.ScheduleUpdate()
+
+    CommsVisibility:ScheduleSnapshot("UNTRACK_QUEST")
+
+    if Questie.db.profile.hideUntrackedQuestsMapIcons then
+        ThreadLib.ThreadInstant(function()
+            MapIconVisibility.HideQuestIcons()
+            if not QuestieQuest:KeepsUntrackedTurnIn(questId) then
+                QuestieTooltips:RemoveQuest(questId)
+            end
+        end)
+    end
+
+    QuestieTracker.QueueUpdate()
+end
+
+---@param keepCollapsed boolean? Preserve saved collapse state when importing native watches.
+function QuestieTracker:AQW_Insert(index, expire, keepCollapsed)
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker:AQW_Insert]")
+    if (not Questie.db.profile.trackerEnabled) or (index == 0) or (index == nil) then
+        return
+    end
+
+    local questId = select(8, GetQuestLogTitle(index))
+    if questId == 0 then
+        -- When an objective progresses in TBC "index" is the questId, but when a quest is manually added to the quest watch
+        -- (e.g. shift clicking it in the quest log) "index" is the questLogIndex.
+        questId = index
+    end
+
+    if (not questId) or (questId <= 0) or (not TrackerData.GetQuest(questId)) then
+        -- AQW_Insert can fire before QUEST_ACCEPTED finishes populating Questie's quest log/cache
+        return
+    end
+
+    -- Blizzard adds a temporary watch when an objective progresses. Respect explicit
+    -- untracking and keep startup watch import from undoing that choice.
+    local profile, char = Questie.db.profile, Questie.db.char
+    local progressWatch = not keepCollapsed and type(expire) == "number" and expire > 0
+        and expire ~= QUEST_WATCH_NO_EXPIRE
+    if ((progressWatch or keepCollapsed) and char.AutoUntrackedQuests[questId])
+        or (progressWatch and (profile.autoTrackQuests or char.TrackedQuests[questId])) then
+        RemoveQuestWatch(index, true)
+        return
+    end
+
+    -- This prevents double calling this function
+    local now = GetTime()
+    if index and index == QuestieTracker.last_aqw and (now - lastAQW) < 0.1 then
+        return
+    end
+
+    lastAQW = now
+    QuestieTracker.last_aqw = index
+
+    -- Questie owns quest tracking while enabled; avoid hitting Blizzard's quest watch limit.
+    RemoveQuestWatch(index, true)
+
+    if questId > 0 then
+        -- These checks makes sure the only way to track a quest is through the Blizzard Quest Log
+        -- or another Addon hooked into the Blizzard Quest Log that replaces the default Quest Log.
+        if not Questie.db.profile.autoTrackQuests then
+            if Questie.db.char.TrackedQuests[questId] then
+                Questie.db.char.TrackedQuests[questId] = nil
+                Questie.db.char.AutoUntrackedQuests[questId] = true
+            else
+                -- Add quest to the tracker
+                Questie.db.char.TrackedQuests[questId] = true
+                Questie.db.char.AutoUntrackedQuests[questId] = nil
+            end
+        else
+            if Questie.db.char.AutoUntrackedQuests[questId] then
+                Questie.db.char.AutoUntrackedQuests[questId] = nil
+
+                -- Add quest to the tracker
+            elseif IsShiftKeyDown() and QuestLogFrame:IsShown() then
+                Questie.db.char.AutoUntrackedQuests[questId] = true
+            end
+        end
+
+        CommsVisibility:ScheduleSnapshot("TRACK_QUEST")
+        AutoRoute.ScheduleUpdate()
+
+        local quest = TrackerData.GetQuest(questId)
+
+        if quest then
+            -- Explicit tracking opens the zone and normally expands the quest.
+            if not keepCollapsed then
+                local zoneId = TrackerQuestOrder.GetQuestGroupName(quest)
+                if not profile.collapseQuestsByDefault and char.collapsedQuests[questId] == true then
+                    Questie.db.char.collapsedQuests[questId] = nil
+                end
+                if Questie.db.char.collapsedZones[zoneId] == true then
+                    Questie.db.char.collapsedZones[zoneId] = nil
+                end
+            end
+
+            -- Unhide quest icons when retracking quests.
+            if not quest.NativeOnly and Questie.db.profile.hideUntrackedQuestsMapIcons then
+                ThreadLib.ThreadInstant(function()
+                    MapIconVisibility.ShowQuestIcons()
+                    QuestieQuest:PopulateObjectiveNotes(quest)
+                end)
+            end
+        end
+    end
+    QuestieTracker.QueueUpdate()
+end
+
+-- Preserve the entry points used by tracker menus, pooled rows, and events.
+QuestieTracker.UpdateAchieveTrackerCache = TrackerAchievements.UpdateAchieveTrackerCache
+QuestieTracker.UntrackAchieveId = TrackerAchievements.UntrackAchieveId
+QuestieTracker.TrackAchieve = TrackerAchievements.TrackAchieve

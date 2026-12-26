@@ -1,0 +1,12 @@
+{
+  "title": "BTCollector",
+  "category": "Інтерфейс",
+  "description": "Збирає кнопки аддонів з мінімапи в окрему панель.",
+  "source": "https://github.com/amdirwow/BTCollector",
+  "icon": "INV_Misc_Gear_01",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/BTCollector",
+  "ref": "main"
+}

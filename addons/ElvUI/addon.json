@@ -1,0 +1,10 @@
+{
+  "title": "ElvUI",
+  "category": "Інтерфейс",
+  "description": "Комплексна заміна стандартного інтерфейсу Blizzard: фрейми, панелі дій, юніт-фрейми, оформлення вікон та багато інших елементів уже налаштовані в єдиному стилі.",
+  "source": "https://github.com/ElvUI-WotLK/ElvUI#plugins",
+  "icon": "INV_Misc_Gear_08",
+  "upstream": "https://github.com/ElvUI-WotLK/ElvUI/archive/refs/heads/master.zip",
+  "author": "Elv, Bunny",
+  "main": "ElvUI"
+}

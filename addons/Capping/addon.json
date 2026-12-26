@@ -1,0 +1,10 @@
+{
+  "title": "Capping",
+  "category": "PvP",
+  "description": "Таймери для полів бою: захоплення точок, прапори, ресурси та інші BG-події. Корисний для організованого PvP і кращого контролю карти.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/Capping-3.3.5.zip",
+  "icon": "Achievement_PVP_H_08",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/Capping-3.3.5.zip",
+  "author": "TotalPackage",
+  "main": "Capping"
+}

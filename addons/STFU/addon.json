@@ -1,0 +1,10 @@
+{
+  "title": "STFU Chat Filter",
+  "category": "Інтерфейс",
+  "description": "Ефективно блокує спам чату протилежної фракції в нейтральних містах і зонах, таких як Даларан і Шаттрат. За межами нейтральних зон повідомлення залишаються видимими для збереження ситуативної обізнаності.",
+  "source": "https://github.com/Arcitec/STFU_Chat_Filter",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/Arcitec/STFU_Chat_Filter/archive/refs/heads/main.zip",
+  "author": "Gnomezilla [Warmane-Icecrown(A)]",
+  "main": "STFU_Chat_Filter"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Unified Profile Manager",
+  "category": "Інше",
+  "description": "Єдиний менеджер профілів для аддонів на базі AceDB. Через /profiles або /upm можна переглядати, копіювати, перемикати та чистити профілі між персонажами.",
+  "source": "https://github.com/NoM0Re/UnifiedProfileManager-WotLK",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/UnifiedProfileManager-WotLK/archive/refs/heads/master.zip",
+  "author": "Numy",
+  "main": "UnifiedProfileManager"
+}

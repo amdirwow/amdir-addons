@@ -1,0 +1,10 @@
+{
+  "title": "SilverDragon",
+  "category": "Квести і карта",
+  "description": "Відстежує рідкісних мобів і попереджає про них через звук та повідомлення. Корисний для фарму рарників, досягнень, маунтів і колекційних цілей.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/SilverDragon-3.3.5.zip",
+  "icon": "INV_Misc_Head_Dragon_Blue",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/SilverDragon-3.3.5.zip",
+  "author": "Kemayo",
+  "main": "SilverDragon"
+}

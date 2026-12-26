@@ -1,0 +1,11 @@
+{
+  "title": "Improved Profession Capper",
+  "category": "Інтерфейс",
+  "description": "Підказує, які рецепти краще крафтити для прокачування професій. Відкривається разом із вікном професії та показує оптимальні кроки до наступного рівня навички.",
+  "source": "https://github.com/DarkChimu/Improved-Profession-Capper",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/DarkChimu/Improved-Profession-Capper/archive/refs/heads/master.zip",
+  "author": "",
+  "main": "Profession_Capper",
+  "license": "GPL-3.0"
+}

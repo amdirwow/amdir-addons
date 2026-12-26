@@ -1,0 +1,10 @@
+{
+  "title": "RaidBrowser",
+  "category": "Рейди і підземелля",
+  "description": "Додає робочий пошук рейдів у вкладку LFR, яка у 3.3.5a зазвичай не використовується. Відкривається через /rb.",
+  "source": "https://github.com/Ostoic/RaidBrowser",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/RaidBrowser.zip",
+  "author": "Act/Horsebreed@Warmane",
+  "main": "RaidBrowser"
+}

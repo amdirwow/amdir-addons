@@ -1,0 +1,12 @@
+## Interface: 30300
+## Title: EventHorizon
+## Author: Taroven
+## Version: 1.9 r249
+## Dependencies:
+## OptDeps: SharedMedia
+## SavedVariablesPerCharacter: EventHorizonDB
+
+EventHorizon.lua
+trinkets.lua
+config.lua
+myconfig.lua

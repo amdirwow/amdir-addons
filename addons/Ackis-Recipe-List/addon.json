@@ -1,0 +1,10 @@
+{
+  "title": "Ackis Recipe List",
+  "category": "Професії і колекції",
+  "description": "Сканує професії персонажа та показує, яких рецептів бракує і де їх можна отримати.",
+  "source": "https://www.curseforge.com/wow/addons/arl",
+  "icon": "Trade_Engineering",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/AckisRecipeList.zip",
+  "author": "Torhal, Pompachomp, Ackis, Zhinjio, Jim-Bim",
+  "main": "AckisRecipeList"
+}

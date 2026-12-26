@@ -1,0 +1,10 @@
+{
+  "title": "DressMe",
+  "category": "Персонаж і речі",
+  "description": "Дозволяє попередньо переглядати зовнішній вигляд предметів, створювати й зберігати варіанти образів персонажа.",
+  "source": "https://github.com/GetLocalPlayer/DressMe",
+  "icon": "INV_Shirt_Black_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/DressMe.zip",
+  "author": "GetLocalPlayer",
+  "main": "DressMe"
+}

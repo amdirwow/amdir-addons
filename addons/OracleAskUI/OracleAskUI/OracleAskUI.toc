@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: Oracle Ask UI
+## Notes: AI-powered NPC assistant for WoW WotLK
+## Author: YourName
+## Version: 1.0
+## SavedVariables: OracleAskUIDB
+
+OracleAskUI.lua

@@ -1,0 +1,10 @@
+{
+  "title": "Omen Threat Meter",
+  "category": "Рейди і підземелля",
+  "description": "Класичний threat meter. Показує рівень загрози гравців, щоб танки й DPS могли контролювати агро та не зривати босів або мобів.",
+  "source": "https://wotlkaddons.com/addon/omen",
+  "icon": "Ability_Warrior_Challange",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Omen.zip",
+  "author": "Xinhuan",
+  "main": "Omen"
+}

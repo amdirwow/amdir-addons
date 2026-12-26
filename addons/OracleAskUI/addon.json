@@ -1,0 +1,13 @@
+{
+  "title": "OracleAskUI",
+  "category": "Інше",
+  "description": "Інтерфейс для взаємодії з Oracle-системою Amdir.",
+  "source": "https://amdir.in.ua/addons.php",
+  "icon": "INV_Misc_Note_01",
+  "tags": [
+    "Amdir"
+  ],
+  "upstream": "https://amdir.in.ua/files/OracleAskUI.zip",
+  "author": "YourName",
+  "main": "OracleAskUI"
+}

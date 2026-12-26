@@ -1,0 +1,10 @@
+{
+  "title": "AddFriend",
+  "category": "Гільдія і рейди",
+  "description": "Додає пункти «Add Friend» і «Add Guild» у контекстне меню гравця для швидшого додавання друзів або гільдійних контактів.",
+  "source": "https://www.curseforge.com/wow/addons/addfriend",
+  "icon": "INV_Misc_GroupNeedMore",
+  "upstream": "https://github.com/NoM0Re/AddFriend-3.3.5a/archive/refs/heads/main.zip",
+  "author": "fyrye, NoM0Re",
+  "main": "AddFriend"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Auctioneer Suite",
+  "category": "Інше",
+  "description": "Розширений набір інструментів для аукціону: сканування цін, аналіз ринку, підказки щодо вартості предметів і зручніше виставлення лотів. Важчий за Auctionator, але має більше функцій.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/AuctioneerSuite-3.3.5.zip",
+  "icon": "INV_Misc_Coin_17",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/AuctioneerSuite-3.3.5.zip",
+  "author": "Norganna's AddOns",
+  "main": "Stubby"
+}

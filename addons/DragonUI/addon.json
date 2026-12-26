@@ -1,0 +1,10 @@
+{
+  "title": "DragonUI",
+  "category": "Інтерфейс",
+  "description": "Модульний retail-inspired інтерфейс для WoW 3.3.5a з редактором розміщення елементів, профілями та окремим вмиканням компонентів. Альтернатива великим UI-збіркам.",
+  "source": "https://github.com/NeticSoul/DragonUI",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NeticSoul/DragonUI/archive/refs/heads/main.zip",
+  "author": "NeticSoul",
+  "main": "DragonUI"
+}

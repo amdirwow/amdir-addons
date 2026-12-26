@@ -1,0 +1,10 @@
+{
+  "title": "OPie",
+  "category": "Інше",
+  "description": "Радіальне меню для заклинань, предметів і макросів. Дозволяє відкривати кільце дій затиснутою клавішею або кнопкою миші та виконувати дію за напрямком курсора.",
+  "source": "https://wotlkaddons.com/addon/opie",
+  "icon": "INV_Misc_EngGizmos_17",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/OPie.zip",
+  "author": "foxlit",
+  "main": "OPie"
+}

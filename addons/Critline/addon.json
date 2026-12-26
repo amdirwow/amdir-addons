@@ -1,0 +1,10 @@
+{
+  "title": "Critline",
+  "category": "Інтерфейс",
+  "description": "Запам’ятовує найбільші удари, крити, лікування та атаки пета. Показує рекорди в підказках, може повідомляти про новий рекорд і має фільтри для різних типів бою.",
+  "source": "https://www.curseforge.com/wow/addons/critline",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Critline.zip",
+  "author": "L'ombra",
+  "main": "Critline"
+}

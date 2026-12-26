@@ -1,0 +1,10 @@
+{
+  "title": "xCT+",
+  "category": "Інше",
+  "description": "Заміна бойового тексту, схожа на MSBT. Бекпорт із Pandaria з налаштуваннями в грі, мінімалістичнішим виглядом і кращим захистом від спаму повідомлень.",
+  "source": "https://github.com/hypopheria2k/xCT_Plus_wotlk",
+  "icon": "Ability_Warrior_BloodFrenzy",
+  "upstream": "https://github.com/hypopheria2k/xCT_Plus_wotlk/archive/refs/heads/master.zip",
+  "author": "Dandruff (Hypopheria Remaster)",
+  "main": "xCT+"
+}

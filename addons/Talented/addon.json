@@ -1,0 +1,10 @@
+{
+  "title": "Talented",
+  "category": "Інше",
+  "description": "Заміна стандартного вікна талантів із додатковими функціями для планування, збереження й перегляду білдів.",
+  "source": "https://github.com/bkader/Talented_WoTLK",
+  "icon": "Ability_Marksmanship",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Talented.zip",
+  "author": "Jerry (Kader Edition)",
+  "main": "Talented"
+}

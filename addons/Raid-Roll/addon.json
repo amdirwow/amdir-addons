@@ -1,0 +1,10 @@
+{
+  "title": "Raid Roll",
+  "category": "Рейди і підземелля",
+  "description": "Аддон для проведення рейдового ролу. Нумерує гравців, виконує випадковий roll і оголошує результат у чат.",
+  "source": "https://legacy.curseforge.com/wow/addons/raid-roll/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/RaidRoll.zip",
+  "author": "Musou",
+  "main": "RaidRoll"
+}

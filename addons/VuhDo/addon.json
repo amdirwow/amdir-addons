@@ -1,0 +1,10 @@
+{
+  "title": "VuhDo",
+  "category": "Рейди і підземелля",
+  "description": "Рейдові фрейми для хілерів із click-cast, відображенням здоров’я, дебафів, HoT-ефектів і налаштовуваними панелями для швидкого лікування.",
+  "source": "https://addons.rising-gods.de/addons/vuhdo",
+  "icon": "Spell_Holy_PrayerOfHealing02",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/VuhDo.zip",
+  "author": "Iza@Gilneas",
+  "main": "VuhDo"
+}

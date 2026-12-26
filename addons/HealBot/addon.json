@@ -1,0 +1,10 @@
+{
+  "title": "HealBot",
+  "category": "Рейди і підземелля",
+  "description": "Допоміжний аддон для хілерів із рейдовими фреймами, click-cast, налаштуванням заклинань і багатьма дрібними функціями для швидкого лікування групи.",
+  "source": "https://wotlkdb.com/addons/healbot-continued/",
+  "icon": "Spell_Holy_FlashHeal",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/HealBot.zip",
+  "author": "StrifeCUK",
+  "main": "HealBot"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Cooldowns",
+  "category": "Інтерфейс",
+  "description": "Показує числові таймери відновлення на кнопках здібностей, предметів і заклинань, якщо кнопка достатньо велика для відображення цифр.",
+  "source": "https://warperia.com/addon-wotlk/cooldowns/",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/cooldowns.zip",
+  "author": "",
+  "main": "Cooldowns"
+}

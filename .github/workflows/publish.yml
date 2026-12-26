@@ -1,0 +1,58 @@
+# Зміна в addons/ -> пакети в реліз "packages" -> каталог у гілку "catalog".
+# Гра читає https://raw.githubusercontent.com/amdirwow/amdir-addons/catalog/index.tsv
+name: publish
+on:
+  push:
+    branches: [main]
+    paths: ["addons/**", "tools/**", ".github/workflows/publish.yml"]
+  pull_request:
+    paths: ["addons/**", "tools/**"]
+  schedule:
+    - cron: "17 */6 * * *"     # власні аддони зі своїх репозиторіїв
+  workflow_dispatch:
+concurrency:
+  group: publish-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Попередній каталог
+        # Нема лише при першому запуску (404). Будь-яка інша невдача - стоп: без попереднього каталогу
+        # збереглися б не всі дати й пакети.
+        run: |
+          code=$(curl -sS -w '%{http_code}' "https://raw.githubusercontent.com/$REPO/catalog/index.tsv" -o previous.tsv)
+          if [ "$code" = 404 ]; then rm -f previous.tsv; elif [ "$code" != 200 ]; then echo "::error::каталог: HTTP $code"; exit 1; fi
+      - name: Збірка
+        id: build
+        run: |
+          set +e
+          python3 tools/build.py --out dist --base-url "https://github.com/$REPO/releases/download/packages/" --previous previous.tsv
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          test -s dist/index.tsv
+      - name: Публікація
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          gh release view packages >/dev/null 2>&1 || gh release create packages --title "Пакети" --notes "Збираються автоматично з addons/. Руками не чіпати."
+          # Спершу пакети, потім каталог: інакше гравець побачив би адресу, якої ще нема.
+          find dist -name '*.zip' -print0 | xargs -0 -r -n 10 gh release upload packages --clobber
+          if ! cmp -s <(tail -n +2 dist/index.tsv) <(tail -n +2 previous.tsv 2>/dev/null); then
+            mkdir catalog && cp dist/index.tsv catalog/ && cd catalog
+            git init -q -b catalog
+            git -c user.name=amdir-bot -c user.email=actions@github.com add index.tsv
+            git -c user.name=amdir-bot -c user.email=actions@github.com commit -qm "catalog $(date -u +%FT%H:%MZ)"
+            git push -qf "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" catalog
+            cd ..
+          fi
+          # Прибрати пакети, яких нема ні в новому, ні в попередньому каталозі (у когось ще відкрите старе вікно).
+          gh release view packages --json assets --jq '.assets[].name' | while read -r n; do
+            grep -qF "/$n" dist/index.tsv previous.tsv 2>/dev/null || gh release delete-asset packages "$n" -y
+          done
+      - name: Підсумок
+        run: exit ${{ steps.build.outputs.code }}

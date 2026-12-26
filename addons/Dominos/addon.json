@@ -1,0 +1,10 @@
+{
+  "title": "Dominos",
+  "category": "Інтерфейс",
+  "description": "Заміна стандартних панелей дій із можливістю переміщення та тонкого налаштування елементів. Основне призначення — гнучке керування action bars.",
+  "source": "https://github.com/bkader/Dominos",
+  "icon": "INV_Misc_EngGizmos_30",
+  "upstream": "https://github.com/bkader/Dominos/archive/refs/heads/main.zip",
+  "author": "Tuller (Kader's Edition)",
+  "main": "Dominos"
+}

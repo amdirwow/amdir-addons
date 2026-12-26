@@ -1,0 +1,10 @@
+{
+  "title": "AutoFlood",
+  "category": "Інтерфейс",
+  "description": "Періодично надсилає задане однорядкове повідомлення в чат. Корисний для оголошень про набір у гільдію, крафт, торгівлю або ігрові події.",
+  "source": "https://www.curseforge.com/wow/addons/autoflood",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/autoflood.zip",
+  "author": "",
+  "main": "AutoFlood"
+}

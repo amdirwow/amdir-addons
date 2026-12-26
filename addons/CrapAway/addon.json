@@ -1,0 +1,10 @@
+{
+  "title": "CrapAway",
+  "category": "Інше",
+  "description": "Автоматично продає сірі предмети торговцю. Простий корисний аддон для прокачування, фарму й рейдів, щоб не чистити сумки вручну.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/CrapAway-3.3.5.zip",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/CrapAway-3.3.5.zip",
+  "author": "Markyxl (Viruss@Drak'thul EU)",
+  "main": "CrapAway"
+}

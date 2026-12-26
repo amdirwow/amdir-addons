@@ -1,0 +1,10 @@
+{
+  "title": "Recount",
+  "category": "Рейди і підземелля",
+  "description": "Класичний лічильник шкоди, лікування, активності та інших бойових показників. Корисний для рейдів, підземель і швидкого аналізу бою після пулу.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/Recount-3.3.5.zip",
+  "icon": "INV_Misc_Spyglass_03",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/Recount-3.3.5.zip",
+  "author": "Cryect, ported to 2.4 by Elsia",
+  "main": "Recount"
+}

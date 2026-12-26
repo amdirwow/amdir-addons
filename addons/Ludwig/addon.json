@@ -1,0 +1,10 @@
+{
+  "title": "Ludwig",
+  "category": "Професії і колекції",
+  "description": "Внутрішньоігрова база предметів WoW. Дозволяє шукати предмети в грі, переглядати їх властивості та сортувати за різними параметрами.",
+  "source": "https://www.curseforge.com/wow/addons/ludwig",
+  "icon": "Trade_Engineering",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Ludwig.zip",
+  "author": "Tuller",
+  "main": "Ludwig"
+}

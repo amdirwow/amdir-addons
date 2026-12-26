@@ -1,0 +1,12 @@
+{
+  "title": "AmdirMusicPlayer",
+  "category": "Інше",
+  "description": "Програвач власної музики (MP3/OGG) прямо в грі: папки з піснями, випадковий порядок, автоперехід, своя гучність. Грає навіть з вимкненою музикою WoW і не приглушується войсом. Музику додавати через UpdatePlaylist.bat. Команда: /music.",
+  "source": "https://github.com/amdirwow/AmdirMusicPlayer",
+  "icon": "INV_Misc_Drum_01",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/AmdirMusicPlayer",
+  "ref": "main"
+}

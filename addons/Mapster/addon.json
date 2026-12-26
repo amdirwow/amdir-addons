@@ -1,0 +1,10 @@
+{
+  "title": "Mapster",
+  "category": "Квести і карта",
+  "description": "Легкий аддон для мапи світу з корисними налаштуваннями масштабу, позиції, затемнення, координат і сумісністю з іншими map-аддонами.",
+  "source": "https://www.curseforge.com/wow/addons/mapster",
+  "icon": "INV_Misc_Map_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Mapster.zip",
+  "author": "Nevcairiel",
+  "main": "Mapster"
+}

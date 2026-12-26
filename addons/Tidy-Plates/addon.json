@@ -1,0 +1,10 @@
+{
+  "title": "Tidy Plates",
+  "category": "Інше",
+  "description": "Покращує неймплейти: показує агро, відсоток здоров’я та іншу корисну інформацію над цілями.",
+  "source": "https://github.com/bkader/TidyPlates_WoTLK",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/bkader/TidyPlates_WoTLK/archive/refs/heads/main.zip",
+  "author": "Binbwen and Friends (Kader Backport)",
+  "main": "TidyPlates"
+}

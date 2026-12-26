@@ -1,0 +1,11 @@
+{
+  "title": "Method Raid Tools",
+  "category": "Рейди і підземелля",
+  "description": "Корисний аддон для рейдерів, особливо рейд-лідерів і офіцерів. Модулі: рейдові кулдауни, нотатки, нагадування, візуальні нотатки, бойові воскресіння, таймери бою та інші інструменти.",
+  "source": "https://github.com/ExoJdi/Method-Raid-Tools-3.3.5a",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/ExoJdi/Method-Raid-Tools-3.3.5a/archive/refs/heads/main.zip",
+  "author": "ExoJdi",
+  "main": "MRT",
+  "license": "GPL-3.0"
+}

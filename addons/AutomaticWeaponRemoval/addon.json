@@ -1,0 +1,11 @@
+{
+  "title": "AutomaticWeaponRemoval",
+  "category": "Гільдія і рейди",
+  "description": "Автоматично знімає або міняє зброю, коли melee-персонаж потрапляє під mind control на босах на кшталт Lady Deathwhisper. Також може знімати Righteous Fury з паладина, якщо він не танк.",
+  "source": "https://github.com/SecretX33/AutomaticWeaponRemoval/",
+  "icon": "INV_Sword_27",
+  "upstream": "https://github.com/SecretX33/AutomaticWeaponRemoval/archive/refs/heads/main.zip",
+  "author": "SecretX (Freezingice @ WoW-Brasil)",
+  "main": "AutomaticWeaponRemoval",
+  "license": "AGPL-3.0"
+}

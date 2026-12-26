@@ -1,0 +1,10 @@
+{
+  "title": "Bartender4",
+  "category": "Інтерфейс",
+  "description": "Повна заміна стандартних панелей дій. Дозволяє вільно переміщувати, масштабувати та налаштовувати панелі, стійки, меню та пов’язані елементи інтерфейсу.",
+  "source": "https://www.curseforge.com/wow/addons/bartender4/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_EngGizmos_20",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Bartender4.zip",
+  "author": "Nevcairiel",
+  "main": "Bartender4"
+}

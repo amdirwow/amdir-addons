@@ -1,0 +1,10 @@
+{
+  "title": "SpellID",
+  "category": "Інтерфейс",
+  "description": "Додає ID заклинань, предметів та інших ігрових сутностей у підказки. Корисно для гравців, ГМів і розробників.",
+  "source": "https://www.curseforge.com/wow/addons/idtip",
+  "icon": "INV_Misc_Book_11",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/SpellID.zip",
+  "author": "Silverwind",
+  "main": "SpellID"
+}

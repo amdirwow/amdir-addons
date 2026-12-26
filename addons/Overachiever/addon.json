@@ -1,0 +1,10 @@
+{
+  "title": "Overachiever",
+  "category": "Інше",
+  "description": "Додає інструменти й підказки для зручнішого виконання досягнень.",
+  "source": "https://www.curseforge.com/wow/addons/overachiever",
+  "icon": "Achievement_General",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Overachiever.zip",
+  "author": "Tuhljin",
+  "main": "Overachiever"
+}

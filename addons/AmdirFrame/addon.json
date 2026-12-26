@@ -1,0 +1,12 @@
+{
+  "title": "AmdirFrame",
+  "category": "Інтерфейс",
+  "description": "Рейдові фрейми для WoW 3.3.5a з окремими блоками рейду, головного й додаткового танків та петів, індикаторами важливих дебафів і ресурсів.",
+  "source": "https://github.com/amdirwow/AmdirFrame",
+  "icon": "Spell_Holy_Renew",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/AmdirFrame",
+  "ref": "main"
+}

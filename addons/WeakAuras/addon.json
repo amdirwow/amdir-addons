@@ -1,0 +1,11 @@
+{
+  "title": "WeakAuras",
+  "category": "Інтерфейс",
+  "description": "Потужний і гнучкий фреймворк для створення власних індикаторів бафів, дебафів, кулдаунів, ресурсів і бойових подій. Легка альтернатива Power Auras із ширшими можливостями.",
+  "source": "https://github.com/NoM0Re/WeakAuras-WotLK",
+  "icon": "Spell_Holy_PowerInfusion",
+  "upstream": "https://github.com/NoM0Re/WeakAuras-WotLK/archive/refs/heads/master.zip",
+  "author": "The WeakAuras Team",
+  "main": "WeakAuras",
+  "license": "GPL-2.0"
+}

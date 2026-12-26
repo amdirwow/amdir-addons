@@ -1,0 +1,10 @@
+{
+  "title": "Clique",
+  "category": "Інтерфейс",
+  "description": "Аддон для click-cast і hover-cast. Дозволяє прив’язати комбінації миші та клавіатури до заклинань або макросів і застосовувати їх безпосередньо по юніт-фреймах чи цілях у світі.",
+  "source": "https://gitlab.com/Tsoukie/clique-3.3.5",
+  "icon": "INV_Misc_Rune_01",
+  "upstream": "https://gitlab.com/Tsoukie/clique-3.3.5/-/archive/main/clique-3.3.5-main.zip",
+  "author": "Cladhaire, Tsoukie",
+  "main": "Clique"
+}

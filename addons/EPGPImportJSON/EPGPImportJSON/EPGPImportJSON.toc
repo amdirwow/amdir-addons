@@ -1,0 +1,7 @@
+## Interface: 30300
+## Title: EPGP Import JSON
+## Notes: Import EPGP officer notes from JSON, map by public notes on new server
+## Author: you
+## Version: 1.0.0
+## SavedVariables: EPGPImportJSON_Last
+EPGPImportJSON.lua

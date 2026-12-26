@@ -1,0 +1,10 @@
+{
+  "title": "BindPad",
+  "category": "Інтерфейс",
+  "description": "Дозволяє призначати клавіші для заклинань, предметів і макросів без розміщення їх на панелях дій. Має власні слоти, куди можна перетягувати потрібні дії.",
+  "source": "https://www.curseforge.com/wow/addons/bind-pad",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/BindPad.zip",
+  "author": "Tageshi",
+  "main": "BindPad"
+}

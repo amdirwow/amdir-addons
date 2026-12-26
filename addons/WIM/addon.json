@@ -1,0 +1,10 @@
+{
+  "title": "WIM",
+  "category": "Інтерфейс",
+  "description": "Перетворює приватні повідомлення у формат окремих вікон, схожих на месенджер. Зручно для активного спілкування в грі.",
+  "source": "https://www.curseforge.com/wow/addons/wim-3/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Letter_02",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/WIM.zip",
+  "author": "Pazza (Bronzebeard)",
+  "main": "WIM"
+}

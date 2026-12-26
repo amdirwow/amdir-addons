@@ -1,0 +1,10 @@
+{
+  "title": "ForteXorcist",
+  "category": "Інше",
+  "description": "Потужний аддон для відстеження DoT-ефектів, кулдаунів і класових таймерів. Особливо корисний для чорнокнижників і жерців, але має функції й для інших класів.",
+  "source": "https://addons.rising-gods.de/addons/fortexorcist",
+  "icon": "Spell_Shadow_DeathCoil",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/ForteXorcist.zip",
+  "author": "Xus (Xussie of Kazzak EU)",
+  "main": "Forte_Core"
+}

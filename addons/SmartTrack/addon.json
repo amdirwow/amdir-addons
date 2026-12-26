@@ -1,0 +1,10 @@
+{
+  "title": "SmartTrack",
+  "category": "Інше",
+  "description": "Автоматично перемикає відстеження мисливця відповідно до типу поточної цілі, якщо взято талант Improved Tracking. Працює в бою та при зміні цілі.",
+  "source": "https://www.curseforge.com/wow/addons/smarttrack/files",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/SmartTrack.zip",
+  "author": "Myw",
+  "main": "SmartTrack"
+}

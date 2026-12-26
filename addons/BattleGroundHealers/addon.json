@@ -1,0 +1,10 @@
+{
+  "title": "BattleGroundHealers",
+  "category": "PvP",
+  "description": "Визначає хилів на полі бою за бойовим логом і статистикою, може позначати їх на неймплейтах та виводити список у чат. Добре доповнює BattlegroundTargets.",
+  "source": "https://github.com/KhalGH/BattleGroundHealers-WotLK",
+  "icon": "Achievement_PVP_H_08",
+  "upstream": "https://github.com/KhalGH/BattleGroundHealers-WotLK/archive/refs/heads/main.zip",
+  "author": "Khal",
+  "main": "BattleGroundHealers"
+}

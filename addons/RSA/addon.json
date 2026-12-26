@@ -1,0 +1,10 @@
+{
+  "title": "Raeli's Spell Announcer",
+  "category": "Інтерфейс",
+  "description": "Оголошує використання важливих заклинань у чат. Підтримує переривання, захисні кулдауни, утиліті-здібності на кшталт Soulstone та інші класові дії.",
+  "source": "https://github.com/alchem1ster/WotLK-RSA",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/RSA.zip",
+  "author": "Raeli",
+  "main": "RSA"
+}

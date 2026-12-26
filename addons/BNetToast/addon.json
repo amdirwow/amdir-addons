@@ -1,0 +1,10 @@
+{
+  "title": "BNetToast",
+  "category": "Гільдія і рейди",
+  "description": "Показує повідомлення у стилі Battle.net, коли друзі або члени гільдії заходять у гру чи виходять з неї.",
+  "source": "https://github.com/crumdidlyumshis/BNetToast",
+  "icon": "INV_Misc_Food_11",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/BNetToast.zip",
+  "author": "Bonho, Bunny67",
+  "main": "BNetToast"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Spy",
+  "category": "Бій і класи",
+  "description": "Сканує combat log і попереджає про ворожих гравців поблизу. Може визначати клас, расу та рівень за використаними здібностями, додавати ворогів у список і відтворювати звуковий сигнал.",
+  "source": "https://warperia.com/addon-wotlk/spy/",
+  "icon": "Ability_Stealth",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/spy.zip",
+  "author": "Immolation",
+  "main": "Spy"
+}

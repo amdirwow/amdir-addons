@@ -1,0 +1,10 @@
+{
+  "title": "GladiusEx",
+  "category": "Інтерфейс",
+  "description": "Розширені фрейми ворогів для арени. Додає зручне таргетування, фокус, відстеження важливих ефектів і багато налаштувань для PvP.",
+  "source": "https://github.com/ManneN1/GladiusExBackport-WotLK",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/ManneN1/GladiusEx-WotLK/archive/refs/heads/master.zip",
+  "author": "",
+  "main": "GladiusEx"
+}

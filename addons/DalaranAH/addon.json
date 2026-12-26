@@ -1,0 +1,11 @@
+{
+  "title": "DalaranAH",
+  "category": "Інтерфейс",
+  "description": "Легкий аддон для зручнішої взаємодії з NPC-аукціонером у Даларані: кнопка для вибору цілі, фокуса, мітки та швидкого відкриття аукціону без ручного проходження діалогу.",
+  "source": "https://github.com/NoM0Re/DalaranAH/",
+  "icon": "INV_Misc_Coin_05",
+  "upstream": "https://github.com/NoM0Re/DalaranAH/releases/latest/download/DalaranAH.zip",
+  "author": "NoM0Re",
+  "main": "DalaranAH",
+  "license": "MIT"
+}

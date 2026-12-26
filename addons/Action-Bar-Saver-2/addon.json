@@ -1,0 +1,10 @@
+{
+  "title": "Action Bar Saver 2",
+  "category": "Інтерфейс",
+  "description": "Невеликий аддон для збереження й відновлення розкладки панелей дій. Корисний для гібридних класів і частих респеків: /abs save назва зберігає панелі, /abs restore назва відновлює заклинання, макроси та предмети.",
+  "source": "https://www.curseforge.com/wow/addons/action-bar-saver/files/all?page=1&pageSize=20&version=3.2.0",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/ActionBarSaver.zip",
+  "author": "Shadowed",
+  "main": "ActionBarSaver"
+}

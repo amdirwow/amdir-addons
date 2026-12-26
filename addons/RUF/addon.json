@@ -1,0 +1,10 @@
+{
+  "title": "Raeli's Unit Frames",
+  "category": "Інтерфейс",
+  "description": "Налаштовувані юніт-фрейми на базі oUF. Легші за великі UI-збірки, але дають достатньо можливостей для зміни вигляду гравця, цілі, групи й інших фреймів.",
+  "source": "https://github.com/bkader/RUF-WoTLK",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/bkader/RUF-WoTLK/archive/refs/heads/main.zip",
+  "author": "Kader (bkader#5341)",
+  "main": "RUF"
+}

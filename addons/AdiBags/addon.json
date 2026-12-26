@@ -1,0 +1,10 @@
+{
+  "title": "AdiBags",
+  "category": "Інтерфейс",
+  "description": "Показує всі сумки в одному вікні та автоматично розподіляє предмети за зручними категоріями через розумні фільтри.",
+  "source": "https://github.com/Sattva-108/AdiBags-WoTLK-3.3.5",
+  "icon": "INV_Misc_Bag_10",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/AdiBags.zip",
+  "author": "Adirelle, backported to 3.3.5 by Sattva#7238 - discord",
+  "main": "AdiBags"
+}

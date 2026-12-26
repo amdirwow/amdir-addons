@@ -1,0 +1,10 @@
+{
+  "title": "Emblem of Gold",
+  "category": "Квести і карта",
+  "description": "Простий аддон, який показує золото та кількість емблем — Heroism, Valor, Conquest, Triumph і Frost — при відкритті вікна торговця.",
+  "source": "https://github.com/Stradios/Emblem-of-Gold",
+  "icon": "Spell_Holy_ChampionsBond",
+  "upstream": "https://github.com/Stradios/Emblem-of-Gold/archive/refs/heads/main.zip",
+  "author": "Stradios",
+  "main": "EmblemOfGold"
+}

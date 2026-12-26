@@ -1,0 +1,6 @@
+## Interface: 30200
+## Title : Key Bindings Profiler
+## Notes: "Save and restore your key binding profiles"
+## Version: 1.2
+## SavedVariables: saved_keybindings
+KeyBindingsProfiler.lua

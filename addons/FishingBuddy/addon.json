@@ -1,0 +1,10 @@
+{
+  "title": "FishingBuddy",
+  "category": "Професії і колекції",
+  "description": "Допоміжний аддон для риболовлі: спорядження, відстеження улову, зручні налаштування та дрібні покращення для фарму риби.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/FishingBuddy-3.3.5.zip",
+  "icon": "Trade_Fishing",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/FishingBuddy-3.3.5.zip",
+  "author": "Sutorix=AT=hotmail.com",
+  "main": "FishingBuddy"
+}

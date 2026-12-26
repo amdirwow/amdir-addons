@@ -1,0 +1,10 @@
+{
+  "title": "ElvUI AddOnSkins",
+  "category": "Інтерфейс",
+  "description": "Плагін для ElvUI, який стилізує інші популярні аддони під єдиний вигляд ElvUI. Корисний, якщо гравець уже використовує ElvUI з твого каталогу.",
+  "source": "https://github.com/ElvUI-WotLK/ElvUI_AddOnSkins",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/ElvUI-WotLK/ElvUI_AddOnSkins/archive/refs/heads/master.zip",
+  "author": "Bunny, Azilroka, Sortokk",
+  "main": "ElvUI_AddOnSkins"
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Immersion",
+  "category": "Квести і карта",
+  "description": "Замінює застарілі вікна квестів і NPC-діалогів на сучасніший, читабельніший та більш атмосферний інтерфейс.",
+  "source": "https://github.com/s0h2x/Immersion-WotLK",
+  "icon": "INV_Misc_Map_01",
+  "upstream": "https://github.com/s0h2x/Immersion-WotLK/archive/refs/heads/master.zip",
+  "author": "Sebastian Lindfors",
+  "main": "Immersion",
+  "license": "MIT"
+}

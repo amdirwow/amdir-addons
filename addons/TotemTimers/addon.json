@@ -1,0 +1,10 @@
+{
+  "title": "TotemTimers",
+  "category": "Бій і класи",
+  "description": "Класовий аддон для шамана: таймери тотемів, щитів, зброї, кулдаунів і зручні панелі керування. Корисний для PvE і PvP шаманів.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/TotemTimers-3.3.5.zip",
+  "icon": "Spell_Nature_StoneSkinTotem",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/TotemTimers-3.3.5.zip",
+  "author": "Xianghar",
+  "main": "TotemTimers"
+}

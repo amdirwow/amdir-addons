@@ -1,0 +1,13 @@
+{
+  "title": "Grid2",
+  "category": "Рейди і підземелля",
+  "description": "Рейдові фрейми Grid2 для зручного контролю групи, здоров’я, бафів і дебафів.",
+  "source": "https://amdir.in.ua/addons.php",
+  "icon": "Spell_Holy_PrayerofSpirit",
+  "tags": [
+    "Amdir"
+  ],
+  "upstream": "https://amdir.in.ua/files/Grid2.zip",
+  "author": "Kader (bkader#5341)",
+  "main": "Grid2"
+}

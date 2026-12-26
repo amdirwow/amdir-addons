@@ -1,0 +1,10 @@
+{
+  "title": "TipTac",
+  "category": "Інтерфейс",
+  "description": "Розширене налаштування підказок: позиція, масштаб, шрифти, вигляд, інформація про юнітів і предмети та інші параметри tooltip-вікон.",
+  "source": "https://www.curseforge.com/wow/addons/tip-tac",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/TipTac.zip",
+  "author": "Aezay (Earthen Ring EU)",
+  "main": "TipTac"
+}

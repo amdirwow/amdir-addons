@@ -1,0 +1,10 @@
+{
+  "title": "PlateBuffs",
+  "category": "Бій і класи",
+  "description": "Показує важливі бафи й дебафи над неймплейтами. Особливо корисний у PvP, на арені та в боях, де потрібно швидко бачити контроль, дефенсиви й проки на цілі.",
+  "source": "https://github.com/bkader/PlateBuffs_WoTLK",
+  "icon": "Ability_DualWield",
+  "upstream": "https://github.com/bkader/PlateBuffs_WoTLK/archive/refs/heads/main.zip",
+  "author": "Cyprias (Kader Backport)",
+  "main": "PlateBuffs"
+}

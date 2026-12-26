@@ -1,0 +1,10 @@
+{
+  "title": "Cheese",
+  "category": "Інше",
+  "description": "Імітує візуальне відображення проків, яке з’явилося в Cataclysm.",
+  "source": "https://wotlkaddons.com/addon/cheese",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Cheese.zip",
+  "author": "",
+  "main": "Cheese"
+}

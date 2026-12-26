@@ -1,0 +1,10 @@
+{
+  "title": "PallyPower Improved",
+  "category": "Бій і класи",
+  "description": "Обов’язковий аддон для паладинів: зручне призначення благословень, аур, печаток і Righteous Fury, а також перевірка відсутніх бафів у групі або рейді.",
+  "source": "https://github.com/NoM0Re/PallyPower-Improved-3.3.5",
+  "icon": "Spell_Holy_GreaterBlessingofKings",
+  "upstream": "https://github.com/NoM0Re/PallyPower-Improved-3.3.5/archive/refs/heads/main.zip",
+  "author": "Aznamir",
+  "main": "PallyPower"
+}

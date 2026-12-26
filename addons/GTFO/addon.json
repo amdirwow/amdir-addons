@@ -1,0 +1,10 @@
+{
+  "title": "GTFO",
+  "category": "Рейди і підземелля",
+  "description": "Відтворює звукове попередження, коли персонаж стоїть у небезпечній зоні або отримує зайву шкоду від механік. У деяких випадках попереджає ще до початку шкоди.",
+  "source": "https://www.curseforge.com/wow/addons/gtfo",
+  "icon": "Spell_Fire_Fire",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/GTFO.zip",
+  "author": "Zensunim of Malygos",
+  "main": "GTFO"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Buffet",
+  "category": "Інше",
+  "description": "Створює зручну кнопку для їжі, напоїв, банок, каменів здоров’я та інших витратних предметів. Автоматично підбирає відповідний предмет залежно від ситуації.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/Buffet-3.3.5.zip",
+  "icon": "INV_Misc_Food_15",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/Buffet-3.3.5.zip",
+  "author": "Tekkub Stoutwrithe",
+  "main": "Buffet"
+}

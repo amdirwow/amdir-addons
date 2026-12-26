@@ -1,0 +1,10 @@
+{
+  "title": "SnowfallKeyPress",
+  "category": "Інше",
+  "description": "Активує прив’язані клавіші при натисканні, а не при відпусканні, що робить реакцію швидшою. Не рекомендується використовувати разом з ElvUI.",
+  "source": "https://web.archive.org/web/20100108081918/http://www.wowinterface.com:80/downloads/info15078-SnowfallKeyPress.html",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/SnowfallKeyPress.zip",
+  "author": "",
+  "main": "SnowfallKeyPress"
+}

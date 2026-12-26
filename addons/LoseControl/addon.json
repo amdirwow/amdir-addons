@@ -1,0 +1,10 @@
+{
+  "title": "LoseControl",
+  "category": "Бій і класи",
+  "description": "Показує тривалість контролю персонажа у вигляді окремої іконки на екрані. Корисний для станів на кшталт стану, страху, сайленсу, рута та інших CC.",
+  "source": "https://www.curseforge.com/wow/addons/losecontrol/files/all?filter-game-version=2020709689%3A82",
+  "icon": "Spell_Frost_ChainsOfIce",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/LoseControl.zip",
+  "author": "Kouri",
+  "main": "LoseControl"
+}

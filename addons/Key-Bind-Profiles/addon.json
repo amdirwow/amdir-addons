@@ -1,0 +1,10 @@
+{
+  "title": "Key Bind Profiles",
+  "category": "Інше",
+  "description": "Дозволяє зберігати профілі прив’язок клавіш і завантажувати їх пізніше. Профілі можна прив’язати до спеціалізації, щоб вони автоматично змінювалися після перемикання спека.",
+  "source": "https://www.curseforge.com/wow/addons/keybindprofiles",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/KeyBindingsProfiler.zip",
+  "author": "",
+  "main": "KeyBindingsProfiler"
+}

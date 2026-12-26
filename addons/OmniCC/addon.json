@@ -1,0 +1,11 @@
+{
+  "title": "OmniCC",
+  "category": "Інтерфейс",
+  "description": "Додає числові таймери відновлення на заклинання, здібності та предмети замість стандартної кругової анімації кулдауну. Працює зі стандартним UI та більшістю аддонів.",
+  "source": "https://github.com/NoM0Re/OmniCC-WotLK",
+  "icon": "Spell_Holy_BorrowedTime",
+  "upstream": "https://github.com/NoM0Re/OmniCC-WotLK/archive/refs/heads/main.zip",
+  "author": "Tuller",
+  "main": "OmniCC",
+  "license": "MIT"
+}

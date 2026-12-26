@@ -1,0 +1,10 @@
+{
+  "title": "Auctionator",
+  "category": "Інше",
+  "description": "Спрощує щоденну роботу з аукціоном: зручніше показує лоти, полегшує виставлення предметів і керування продажами. Ця версія споживає менше пам’яті, ніж MoP-варіант.",
+  "source": "https://github.com/alchem1ster/WotLK-Auctionator",
+  "icon": "INV_Misc_Coin_01",
+  "upstream": "https://github.com/alchem1ster/WotLK-Auctionator/archive/refs/heads/main.zip",
+  "author": "Zirco",
+  "main": "Auctionator"
+}

@@ -1,0 +1,11 @@
+{
+  "title": "KRT: Kader Raid Tools",
+  "category": "Рейди і підземелля",
+  "description": "Набір інструментів для рейд-лідерів. Містить функції, які спрощують керування рейдом, оголошення, контроль гравців і організацію боїв.",
+  "source": "https://github.com/bkader/KRT",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/bkader/KRT/archive/refs/heads/main.zip",
+  "author": "Kader B. (bkader)",
+  "main": "!KRT",
+  "license": "MIT"
+}

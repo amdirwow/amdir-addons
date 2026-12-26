@@ -1,0 +1,10 @@
+{
+  "title": "MacroBank",
+  "category": "Інше",
+  "description": "Дає змогу створювати, зберігати, впорядковувати, редагувати й швидко підставляти макроси без постійної роботи зі стандартним вікном макросів. Підтримує категорії та обмін макросами.",
+  "source": "https://www.wowace.com/projects/macro-bank",
+  "icon": "INV_Misc_Book_09",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/MacroBank.zip",
+  "author": "Odlaw",
+  "main": "MacroBank"
+}

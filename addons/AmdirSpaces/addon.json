@@ -1,0 +1,12 @@
+{
+  "title": "AmdirSpaces",
+  "category": "Інтерфейс",
+  "description": "Сумки з власними просторами, компактним виглядом і автоматичним розподілом предметів за ігровими категоріями та правилами. Команда відкриття: /as.",
+  "source": "https://github.com/amdirwow/AmdirSpaces",
+  "icon": "INV_Misc_Spyglass_02",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/AmdirSpaces",
+  "ref": "main"
+}

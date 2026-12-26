@@ -1,0 +1,10 @@
+{
+  "title": "Altoholic",
+  "category": "Інтерфейс",
+  "description": "Аддон для керування альтами: дозволяє переглядати сумки, банк, професії, кулдауни, золото й іншу інформацію по персонажах акаунта.",
+  "source": "https://addons.rising-gods.de/addons/altoholic",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Altoholic.zip",
+  "author": "Thaoky (EU-Marécages de Zangar)",
+  "main": "Altoholic"
+}

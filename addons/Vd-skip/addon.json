@@ -1,0 +1,10 @@
+{
+  "title": "Vd-skip",
+  "category": "Інше",
+  "description": "Легкий аддон, який автоматично пропускає зайві NPC-діалоги з торговцями, майстрами польотів та іншими подібними NPC.",
+  "source": "https://github.com/Stradios/Vd-skip",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/Stradios/Vd-skip/archive/refs/heads/main.zip",
+  "author": "Stradios",
+  "main": "Vd-skip"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "BadBoy",
+  "category": "Інтерфейс",
+  "description": "Фільтр спаму в чаті. Допомагає прибирати рекламу, флуд і небажані повідомлення, не змінюючи повністю чат-інтерфейс.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/BadBoy-3.3.5.zip",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/BadBoy-3.3.5.zip",
+  "author": "Funkydude",
+  "main": "BadBoy"
+}

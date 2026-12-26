@@ -1,0 +1,10 @@
+{
+  "title": "AtlasLoot Enhanced",
+  "category": "Рейди і підземелля",
+  "description": "Дозволяє переглядати таблиці здобичі з босів, підземель, рейдів, фракцій, професій та інших джерел прямо в грі.",
+  "source": "https://www.curseforge.com/wow/addons/atlasloot-enhanced/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Box_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/AtlasLoot.zip",
+  "author": "Hegarol",
+  "main": "AtlasLoot"
+}

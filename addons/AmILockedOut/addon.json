@@ -1,0 +1,10 @@
+{
+  "title": "AmILockedOut",
+  "category": "Інше",
+  "description": "Запам’ятовує, які персонажі вже мають збереження в підземеллях і рейдах. Корисно для гравців із багатьма альтами.",
+  "source": "https://www.curseforge.com/wow/addons/ailo/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_Key_14",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/AmILockedOut.zip",
+  "author": "Starfox",
+  "main": "Ailo"
+}

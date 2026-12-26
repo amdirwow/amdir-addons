@@ -1,0 +1,10 @@
+{
+  "title": "ClassLoot",
+  "category": "Рейди і підземелля",
+  "description": "Показує у підказках класові списки здобичі. На основі Kaliban's Class Loot List оцінює рейдові предмети за корисністю для різних класів і спеціалізацій.",
+  "source": "https://www.wowace.com/projects/classloot/files/439152",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/ClassLoot.zip",
+  "author": "Pneumatus",
+  "main": "ClassLoot"
+}

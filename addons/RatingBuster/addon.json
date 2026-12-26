@@ -1,0 +1,10 @@
+{
+  "title": "RatingBuster",
+  "category": "Персонаж і речі",
+  "description": "Пояснює рейтинги характеристик у тултіпах і показує, що саме дає предмет персонажу: крит, хіт, хаст, експертизу, регенерацію тощо. Зручний для оцінки шмоту без зовнішніх калькуляторів.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/RatingBuster-3.3.5.zip",
+  "icon": "INV_Chest_Plate06",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/RatingBuster-3.3.5.zip",
+  "author": "Whitetooth",
+  "main": "RatingBuster"
+}

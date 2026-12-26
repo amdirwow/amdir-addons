@@ -1,0 +1,10 @@
+{
+  "title": "ArkInventory",
+  "category": "Інтерфейс",
+  "description": "Потужна заміна сумок і банку з категоріями, правилами сортування, пошуком і відображенням речей на персонажах. Альтернатива Bagnon для тих, кому потрібна глибша організація інвентарю.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/ArkInventory-3.3.5.zip",
+  "icon": "INV_Misc_Bag_14",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/ArkInventory-3.3.5.zip",
+  "author": "Arkayenro",
+  "main": "ArkInventory"
+}

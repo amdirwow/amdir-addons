@@ -1,0 +1,12 @@
+{
+  "title": "TellMeWhen",
+  "category": "Бій і класи",
+  "description": "Amdir-збірка TellMeWhen для відстеження бафів, дебафів, кулдаунів та важливих бойових станів.",
+  "source": "https://amdir.in.ua/addons.php",
+  "icon": "INV_Misc_PocketWatch_03",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/TellMeWhen",
+  "ref": "main"
+}

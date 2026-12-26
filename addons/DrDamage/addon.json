@@ -1,0 +1,10 @@
+{
+  "title": "DrDamage",
+  "category": "Інтерфейс",
+  "description": "Показує розрахункову шкоду або лікування здібностей з урахуванням талантів, екіпірування і бафів. Додає корисну статистику до кнопок і підказок у книзі заклинань.",
+  "source": "https://wotlkaddons.com/addon/drdamage",
+  "icon": "Ability_Warrior_SavageBlow",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/DrDamage.zip",
+  "author": "Gagorian, Dally1991, Detseuqer, Zarquan, Karzon13",
+  "main": "DrDamage"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "MogIt",
+  "category": "Персонаж і речі",
+  "description": "Внутрішньоігровий каталог предметів для підбору комплектів трансмогрифікації та перегляду зовнішнього вигляду речей.",
+  "source": "https://github.com/Skrylas/MogIt-WotLK",
+  "icon": "INV_Shirt_Purple_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/MogIt.zip",
+  "author": "Aelobin (The Maelstrom EU) & Lombra (Defias Brotherhood EU)",
+  "main": "MogIt"
+}

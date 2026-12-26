@@ -1,0 +1,10 @@
+{
+  "title": "TomTom",
+  "category": "Квести і карта",
+  "description": "Навігаційний аддон з координатами, стрілкою напрямку і waypoint-точками. Добре працює разом із квестовими, фарм- і гайд-аддонами.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/TomTom-3.3.5.zip",
+  "icon": "INV_Misc_PocketWatch_01",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/TomTom-3.3.5.zip",
+  "author": "jnwhiteh",
+  "main": "TomTom"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "BlizzMove",
+  "category": "Інше",
+  "description": "Дозволяє переміщувати стандартні вікна Blizzard по екрану.",
+  "source": "https://www.curseforge.com/wow/addons/blizzmove",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/BlizzMove.zip",
+  "author": "yess",
+  "main": "BlizzMove"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Equipence",
+  "category": "Персонаж і речі",
+  "description": "Показує камені, зачарування, рівень предметів і кольорові рамки якості прямо у вікні персонажа та огляду. Дозволяє швидко оцінити стан екіпірування без зайвих кліків.",
+  "source": "https://github.com/s0h2x/Equipence",
+  "icon": "INV_Chest_Plate06",
+  "upstream": "https://github.com/s0h2x/Equipence/archive/refs/heads/master.zip",
+  "author": "s0high",
+  "main": "Equipence"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "DocsCorporeality",
+  "category": "Інше",
+  "description": "Помічник для третьої фази бою з Халіоном у Рубіновому святилищі. Допомагає стежити за Corporeality і балансом шкоди між фазами.",
+  "source": "https://www.curseforge.com/wow/addons/docscorporeality",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/DocsCorporeality_r3.zip",
+  "author": "dr_AllCOM3",
+  "main": "DocsCorporeality"
+}

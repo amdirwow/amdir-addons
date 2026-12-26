@@ -1,0 +1,12 @@
+{
+  "title": "GearScore",
+  "category": "Персонаж і речі",
+  "description": "Amdir-версія GearScore для швидкої оцінки екіпірування персонажів.",
+  "source": "https://amdir.in.ua/addons.php",
+  "icon": "INV_Chest_Plate16",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/GearScore",
+  "ref": "main"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "SoundAlerter",
+  "category": "Бій і класи",
+  "description": "Озвучує важливі дії ворогів у PvP: кулдауни, контроль, захисні здібності, трінкет та інші ключові події.",
+  "source": "https://github.com/Cortes-Jeremy/SoundAlerter",
+  "icon": "INV_Misc_Bell_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/SoundAlerter.zip",
+  "author": "Trolololol, Abatorlos of Spinebreaker, Duskashes, Superk, Enhanced by Cortes",
+  "main": "SoundAlerter"
+}

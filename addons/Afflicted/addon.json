@@ -1,0 +1,10 @@
+{
+  "title": "Afflicted",
+  "category": "Бій і класи",
+  "description": "PvP-аддон для відстеження кулдаунів ворожих заклинань, особливо на арені. Допомагає бачити, коли переривання, Blessing of Freedom та інші важливі здібності недоступні ворогу.",
+  "source": "https://addons.rising-gods.de/addons/afflicted-3",
+  "icon": "Ability_DualWield",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Afflicted.zip",
+  "author": "Shadowed",
+  "main": "Afflicted"
+}

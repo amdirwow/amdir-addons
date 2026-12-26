@@ -1,0 +1,10 @@
+{
+  "title": "SexyCooldown",
+  "category": "Інтерфейс",
+  "description": "Єдина гнучка таймлайн-панель для кулдаунів заклинань, здібностей пета, предметів, проків, бафів, дебафів і тотемів. Добре налаштовується під власний інтерфейс.",
+  "source": "https://www.curseforge.com/wow/addons/sexycooldown/files?version=3.3.3",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/SexyCooldown.zip",
+  "author": "Antiarc",
+  "main": "SexyCooldown"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "MoveAnything",
+  "category": "Інше",
+  "description": "Дозволяє переміщувати, масштабувати, приховувати та змінювати прозорість багатьох елементів інтерфейсу WoW.",
+  "source": "https://github.com/sirus-addons/MoveAnything",
+  "icon": "INV_Misc_Note_01",
+  "upstream": "https://github.com/sirus-addons/MoveAnything/archive/refs/heads/master.zip",
+  "author": "Wagthaa",
+  "main": "MoveAnything"
+}

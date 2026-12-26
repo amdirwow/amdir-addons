@@ -1,0 +1,10 @@
+{
+  "title": "PhoenixStyle",
+  "category": "Рейди і підземелля",
+  "description": "Відомий рейдовий аддон для відстеження помилок і фейлів на босах, а також корисної статистики та цікавих подій під час рейдових боїв.",
+  "source": "https://addons.rising-gods.de/addons/phoenix-style",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/PhoenixStyle.zip",
+  "author": "Shurshik",
+  "main": "PhoenixStyle"
+}

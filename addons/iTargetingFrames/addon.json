@@ -1,0 +1,10 @@
+{
+  "title": "iTargetingFrames",
+  "category": "Рейди і підземелля",
+  "description": "Показує юнітів із неймплейтів у клікабельній сітці. Потребує клієнта з патчем AwesomeWotlk. Якщо юніти відображаються більше одного разу, потрібно перевірити сумісність із налаштуваннями неймплейтів.",
+  "source": "https://github.com/CH33T4/iTargetingFrames",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/CH33T4/iTargetingFrames/archive/refs/heads/main.zip",
+  "author": "Ironi",
+  "main": "iTargetingFrames"
+}

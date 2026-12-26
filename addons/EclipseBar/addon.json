@@ -1,0 +1,10 @@
+{
+  "title": "EclipseBar",
+  "category": "Інтерфейс",
+  "description": "Бекпорт панелі Eclipse для друїда. Замість шкали сили показує маркер, що рухається відповідно до часу, який лишився до завершення Eclipse.",
+  "source": "https://github.com/bkader/EclipseBar-WotLK",
+  "icon": "Spell_Nature_StarFall",
+  "upstream": "https://github.com/bkader/EclipseBar-WotLK/archive/refs/heads/main.zip",
+  "author": "Kader (bkader#5341)",
+  "main": "EclipseBarFrame"
+}

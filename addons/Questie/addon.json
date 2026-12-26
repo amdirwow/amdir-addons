@@ -1,0 +1,10 @@
+{
+  "title": "Questie",
+  "category": "Квести і карта",
+  "description": "Популярний квестовий аддон, який покращує прокачування: показує цілі квестів, місця виконання, NPC, предмети та зручне відстеження завдань.",
+  "source": "https://github.com/Aldori15/Questie",
+  "icon": "INV_Misc_Book_08",
+  "upstream": "https://github.com/Aldori15/Questie/archive/refs/heads/335.zip",
+  "author": "Aldori + Original Questie Team",
+  "main": "Questie-335"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "RaidBuffStatus",
+  "category": "Рейди і підземелля",
+  "description": "Відстежує бафи, їжу, фласки, AFK, ману та інші рейдові стани на гнучкій панелі або через повідомлення в чат. Допомагає швидко перевіряти готовність рейду.",
+  "source": "https://www.curseforge.com/wow/addons/raidbuffstatus/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/RaidBuffStatus.zip",
+  "author": "Danielbarron",
+  "main": "RaidBuffStatus"
+}

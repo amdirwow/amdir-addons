@@ -1,0 +1,10 @@
+{
+  "title": "Quartz",
+  "category": "Інтерфейс",
+  "description": "Модульний аддон для каст-барів. Дозволяє налаштовувати власну смугу касту, смугу цілі, затримку, переривання та інші елементи, пов’язані з кастами.",
+  "source": "https://addons.rising-gods.de/addons/quartz",
+  "icon": "INV_Misc_PocketWatch_02",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Quartz.zip",
+  "author": "Nevcairiel, Nymbia",
+  "main": "Quartz"
+}

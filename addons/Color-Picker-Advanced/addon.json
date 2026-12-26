@@ -1,0 +1,10 @@
+{
+  "title": "Color Picker Advanced",
+  "category": "Бій і класи",
+  "description": "Покращене вікно вибору кольору з шаблонами класових кольорів і функціями копіювання та вставлення значень.",
+  "source": "https://drive.google.com/file/d/1ymNYizWp2TxIS1a6hLg7bT9YoJ3E-8Na/view",
+  "icon": "Ability_DualWield",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/ColorPickerAdvanced.zip",
+  "author": "Feyawen-Llane",
+  "main": "ColorPickerAdvanced"
+}

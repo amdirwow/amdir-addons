@@ -1,0 +1,10 @@
+{
+  "title": "Molinari",
+  "category": "Інтерфейс",
+  "description": "Дозволяє швидко розпилювати, просіювати, мілити або виконувати інші професійні дії з предметами прямо в сумках через Alt-клік, без відкриття професій і макросів.",
+  "source": "https://www.curseforge.com/wow/addons/molinari",
+  "icon": "INV_Misc_Gem_Variety_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Molinari.zip",
+  "author": "p3lim",
+  "main": "Molinari"
+}

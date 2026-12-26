@@ -1,0 +1,10 @@
+{
+  "title": "RangeDisplay",
+  "category": "Бій і класи",
+  "description": "Показує приблизну дистанцію до цілі, фокуса, пета або mouseover. Корисний для хилів, рдд і PvP, коли важливо тримати правильну відстань.",
+  "source": "https://github.com/mitchnull/RangeDisplay",
+  "icon": "Ability_DualWield",
+  "upstream": "https://github.com/mitchnull/RangeDisplay/archive/refs/tags/v3.8.2.zip",
+  "author": "mitch0",
+  "main": "RangeDisplay"
+}

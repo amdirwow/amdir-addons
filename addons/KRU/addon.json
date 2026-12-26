@@ -1,0 +1,10 @@
+{
+  "title": "KRU: Kader's Raid Utilities",
+  "category": "Рейди і підземелля",
+  "description": "Окремо винесений модуль із KPack. Містить кілька корисних рейдових утиліт для організації групи, контролю готовності та допоміжних рейдових задач.",
+  "source": "https://github.com/bkader/KPack",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/KRU.zip",
+  "author": "Kader B",
+  "main": "KRU"
+}

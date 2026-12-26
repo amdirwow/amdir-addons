@@ -1,0 +1,10 @@
+{
+  "title": "TotemPlates",
+  "category": "PvP",
+  "description": "Перетворює неймплейти тотемів і дрібних міньйонів на зрозумілі іконки. Корисно проти шаманів і в PvP-ситуаціях, де потрібно швидко помічати важливі тотеми.",
+  "source": "https://github.com/wotlk-addons/TotemPlates",
+  "icon": "Spell_Nature_StoneClawTotem",
+  "upstream": "https://github.com/wotlk-addons/TotemPlates/archive/refs/heads/master.zip",
+  "author": "raisnilt",
+  "main": "TotemPlates"
+}

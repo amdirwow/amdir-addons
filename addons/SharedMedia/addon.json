@@ -1,0 +1,10 @@
+{
+  "title": "SharedMedia",
+  "category": "Інтерфейс",
+  "description": "Додає медіаресурси — шрифти, текстури, рамки, смуги та звуки — у LibSharedMedia, щоб їх могли використовувати інші аддони. Включає варіанти bKader Shared Media, SharedMedia Retail, SharedMediaAdditionalFonts і MerfinPlus.",
+  "source": "https://github.com/bkader/SharedMedia",
+  "icon": "INV_Misc_Drum_02",
+  "upstream": "https://github.com/bkader/SharedMedia/archive/refs/heads/main.zip",
+  "author": "Kader (bkader#5341)",
+  "main": "SharedMedia"
+}

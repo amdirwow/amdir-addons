@@ -1,0 +1,10 @@
+{
+  "title": "BLT",
+  "category": "Рейди і підземелля",
+  "description": "BLT Raid Cooldowns відстежує рейдові кулдауни — атакувальні й захисні, оголошує використання та доступність здібностей і формує звіт після бою з босом.",
+  "source": "https://github.com/freix1/BLT_WotLK",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/BLT.zip",
+  "author": "",
+  "main": "BLT"
+}

@@ -1,0 +1,822 @@
+---@class QuestieComms
+local QuestieComms = QuestieLoader:CreateModule("QuestieComms");
+local _QuestieComms = QuestieComms.private
+-------------------------
+--Import modules.
+-------------------------
+---@type QuestieSerializer
+local QuestieSerializer = QuestieLoader:ImportModule("QuestieSerializer");
+---@type QuestieLib
+local QuestieLib = QuestieLoader:ImportModule("QuestieLib");
+---@type QuestiePlayer
+local QuestiePlayer = QuestieLoader:ImportModule("QuestiePlayer");
+---@type QuestieDB
+local QuestieDB = QuestieLoader:ImportModule("QuestieDB");
+---@type ZoneDB
+local ZoneDB = QuestieLoader:ImportModule("ZoneDB")
+---@type l10n
+local l10n = QuestieLoader:ImportModule("l10n")
+---@type QuestLogCache
+local QuestLogCache = QuestieLoader:ImportModule("QuestLogCache")
+---@type QuestiePartyObjectives
+local QuestiePartyObjectives = QuestieLoader:ImportModule("QuestiePartyObjectives")
+---@type CommsVisibility
+local CommsVisibility = QuestieLoader:ImportModule("CommsVisibility")
+
+--- COMPATIBILITY ---
+local C_Timer = QuestieCompat.C_Timer
+local GetGroupUnitByName = QuestieCompat.GetGroupUnitByName
+
+local HBD = QuestieCompat.HBD or LibStub("HereBeDragonsQuestie-2.0")
+
+-- Addon message prefix
+_QuestieComms.prefix = "questie";
+-- List of all players questlog private to prevent modification from the outside.
+QuestieComms.remoteQuestLogs = {}
+
+local remoteGroupPlayers = {}
+
+local function _StoreRemoteGroupQuest(questId, playerName, objectives)
+    if not GetGroupUnitByName(playerName) then return false end
+    remoteGroupPlayers[playerName] = true
+    QuestieComms.remoteQuestLogs[questId] = QuestieComms.remoteQuestLogs[questId] or {}
+    QuestieComms.remoteQuestLogs[questId][playerName] = objectives
+    QuestieComms.data:RegisterTooltip(questId, playerName, objectives)
+    return true
+end
+
+local function _RemoveRemoteQuestData(name)
+    remoteGroupPlayers[name] = nil
+    QuestieComms.data:RemovePlayer(name)
+    for questId, players in pairs(QuestieComms.remoteQuestLogs) do
+        players[name] = nil
+        if not next(players) then QuestieComms.remoteQuestLogs[questId] = nil end
+    end
+end
+
+-- The idea here is that all messages with the same "base number" are compatible
+-- New message versions increase the number by 0.1, and if the message becomes "incompatible" you increase with 1
+-- Say if the message is 1.5 it is valid as long as it is < 2. If it is 2.5 it is not compatible for example.
+local commMessageVersion = 5.0;
+
+local warnedUpdate = false;
+local suggestUpdate = true;
+local recentQuestUpdates = {}
+local DUPLICATE_QUEST_UPDATE_WINDOW = 0.25
+local lastCommReceiveErrorLog
+local COMM_RECEIVE_ERROR_LOG_INTERVAL = 60
+
+--Not used, contains a list of hashes for quest, used to compare change.
+--_QuestieComms.questHashes = {};
+
+--Channel types
+_QuestieComms.QC_WRITE_ALLGUILD = "GUILD"
+_QuestieComms.QC_WRITE_ALLGROUP = "PARTY"
+_QuestieComms.QC_WRITE_ALLINSTANCE = "INSTANCE_CHAT"
+_QuestieComms.QC_WRITE_ALLRAID = "RAID"
+_QuestieComms.QC_WRITE_WHISPER = "WHISPER"
+_QuestieComms.QC_WRITE_CHANNEL = "CHANNEL"
+
+--Message types.
+_QuestieComms.QC_ID_BROADCAST_QUEST_UPDATE = 1 -- send quest_log_update status to party/raid members
+_QuestieComms.QC_ID_BROADCAST_QUEST_REMOVE = 2 -- send quest remove status to party/raid members
+_QuestieComms.QC_ID_REQUEST_FULL_QUESTLIST = 11
+_QuestieComms.QC_ID_BROADCAST_FULL_QUESTLIST = 12
+
+--- Global Functions --
+
+
+---------
+-- Fetch quest information about a specific player.
+-- Params:
+--  questId (int)
+--  playerName (string) OPTIONAL
+-- Return:
+--  Similar object as QuestieQuest:GetRawLeaderBoardDetails()
+--  Quest.(Id|level|isComplete) --title is trimmed to save space
+--  Quest.Objectives[index].(description|objectiveType|isCompleted)
+---------
+--Only questid gets all players with that quest and their progress
+--Both name and questid returns a specific players progress if one exist.
+function QuestieComms:GetQuest(questId, playerName)
+    if(QuestieComms.remoteQuestLogs[questId]) then
+        if(playerName) then
+            if(QuestieComms.remoteQuestLogs[questId][playerName]) then
+                -- Create a copy of the object, other side should never be able to edit the underlying object.
+                local quest = {};
+                for key, value in pairs(QuestieComms.remoteQuestLogs[questId][playerName]) do
+                    quest[key] = value;
+                end
+                return quest;
+            end
+        else
+            -- Create a copy of the object, other side should never be able to edit the underlying object.
+            local quest = {};
+            for pName, objectivesData in pairs(QuestieComms.remoteQuestLogs[questId]) do
+                quest[pName] = objectivesData;
+            end
+            return quest;
+        end
+    end
+    return nil;
+end
+
+local function _GetFullSyncDelays(sendMode)
+    if sendMode == "WHISPER" then
+        -- Direct resyncs after reload/login should feel immediate; ChatThrottleLib still protects throughput.
+        return 0, 0.1
+    end
+
+    return random() * 3, 3
+end
+
+local function _ScheduleQuestSyncBlocks(blocks, sendMode, sendBlock, onDone)
+    local startDelay, sendInterval = _GetFullSyncDelays(sendMode)
+
+    local function sendNext()
+        local block = tremove(blocks, 1)
+        if block then
+            sendBlock(block)
+            if blocks[1] then
+                C_Timer.After(sendInterval, sendNext)
+            else
+                onDone()
+            end
+        else
+            onDone()
+        end
+    end
+
+    if startDelay > 0 then
+        C_Timer.After(startDelay, sendNext)
+    else
+        sendNext()
+    end
+end
+
+local function _BuildSortedFullSyncEntries(partyType)
+    local sorted = {}
+    local playerZone = HBD:GetPlayerZone()
+
+    for questId, data in pairs(QuestLogCache.questLog_DO_NOT_MODIFY) do -- DO NOT MODIFY THE RETURNED TABLE
+        if (not QuestieDB.QuestPointers[questId]) then
+            if not Questie._sessionWarnings[questId] then
+                Questie.Error(l10n("The quest %s is missing from Questie's database. Please report this on GitHub or Discord!", tostring(questId)))
+                Questie._sessionWarnings[questId] = true
+            end
+        else
+            local questType = data.questTag
+            local entry = {
+                questId = questId,
+                questType = questType,
+                zoneOrSort = QuestieDB.QueryQuestSingle(questId, "zoneOrSort"),
+                isSoloQuest = not (questType == "Dungeon" or questType == "Raid" or questType == "Group" or questType == "Elite" or questType == "PVP"),
+            }
+
+            if entry.zoneOrSort > 0 then
+                entry.UiMapId = ZoneDB:GetUiMapIdByAreaId(entry.zoneOrSort)
+                entry.zoneDistance = HBD:GetZoneDistance(entry.UiMapId, 0.5, 0.5, playerZone, 0.5, 0.5) or 99999999
+            else
+                entry.zoneDistance = 99999999 -- some high number (class quests etc)
+            end
+
+            if partyType ~= "raid" or (not entry.isSoloQuest) then
+                tinsert(sorted, entry)
+            end
+        end
+    end
+
+    table.sort(sorted, function(a, b)
+        if a.isSoloQuest and not b.isSoloQuest then
+            return false
+        elseif b.isSoloQuest and not a.isSoloQuest then
+            return true
+        else
+            if a.zoneDistance > b.zoneDistance then
+                return false
+            elseif a.zoneDistance < b.zoneDistance then
+                return true
+            else
+                return false
+            end
+        end
+    end)
+
+    return sorted
+end
+
+
+function QuestieComms:Initialize()
+    -- Lets us send any length of message. Also implements ChatThrottleLib to not get disconnected.
+    Questie:RegisterComm(_QuestieComms.prefix, _QuestieComms.OnCommReceived);
+
+    -- Events to be used to broadcast updates to other people
+    Questie:RegisterMessage("QC_ID_BROADCAST_QUEST_UPDATE", _QuestieComms.BroadcastQuestUpdate);
+    Questie:RegisterMessage("QC_ID_BROADCAST_QUEST_REMOVE", _QuestieComms.BroadcastQuestRemove);
+
+    -- Responds to the "hi" event from others.
+    Questie:RegisterMessage("QC_ID_REQUEST_FULL_QUESTLIST", _QuestieComms.RequestQuestLog);
+end
+
+-- Local Functions --
+
+function _QuestieComms:BroadcastQuestUpdate(questId) -- broadcast quest update to group or raid
+    Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms:BroadcastQuestUpdate] Questid", questId)
+    if(questId) then
+        local partyType = QuestiePlayer:GetGroupType()
+        Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms:BroadcastQuestUpdate] partyType", tostring(partyType))
+        if partyType then
+            --Do we really need to make this?
+            local questPacket = _QuestieComms:CreatePacket(_QuestieComms.QC_ID_BROADCAST_QUEST_UPDATE)
+
+            local quest = QuestieComms:CreateQuestDataPacket(questId);
+
+            questPacket.data.quest = quest
+            questPacket.data.priority = "NORMAL";
+            if partyType == "raid" then
+                questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLRAID
+            elseif partyType == "instance" then
+                questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLINSTANCE
+            else
+                questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLGROUP
+            end
+            questPacket:write()
+        end
+    end
+end
+
+-- Removes the quest from everyones external quest-log
+function _QuestieComms:BroadcastQuestRemove(questId, failed) -- broadcast quest update to group or raid
+    recentQuestUpdates[questId] = nil
+
+    local partyType = QuestiePlayer:GetGroupType()
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieComms:BroadcastQuestRemove] QuestId:", questId, "partyType:", tostring(partyType))
+    if partyType then
+        --Do we really need to make this?
+        local questPacket = _QuestieComms:CreatePacket(_QuestieComms.QC_ID_BROADCAST_QUEST_REMOVE);
+
+        questPacket.data.id = questId;
+        questPacket.data.failed = failed == true and true or nil;
+
+        --This is important!
+        questPacket.data.priority = "ALERT";
+        if partyType == "raid" then
+            questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLRAID;
+        elseif partyType == "instance" then
+            questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLINSTANCE
+        else
+            questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLGROUP;
+        end
+        questPacket:write();
+    end
+end
+
+function QuestieComms:PopulateFullQuestLogEntry(questId, quest, offset)
+    local questObject = QuestieDB.GetQuest(questId);
+
+    local count = 0
+
+    local rawObjectives = QuestLogCache.GetQuestObjectives(questId) -- DO NOT MODIFY THE RETURNED TABLE
+    if (not rawObjectives) then return offset, count end
+
+    if questObject and next(questObject.Objectives) then
+        quest[offset] = questId
+        local countOffset = offset+1
+
+        offset = offset + 2
+        for objectiveIndex, objective in pairs(rawObjectives) do -- DO NOT MODIFY THE RETURNED TABLE
+            -- Keep the flat packet dense even when Questie hasn't populated this row or its ID.
+            local questieObjective = questObject.Objectives[objectiveIndex]
+            quest[offset] = questieObjective and questieObjective.Id or 0
+            quest[offset + 1] = string.byte(string.sub(objective.type, 1, 1))
+            quest[offset + 2] = objective.numFulfilled
+            quest[offset + 3] = objective.numRequired
+            offset = offset + 4
+            count = count + 1
+        end
+
+        quest[countOffset] = count
+    end
+
+
+    Questie.Debug(Questie.DEBUG_SPAM, "[QuestieComms] questPacket made: Objectivetable:", quest)
+
+    return offset, count
+end
+
+function QuestieComms:InsertFullQuestLogEntry(questPacket, playerName, offset, disableCompleteQuests, status)
+    --We don't want to insert our own quest data.
+    local allDone = true
+    if questPacket then
+        --Does it contain id and objectives?
+        if(questPacket[1 + offset]) then
+            -- Create empty quest.
+            local questPacketid = questPacket[offset]
+            local objectiveCount = questPacket[offset+1]
+
+            local objectives = {}
+            offset = offset + 2
+            local objectiveIndex = 0
+            -- The objective id may be the 0 placeholder used for killcredit objectives;
+            -- use the type byte to detect a complete objective record instead.
+            while objectiveIndex < objectiveCount and questPacket[offset + 1] do
+                objectiveIndex = objectiveIndex + 1
+                local rawId = questPacket[offset]
+                local fulfilled = questPacket[offset+2]
+                local required = questPacket[offset+3]
+
+                objectives[objectiveIndex] = {
+                    index = objectiveIndex,
+                    id = rawId ~= 0 and rawId or nil,
+                    type = string.char(questPacket[offset+1]),
+                    fulfilled = fulfilled,
+                    required = required,
+                    finished = fulfilled == required,
+                    status = status,
+                }
+
+                allDone = allDone and objectives[objectiveIndex].finished
+
+                offset = offset + 4
+            end
+            if not (allDone and disableCompleteQuests) then
+                _StoreRemoteGroupQuest(questPacketid, playerName, objectives)
+            end
+
+            QuestiePartyObjectives:ScheduleUpdate(questPacketid)
+        end
+    end
+    return offset, allDone
+end
+
+function QuestieComms:CheckInGroup(name)
+    return GetGroupUnitByName(name) ~= nil
+end
+
+function QuestieComms:RemoveRemotePlayer(name)
+    if not QuestieComms:CheckInGroup(name) then
+        _RemoveRemoteQuestData(name)
+    end
+
+    QuestiePartyObjectives:ScheduleUpdate()
+end
+
+function QuestieComms:PruneRemoteGroupPlayers()
+    local changed = false
+    for name in pairs(remoteGroupPlayers) do
+        if not QuestieComms:CheckInGroup(name) then
+            _RemoveRemoteQuestData(name)
+            changed = true
+        end
+    end
+    if changed then QuestiePartyObjectives:ScheduleUpdate() end
+    return changed
+end
+
+function QuestieComms:RemoveAllRemoteGroupPlayers()
+    local changed = next(remoteGroupPlayers) ~= nil
+    for name in pairs(remoteGroupPlayers) do _RemoveRemoteQuestData(name) end
+    if changed then QuestiePartyObjectives:ScheduleUpdate() end
+end
+
+local function _CanSendFullSync(partyType, sendMode, targetPlayer)
+    if sendMode == "WHISPER" then
+        local playerName = UnitName("player")
+        return targetPlayer and targetPlayer ~= "" and targetPlayer ~= playerName
+    end
+
+    return partyType ~= nil
+end
+
+local function _QueueUniqueFullSync(queue, eventName, sendMode, targetPlayer)
+    for _, queued in ipairs(queue) do
+        if queued[1] == eventName and queued[2] == sendMode and queued[3] == targetPlayer then
+            return false
+        end
+    end
+
+    tinsert(queue, {eventName, sendMode, targetPlayer})
+    return true
+end
+
+_QuestieComms._isBroadcasting = false
+_QuestieComms._nextBroadcastData = {}
+
+function _QuestieComms:BroadcastQuestLog(eventName, sendMode, targetPlayer) -- broadcast quest update to group or raid
+    local partyType = QuestiePlayer:GetGroupType()
+    if not _CanSendFullSync(partyType, sendMode, targetPlayer) then
+        return
+    end
+
+    if _QuestieComms._isBroadcasting then
+        _QueueUniqueFullSync(_QuestieComms._nextBroadcastData, eventName, sendMode, targetPlayer)
+        return
+    end
+
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieComms] Message", eventName, "partyType:", tostring(partyType))
+    if partyType then
+        local sorted = _BuildSortedFullSyncEntries(partyType)
+
+        local failedQuestIds = {}
+        for _, entry in pairs(sorted) do
+            local questData = QuestLogCache.questLog_DO_NOT_MODIFY[entry.questId]
+            if questData and questData.isComplete == -1 then
+                tinsert(failedQuestIds, entry.questId)
+            end
+        end
+
+        if not next(failedQuestIds) then
+            failedQuestIds = nil
+        end
+
+        local rawQuestList = {}
+        local blocks = {}
+        local entryCount = 0
+        local offset = 2
+
+        for _, entry in pairs(sorted) do
+            entryCount = entryCount + 1
+
+            offset = QuestieComms:PopulateFullQuestLogEntry(entry.questId, rawQuestList, offset)
+
+            local sizeProbe = failedQuestIds and {rawQuestList, failedQuestIds} or rawQuestList
+            if string.len(QuestieSerializer:Serialize(sizeProbe, "b89")) > 200 then--extra space for packet metadata and CTL stuff
+                rawQuestList[1] = entryCount
+                tinsert(blocks, rawQuestList)
+                rawQuestList = {}
+                entryCount = 0
+                offset = 2
+            end
+        end
+
+        if entryCount ~= 0 or next(blocks) then
+            rawQuestList[1] = entryCount
+            tinsert(blocks, rawQuestList) -- add the last block
+            _QuestieComms._isBroadcasting = true
+            _ScheduleQuestSyncBlocks(blocks, sendMode, function(block)
+                -- send the block
+                local questPacket = _QuestieComms:CreatePacket(_QuestieComms.QC_ID_BROADCAST_FULL_QUESTLIST);
+                questPacket.data[1] = block;
+
+                if failedQuestIds then
+                    questPacket.data[2] = failedQuestIds;
+                end
+
+                if "WHISPER" == sendMode then
+                    questPacket.data.writeMode = _QuestieComms.QC_WRITE_WHISPER
+                    questPacket.data.target = targetPlayer
+                    questPacket.data.priority = "NORMAL"
+                else
+                    if partyType == "raid" then
+                        questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLRAID
+                        questPacket.data.priority = "BULK"
+                    elseif partyType == "instance" then
+                        questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLINSTANCE
+                        questPacket.data.priority = "BULK" -- in case of battlegrounds
+                    else
+                        questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLGROUP
+                        questPacket.data.priority = "NORMAL"
+                    end
+                end
+                questPacket:write();
+            end, function()
+                _QuestieComms._isBroadcasting = false
+                local nextBroadcast = tremove(_QuestieComms._nextBroadcastData, 1)
+                if nextBroadcast then
+                    _QuestieComms:BroadcastQuestLog(unpack(nextBroadcast))
+                end
+            end)
+        end
+    end
+end
+
+-- The "Hi" of questie, request others to send their questlog.
+function _QuestieComms:RequestQuestLog(eventName) -- broadcast quest update to group or raid
+    local partyType = QuestiePlayer:GetGroupType()
+    Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieComms] Message", eventName, "partyType:", tostring(partyType))
+    if partyType then
+        --Do we really need to make this?
+        local questPacket = _QuestieComms:CreatePacket(_QuestieComms.QC_ID_REQUEST_FULL_QUESTLIST);
+
+        questPacket.data.priority = "NORMAL";
+        if partyType == "raid" then
+            questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLRAID;
+        elseif partyType == "instance" then
+            questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLINSTANCE
+        else
+            questPacket.data.writeMode = _QuestieComms.QC_WRITE_ALLGROUP;
+        end
+        questPacket:write();
+    end
+end
+
+---@param questId number
+---@return QuestPacket
+function QuestieComms:CreateQuestDataPacket(questId)
+    local questObject = QuestieDB.GetQuest(questId);
+    local questData = QuestLogCache.questLog_DO_NOT_MODIFY[questId]
+
+    ---@class QuestPacket
+    local quest = {
+        id = questId,
+        status = questData and questData.isComplete == -1 and "F" or nil,
+        objectives = {},
+    }
+
+    local rawObjectives = QuestLogCache.GetQuestObjectives(questId) -- DO NOT MODIFY THE RETURNED TABLE
+    if (not rawObjectives) then return quest end
+
+    if questObject and next(questObject.Objectives) then
+        for objectiveIndex, objective in pairs(rawObjectives) do -- DO NOT MODIFY THE RETURNED TABLE
+            if questObject.Objectives[objectiveIndex] then
+                quest.objectives[objectiveIndex] = {
+                    id = questObject.Objectives[objectiveIndex].Id,
+                    typ = string.sub(objective.type, 1, 1),
+                    fin = objective.finished,
+                    ful = objective.numFulfilled,
+                    req = objective.numRequired,
+                }
+            end
+        end
+    end
+    Questie.Debug(Questie.DEBUG_SPAM, "[QuestieComms] questPacket made: Objectivetable:", quest.objectives)
+    return quest;
+end
+
+---@param questPacket QuestPacket @A packet created from the CreateQuestDataPacket function
+---@param playerName string @The player said package should be added to.
+function QuestieComms:InsertQuestDataPacket(questPacket, playerName)
+    --We don't want to insert our own quest data.
+    if questPacket and playerName ~= UnitName("player") then
+        --Does it contain id and objectives?
+        if(questPacket.objectives and questPacket.id) then
+            local questStatus = questPacket.status
+            if questStatus ~= "I" and questStatus ~= "C" and questStatus ~= "F" then
+                questStatus = nil
+            end
+
+            local objectives = {}
+            for objectiveIndex, objectiveData in pairs(questPacket.objectives) do
+                --This is to check that all the data we require exist.
+                objectives[objectiveIndex] = {
+                    index = objectiveIndex,
+                    id = objectiveData.id,
+                    type = objectiveData.typ,
+                    finished = objectiveData.fin,
+                    fulfilled = objectiveData.ful,
+                    required = objectiveData.req,
+                    status = questStatus,
+                }
+            end
+            if _StoreRemoteGroupQuest(questPacket.id, playerName, objectives) then
+                QuestiePartyObjectives:ScheduleUpdate(questPacket.id)
+            end
+        end
+    end
+end
+
+_QuestieComms.packets = {
+    [_QuestieComms.QC_ID_BROADCAST_QUEST_UPDATE] = { --1
+        write = function(self)
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Sending: QC_ID_BROADCAST_QUEST_UPDATE")
+            _QuestieComms:Broadcast(self.data);
+        end,
+        read = function(remoteQuestPacket)
+            if not remoteQuestPacket then
+                Questie.Error("[QuestieComms] QC_ID_BROADCAST_QUEST_UPDATE no remoteQuestPacket")
+            end
+            --These are not strictly needed but helps readability.
+            local playerName = remoteQuestPacket.playerName;
+            local quest = remoteQuestPacket.quest;
+
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Received: QC_ID_BROADCAST_QUEST_UPDATE Player:", playerName)
+
+            QuestieComms:InsertQuestDataPacket(quest, playerName);
+        end
+    },
+    [_QuestieComms.QC_ID_BROADCAST_QUEST_REMOVE] = { --2
+      write = function(self)
+        Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Sending: QC_ID_BROADCAST_QUEST_REMOVE")
+        _QuestieComms:Broadcast(self.data);
+      end,
+      read = function(remoteQuestPacket)
+        if not remoteQuestPacket then
+            Questie.Error("[QuestieComms] QC_ID_BROADCAST_QUEST_REMOVE no remoteQuestPacket")
+        end
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieComms] Received: QC_ID_BROADCAST_QUEST_REMOVE")
+
+        local playerName = remoteQuestPacket.playerName;
+        local questId = remoteQuestPacket.id;
+
+        if remoteQuestPacket.failed then
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Preserving failed quest:", questId, "for player:", playerName);
+            return
+        end
+
+        if(QuestieComms.remoteQuestLogs[questId] and QuestieComms.remoteQuestLogs[questId][playerName]) then
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Removed quest:", questId, "for player:", playerName);
+            QuestieComms.remoteQuestLogs[questId][playerName] = nil;
+        end
+        QuestieComms.data:RemoveQuestFromPlayer(questId, playerName);
+        QuestiePartyObjectives:ScheduleUpdate(questId)
+      end
+    },
+    [_QuestieComms.QC_ID_REQUEST_FULL_QUESTLIST] = { --11
+        write = function(self)
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Sending: QC_ID_REQUEST_FULL_QUESTLIST")
+            _QuestieComms:Broadcast(self.data);
+        end,
+        read = function(self)
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Received: QC_ID_REQUEST_FULL_QUESTLIST")
+            if UnitName("Player") ~= self.playerName then
+                _QuestieComms:BroadcastQuestLog("QC_ID_BROADCAST_FULL_QUESTLIST", "WHISPER", self.playerName)
+                CommsVisibility:ScheduleSnapshot("FULL_QUESTLIST_REQUEST")
+            end
+        end
+    },
+    [_QuestieComms.QC_ID_BROADCAST_FULL_QUESTLIST] = {-- 12
+        write = function(self)
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Sending: QC_ID_BROADCAST_FULL_QUESTLIST")
+            _QuestieComms:Broadcast(self.data);
+        end,
+        read = function(self)
+            Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms] Received: QC_ID_BROADCAST_FULL_QUESTLIST")
+
+            local failedQuests = {}
+            if self[2] then
+                for _, questId in pairs(self[2]) do
+                    failedQuests[questId] = true
+                end
+            end
+
+            local offset = 2
+            local count = self[1][1]
+            for _= 1, count do
+                local questId = self[1][offset]
+                local status = questId and failedQuests[questId] and "F" or nil
+
+                offset = QuestieComms:InsertFullQuestLogEntry(self[1], self.playerName, offset, false, status)
+            end
+        end
+    },
+}
+
+local function _IsDuplicateQuestUpdate(packet, compressedData, writeMode)
+    if packet.msgId ~= _QuestieComms.QC_ID_BROADCAST_QUEST_UPDATE or not packet.quest or not packet.quest.id then
+        return false
+    end
+
+    local questId = packet.quest.id
+    local now = GetTime()
+    local previousUpdate = recentQuestUpdates[questId]
+
+    if previousUpdate
+        and previousUpdate.data == compressedData
+        and previousUpdate.writeMode == writeMode
+        and now - previousUpdate.sentAt < DUPLICATE_QUEST_UPDATE_WINDOW
+    then
+        Questie.Debug(Questie.DEBUG_DEVELOP, "[QuestieComms] Skipping duplicate quest update:", questId)
+        return true
+    end
+
+    recentQuestUpdates[questId] = {
+        data = compressedData,
+        writeMode = writeMode,
+        sentAt = now,
+    }
+    return false
+end
+
+-- Renamed Write function
+function _QuestieComms:Broadcast(packet)
+    -- If the priority is not set, it must not be very important
+    if packet.writeMode ~= _QuestieComms.QC_WRITE_WHISPER and (QuestiePlayer.numberOfGroupMembers > 15 or QuestieCompat.IsInPvPInstance()) then
+        -- dont broadcast to large raids
+        return
+    end
+    if(not packet.priority) then
+      packet.priority = "BULK";
+    end
+    local packetPriority = packet.priority
+    local packetWriteMode = packet.writeMode
+    local packetTarget = packet.target
+    packet.priority = nil
+    packet.target = nil
+    packet.writeMode = nil -- we dont need to include these in the packet data
+    if packetWriteMode == _QuestieComms.QC_WRITE_WHISPER then
+        local compressedData = QuestieSerializer:Serialize(packet, "b89");
+        Questie.Debug(Questie.DEBUG_DEVELOP,"send(|cFFFF2222", string.len(compressedData), "|r)")
+        Questie:SendCommMessage(_QuestieComms.prefix, compressedData, packetWriteMode, packetTarget, packetPriority)
+    elseif packetWriteMode == _QuestieComms.QC_WRITE_CHANNEL then
+        local compressedData = QuestieSerializer:Serialize(packet, "b89");
+        Questie.Debug(Questie.DEBUG_DEVELOP,"send(|cFFFF2222", string.len(compressedData), "|r)")
+        -- Always do channel messages as BULK priority
+        Questie:SendCommMessage(_QuestieComms.prefix, compressedData, packetWriteMode, GetChannelName("questiecom"), "BULK")
+        --OLD: C_ChatInfo.SendAddonMessage("questie", compressedData, "CHANNEL", GetChannelName("questiecom"))
+    else
+        local compressedData = QuestieSerializer:Serialize(packet, "b89");
+        if _IsDuplicateQuestUpdate(packet, compressedData, packetWriteMode) then
+            return
+        end
+        Questie.Debug(Questie.DEBUG_DEVELOP, "send(|cFFFF2222", string.len(compressedData), "|r)")
+        Questie:SendCommMessage(_QuestieComms.prefix, compressedData, packetWriteMode, nil, packetPriority)
+        --OLD: C_ChatInfo.SendAddonMessage("questie", compressedData, packet.writeMode)
+    end
+end
+
+function _QuestieComms:OnCommReceived(message, distribution, sender)
+    local success, errorMessage = pcall(_QuestieComms.OnCommReceived_unsafe, _QuestieComms, message, distribution, sender)
+    if success then
+        return
+    end
+
+    local now = GetTime()
+    if not lastCommReceiveErrorLog or now - lastCommReceiveErrorLog >= COMM_RECEIVE_ERROR_LOG_INTERVAL then
+        lastCommReceiveErrorLog = now
+        Questie.Debug(Questie.DEBUG_CRITICAL, "[QuestieComms:OnCommReceived] Failed to process packet from", sender or "unknown", "on", distribution or "unknown", ":", tostring(errorMessage))
+    end
+end
+
+function _QuestieComms.OnCommReceived_unsafe(prefix, message, distribution, sender)
+    if distribution == "YELL" then return end
+    --print("[" .. distribution .."][" .. sender .. "] " .. message)
+    Questie.Debug(Questie.DEBUG_DEVELOP, "|cFF22FF22", "sender:", "|r", sender, "distribution:", distribution, "Packet length:", string.len(message))
+    if message and sender and sender ~= UnitName("player") then
+        if (distribution == "PARTY" or distribution == "RAID" or distribution == "WHISPER"
+            or distribution == "INSTANCE_CHAT") and not QuestieComms:CheckInGroup(sender) then
+            return
+        end
+        local decompressedData = QuestieSerializer:Deserialize(message, "b89")
+        if decompressedData and (decompressedData.msgId == 10 or decompressedData.msgId == 14) then
+            return -- Retired full-log and experimental update packets.
+        end
+
+        --Check if the message version is the same base value
+        if(decompressedData and decompressedData.msgVer and floor(decompressedData.msgVer) == floor(commMessageVersion)) then
+            if(decompressedData and decompressedData.msgId and _QuestieComms.packets[decompressedData.msgId]) then
+
+                --If a new version exist, tell them!
+                if ((suggestUpdate) and not Questie.db.profile.debugEnabled) then
+                    local major, minor, patch = strsplit(".", decompressedData.ver);
+                    local majorOwn, minorOwn, patchOwn = QuestieLib:GetAddonVersionInfo();
+                    major, minor, patch = tonumber(major), tonumber(minor), tonumber(patch);
+                    if((majorOwn < major or (majorOwn == major and minorOwn < minor) or (majorOwn == major and minorOwn == minor and patchOwn < patch)) and (not UnitAffectingCombat("player"))) then
+                        suggestUpdate = false;
+                        if(majorOwn < major) then
+                            Questie:Print("|cffff0000", l10n("A Major patch for Questie exists!"), "|r");
+                            Questie:Print("|cffff0000", l10n("Please update as soon as possible!"), "|r");
+                        else
+                            Questie:Print("|cffff0000", l10n("You have an outdated version of Questie!"), "|r");
+                            Questie:Print("|cffff0000", l10n("Please consider updating!"), "|r");
+                        end
+                    end
+                end
+
+                decompressedData.playerName = sender;
+                Questie.Debug(Questie.DEBUG_DEVELOP, "Executing message ID: ", decompressedData.msgId, "From: ", sender, "MessageVersion:", decompressedData.msgVer)
+
+                _QuestieComms.packets[decompressedData.msgId].read(decompressedData);
+            else
+                Questie.Debug(Questie.DEBUG_INFO, "[QuestieComms]", decompressedData, decompressedData.msgId, _QuestieComms.packets[decompressedData.msgId])
+                Questie.Error("Error reading QuestieComm message (If it persist try updating) Player:", sender, "PacketLength:", string.len(message));
+            end
+        elseif(decompressedData and not warnedUpdate and decompressedData.msgVer) then
+            -- We want to know who actually is the one with the mismatched version!
+            if(floor(commMessageVersion) < floor(decompressedData.msgVer)) then
+                Questie.Error(l10n("You have an incompatible QuestieComms message! Please update!"), l10n("  Yours: v"), commMessageVersion, sender..": v", decompressedData.msgVer);
+            elseif(floor(commMessageVersion) > floor(decompressedData.msgVer)) then
+                Questie:Print("|cFFFF0000", l10n("WARNING!"), "|r", sender, l10n("has an incompatible Questie version, QuestieComms won't work!"), l10n(" Yours: v"), commMessageVersion, sender..": v", decompressedData.msgVer)
+            end
+            warnedUpdate = true;
+        end
+    end
+end
+
+-- Copied: Is this really needed? Can't we just optimize away this?
+function _QuestieComms:CreatePacket(messageId)
+    -- Duplicate the object.
+    local pkt = {};
+    for k,v in pairs(_QuestieComms.packets[messageId]) do
+        pkt[k] = v
+    end
+
+    local major, minor, patch = QuestieLib:GetAddonVersionInfo();
+    -- Set messageId
+    pkt.data = {
+        ver = major.."."..minor.."."..patch,
+        msgVer = commMessageVersion,
+        msgId = messageId,
+    }
+    -- Some messages initialize
+    if pkt.init then
+        pkt:init()
+    end
+    return pkt
+end
+
+function QuestieComms:ResetAll()
+    QuestieComms.data:ResetAll()
+    QuestieComms.remoteQuestLogs = {}
+    remoteGroupPlayers = {}
+    QuestiePartyObjectives:ScheduleUpdate()
+end

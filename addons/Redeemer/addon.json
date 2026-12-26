@@ -1,0 +1,10 @@
+{
+  "title": "Redeemer",
+  "category": "Бій і класи",
+  "description": "Автоматично промовляє жартівливі фрази під час воскресіння. Суто розважальний аддон для пожвавлення рейдів і підземель.",
+  "source": "https://github.com/Lightball-TFK/Redeemer-3.3.5a",
+  "icon": "Ability_DualWield",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Redeemer.zip",
+  "author": "",
+  "main": "Redeemer"
+}

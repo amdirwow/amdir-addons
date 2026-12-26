@@ -1,0 +1,10 @@
+{
+  "title": "Addon Control Panel",
+  "category": "Інтерфейс",
+  "description": "Додає кнопку «AddOns» у головне меню гри та дозволяє вмикати або вимикати аддони без повного виходу з клієнта. Зручно для швидкого перемикання наборів аддонів.",
+  "source": "https://www.curseforge.com/wow/addons/acp/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/ACP.zip",
+  "author": "sylvanaar",
+  "main": "ACP"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Collectinator",
+  "category": "Інтерфейс",
+  "description": "Сканує колекцію та показує відсутніх супутників і маунтів, а також джерела їх отримання. Запускається з вікна супутників або маунтів.",
+  "source": "https://www.curseforge.com/wow/addons/collectinator",
+  "icon": "Ability_Mount_JungleTiger",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Collectinator.zip",
+  "author": "Ackis, Torhal, Pompachomp",
+  "main": "Collectinator"
+}

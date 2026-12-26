@@ -1,0 +1,10 @@
+{
+  "title": "Atlas",
+  "category": "Квести і карта",
+  "description": "Додає мапи підземель і рейдів із корисною інформацією про босів, проходження та здобич.",
+  "source": "https://addons.rising-gods.de/addons/atlas",
+  "icon": "INV_Misc_Map_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/Atlas.zip",
+  "author": "Dan Gilbert",
+  "main": "Atlas"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "QuestHelper",
+  "category": "Квести і карта",
+  "description": "Показує найшвидший шлях виконання квестів, використовуючи базу квестів, мобів і предметів. Допомагає знаходити потрібні локації та оптимізувати маршрут.",
+  "source": "https://www.curseforge.com/wow/addons/quest-helper/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_Map_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/QuestHelper.zip",
+  "author": "zorbathut, smariot, vipersniper, nesher",
+  "main": "QuestHelper"
+}

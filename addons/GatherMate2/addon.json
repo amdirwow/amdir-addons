@@ -1,0 +1,10 @@
+{
+  "title": "GatherMate2",
+  "category": "Професії і колекції",
+  "description": "Збирає й показує на карті точки трав, руди, рибних косяків, газових хмар і скарбів. Корисний для фарму професій і поступового створення власної бази нод.",
+  "source": "https://github.com/jschroed91/wow-addons/blob/master/GatherMate2-3.3.5.zip",
+  "icon": "Trade_Herbalism",
+  "upstream": "https://github.com/jschroed91/wow-addons/raw/master/GatherMate2-3.3.5.zip",
+  "author": "kagaro, xinhuan, nevcairiel",
+  "main": "GatherMate2"
+}

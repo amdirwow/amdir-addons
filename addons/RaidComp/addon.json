@@ -1,0 +1,10 @@
+{
+  "title": "RaidComp",
+  "category": "Рейди і підземелля",
+  "description": "Допомагає планувати склад рейду й бачити, які бафи та дебафи покриває поточна група. Корисний рейд-лідерам для балансування класів і спеціалізацій.",
+  "source": "https://www.curseforge.com/wow/addons/arc/files/all?filter-game-version=2020709689%3A93",
+  "icon": "INV_Misc_Head_Dragon_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/RaidComp.zip",
+  "author": "Athika (SylvanasEU) and Commando (NeptulonEU)",
+  "main": "RaidComp"
+}

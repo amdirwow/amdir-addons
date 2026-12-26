@@ -1,0 +1,10 @@
+{
+  "title": "EventHorizon",
+  "category": "Інтерфейс",
+  "description": "Показує ротаційні здібності класу або спеціалізації на спільній часовій шкалі. Допомагає бачити кулдауни, тривалість ефектів і пріоритети ротації в одному місці.",
+  "source": "https://www.curseforge.com/wow/addons/eventhorizon",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/EventHorizon.zip",
+  "author": "Taroven",
+  "main": "EventHorizon"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "Zygor Guides",
+  "category": "Квести і карта",
+  "description": "Оновлений переглядач гайдів Zygor для Wrath of the Lich King 3.3.5a. Допомагає проходити квести й маршрути прокачки за покроковими інструкціями.",
+  "source": "https://github.com/ErebusAres/ZygorGuidesRemaster-3.3.5a_WOTLK",
+  "icon": "INV_Scroll_03",
+  "upstream": "https://github.com/ErebusAres/ZygorGuidesRemaster-3.3.5a_WOTLK/archive/refs/heads/main.zip",
+  "author": "Sinus Pi",
+  "main": "ZygorGuidesViewerRM"
+}

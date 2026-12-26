@@ -1,0 +1,11 @@
+{
+  "title": "Skada",
+  "category": "Рейди і підземелля",
+  "description": "Пакет лічильників бою: Skada та Details! показують шкоду, лікування, активність, смерті й інші бойові показники. Skada легший і модульний, Details! має ширші можливості аналізу.",
+  "source": "https://github.com/bkader/Skada-WoTLK",
+  "icon": "Spell_Lightning_LightningBolt01",
+  "upstream": "https://github.com/bkader/Skada-WoTLK/archive/refs/heads/main.zip",
+  "author": "Kader (bkader#5341)",
+  "main": "Skada",
+  "license": "MIT"
+}

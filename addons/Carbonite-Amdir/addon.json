@@ -1,0 +1,12 @@
+{
+  "title": "Carbonite-Amdir",
+  "category": "Квести і карта",
+  "description": "Amdir-версія Carbonite 3.34: карта, квести та маршрути. Працює на російському клієнті без падіння мапи, з виправленими назвами зон.",
+  "source": "https://github.com/amdirwow/carbonite-amdir",
+  "icon": "INV_Misc_Gem_Diamond_01",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/carbonite-amdir",
+  "ref": "main"
+}

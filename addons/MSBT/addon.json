@@ -1,0 +1,10 @@
+{
+  "title": "MSBT: текст бою",
+  "category": "Бій і класи",
+  "description": "Легкий і гнучко налаштовуваний бойовий текст. Замінює стандартний Floating Combat Text і показує шкоду, лікування, проки, помилки та інші бойові події в окремих прокручуваних зонах.",
+  "source": "https://wotlkaddons.com/addon/mik%27s-scrolling-battle-text",
+  "icon": "Ability_Warrior_BattleShout",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/MikScrollingBattleText.zip",
+  "author": "Mikord",
+  "main": "MSBTOptions"
+}

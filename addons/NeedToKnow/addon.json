@@ -1,0 +1,10 @@
+{
+  "title": "NeedToKnow",
+  "category": "Інтерфейс",
+  "description": "Дозволяє відстежувати бафи, дебафи, кулдауни й тотеми у вигляді таймер-барів, які завжди знаходяться в заданому місці на екрані.",
+  "source": "https://www.curseforge.com/wow/addons/need-to-know/files/all?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/NeedToKnow.zip",
+  "author": "Kitjan, lieandswell",
+  "main": "NeedToKnow"
+}

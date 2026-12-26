@@ -1,0 +1,12 @@
+{
+  "title": "DBM-amdir",
+  "category": "Рейди і підземелля",
+  "description": "Amdir-версія Deadly Boss Mods для WoW 3.3.5a. Таймери босів, попередження та локалізація під наш сервер.",
+  "source": "https://amdir.in.ua/addons.php",
+  "icon": "INV_Misc_Head_Dragon_Black",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/dbm-amdir",
+  "ref": "main"
+}

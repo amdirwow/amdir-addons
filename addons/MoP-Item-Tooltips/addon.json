@@ -1,0 +1,10 @@
+{
+  "title": "MoP Item Tooltips",
+  "category": "Інтерфейс",
+  "description": "Змінює підказки предметів так, щоб вони були схожі на стиль із пізніших доповнень, зокрема Mists of Pandaria.",
+  "source": "https://ezwow.org/topic/134110-mop-item-tooltips-11/",
+  "icon": "INV_Misc_Gear_01",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/MoPItemTooltips.zip",
+  "author": "ZEUStiger",
+  "main": "zzzMoPItemTooltips"
+}

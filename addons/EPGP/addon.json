@@ -1,0 +1,12 @@
+{
+  "title": "EPGP",
+  "category": "Рейди і підземелля",
+  "description": "Система EPGP для обліку рейдової активності та розподілу здобичі у гільдії.",
+  "source": "https://amdir.in.ua/addons.php",
+  "icon": "INV_Misc_Coin_02",
+  "tags": [
+    "Amdir"
+  ],
+  "repo": "amdirwow/epgp",
+  "ref": "main"
+}

@@ -1,0 +1,10 @@
+{
+  "title": "IgnoreMore",
+  "category": "Гільдія і рейди",
+  "description": "Розширює стандартний ignore-лист: дозволяє ігнорувати більше ніж 49 гравців, додавати причини ігнору, бачити дату додавання та використовувати спільний список.",
+  "source": "https://www.wowace.com/projects/ignore-more/files?filter-game-version=2020709689%3A98",
+  "icon": "INV_Misc_GroupNeedMore",
+  "upstream": "https://github.com/NoM0Re/WoW-3.3.5a-Addons/raw/main/src/Addons/IgnoreMore.zip",
+  "author": "Mikk",
+  "main": "IgnoreMore"
+}
