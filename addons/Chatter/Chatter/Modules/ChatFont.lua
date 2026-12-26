@@ -3,6 +3,8 @@ local L = LibStub("AceLocale-3.0"):GetLocale("Chatter")
 mod.modName = L["Chat Font"]
 
 local Media = LibStub("LibSharedMedia-3.0")
+local fonts = {}
+local fonts_and_default = {Default = "Default"}
 local pairs = _G.pairs
 local player_entered_world = false
 
@@ -20,7 +22,7 @@ local options = {
 		name = L["Font"],
 		desc = L["Font"],
 		dialogControl = 'LSM30_Font',
-		values = Media:HashTable("font"),
+		values = fonts,
 		get = function() return mod.db.profile.font end,
 		set = function(info, v) 
 			mod.db.profile.font = v
@@ -85,7 +87,7 @@ function mod:OnInitialize()
 					name = L["Font"],
 					desc = L["Font"],
 					dialogControl = 'LSM30_Font',
-					values = Media:HashTable("font"),
+					values = fonts_and_default,
 					get = function() return mod.db.profile.frames["FRAME_" .. i].font or mod.db.profile.font end,
 					set = function(info, v) 
 						mod.db.profile.frames["FRAME_" .. i].font = v
@@ -110,6 +112,10 @@ function mod:OnInitialize()
 end
 
 function mod:LibSharedMedia_Registered()
+	for k, v in pairs(Media:List("font")) do
+		fonts[v] = v
+		fonts_and_default[v] = v
+	end
 	self:SetFont()
 end
 
@@ -160,8 +166,6 @@ function mod:SetFrameFont(cf, font, size, outline)
 	local profFont = nil
 	if prof then
 		profFont = prof.font
-	else
-		prof = {}
 	end
 	if profFont == "Default" then
 		profFont = nil

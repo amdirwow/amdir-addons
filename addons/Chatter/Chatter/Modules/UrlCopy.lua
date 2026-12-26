@@ -10,20 +10,45 @@ local sub = _G.string.sub
 
 local tlds
 local style = "|cffffffff|Hurl:%s|h[%s]|h|r"
+local function SplitLinkSuffix(link)
+	if not link then
+		return "", ""
+	end
+
+	local suffix = ""
+	while true do
+		local trimmed, token = link:match("^(.-)(|[HhRr])$")
+		if not trimmed then
+			break
+		end
+		link = trimmed
+		suffix = token .. suffix
+	end
+
+	return link, suffix
+end
 local function Link(link, ...)
 	if link == nil then
 		return ""
 	end
-	return mod:RegisterMatch(fmt(style, link, link))
+	local cleanLink, suffix = SplitLinkSuffix(link)
+	if cleanLink == "" then
+		return suffix
+	end
+	return mod:RegisterMatch(fmt(style, cleanLink, cleanLink)) .. suffix
 end
 local function Link_TLD(link, tld, ...)
 	if link == nil or tld == nil then
 		return ""
 	end
+	local cleanLink, suffix = SplitLinkSuffix(link)
+	if cleanLink == "" then
+		return suffix
+	end
 	if tlds[tld:upper()] then
-        return mod:RegisterMatch(fmt(style, link, link))
+        return mod:RegisterMatch(fmt(style, cleanLink, cleanLink)) .. suffix
     else
-        return mod:RegisterMatch(link)
+        return mod:RegisterMatch(cleanLink) .. suffix
     end
 end
 
@@ -144,21 +169,21 @@ StaticPopupDialogs["ChatterUrlCopyDialog"] = {
 	button2 = CLOSE,
 	hasEditBox = 1,
 	hasWideEditBox = 1,
-	OnShow = function(frame)
-		local editBox = _G[frame:GetName().."WideEditBox"]
+	OnShow = function()
+		local editBox = _G[this:GetName().."WideEditBox"]
 		if editBox then
 			editBox:SetText(currentLink)
 			editBox:SetFocus()
 			editBox:HighlightText(0)
 		end
-		local button = _G[frame:GetName().."Button2"]
+		local button = _G[this:GetName().."Button2"]
 		if button then
 			button:ClearAllPoints()
 			button:SetWidth(200)
 			button:SetPoint("CENTER", editBox, "CENTER", 0, -30)
 		end
 	end,
-	EditBoxOnEscapePressed = function(frame) frame:GetParent():Hide() end,
+	EditBoxOnEscapePressed = function() this:GetParent():Hide() end,
 	timeout = 0,
 	whileDead = 1,
 	hideOnEscape = 1,

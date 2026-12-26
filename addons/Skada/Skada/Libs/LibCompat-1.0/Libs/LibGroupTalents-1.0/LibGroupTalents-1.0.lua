@@ -162,6 +162,9 @@ end
 
 do
 	local delay = 0
+	local function IsValidGUID(guid)
+		return type(guid) == "string" and guid:match("^0x%x+$") ~= nil
+	end
 	frame:SetScript("OnUpdate", function(self, elapsed)
 		if (lib.raidRosterUpdate) then
 			lib.raidRosterUpdate = nil
@@ -181,28 +184,50 @@ do
 			if (delay > 1) then
 				delay = 0
 				local now = GetTime()
+				local timers = lib.talentTimers
+				lib.talentTimers = nil
 				local triggers
-				for guid,when in pairs(lib.talentTimers) do
-					if (now > when) then
-						-- Pass to second table to process, because RefreshTimers can affect this talentTimers table
-						-- So it's important we're not still iterating it at the time
+				while true do
+					local guid, when = next(timers)
+					if (not guid) then
+						break
+					end
+					timers[guid] = nil
+					if (not IsValidGUID(guid) or type(when) ~= "number") then
+						-- Ignore stale/recycled entries; talent timers are always GUID -> timestamp.
+					elseif (now > when) then
+						-- Pass to second table to process, because refreshes can reschedule timers.
 						if (not triggers) then
 							triggers = new()
 						end
 						triggers[guid] = true
-						lib.talentTimers[guid] = nil
-						if (not next(lib.talentTimers)) then
-							lib.talentTimers = del(lib.talentTimers)
-							break
+					else
+						if (not lib.talentTimers) then
+							lib.talentTimers = new()
 						end
+						lib.talentTimers[guid] = when
 					end
 				end
+				del(timers)
 
 				if (triggers) then
-					for guid in pairs(triggers) do
-						lib:RefreshTalentsByGUID(guid)
+					local triggerList = new()
+					while true do
+						local guid = next(triggers)
+						if (not guid) then
+							break
+						end
+						triggers[guid] = nil
+						if (IsValidGUID(guid)) then
+							tinsert(triggerList, guid)
+						end
 					end
 					del(triggers)
+
+					for i = 1, #triggerList do
+						lib:RefreshTalentsByGUID(triggerList[i])
+					end
+					del(triggerList)
 				end
 			end
 		end

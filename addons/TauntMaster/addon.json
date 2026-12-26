@@ -1,0 +1,8 @@
+{
+  "title": "TauntMaster",
+  "category": "Рейди і підземелля",
+  "description": "Показує, хто з групи чи рейду тягне на себе загрозу, і дає швидко застосувати провокацію.",
+  "icon": "Ability_Physical_Taunt",
+  "author": "Prodigy",
+  "main": "TauntMaster"
+}

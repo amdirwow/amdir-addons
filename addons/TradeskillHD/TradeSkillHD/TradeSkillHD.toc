@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: |cFF0000FFTradeSkill HD|r
+## Author: Drac (Kael'thas)
+## Notes: Improves the TradeSkill Frame for higher resolutions and widescreen displays. |cFFFF0000WARNING: May not be suitable for low resolution displays.|r |cFF00FF00Version 1.08|r
+## Version : 1.08
+## WoWVersion : 32010192
+TradeSkillHD.lua
+TradeFrameOverflow.lua

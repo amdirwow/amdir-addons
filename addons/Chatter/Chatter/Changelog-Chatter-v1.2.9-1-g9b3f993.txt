@@ -1,0 +1,2 @@
+Sal Scotto:
+	- Added Dungeon Guide localization to ChannelNames

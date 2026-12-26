@@ -1,0 +1,8 @@
+{
+  "title": "Doom Cooldown Pulse",
+  "category": "Бій і класи",
+  "description": "Коли здібність знову готова, її іконка спалахує посеред екрана.",
+  "icon": "Spell_Holy_BorrowedTime",
+  "author": "Doomchicken of Dark Iron[US]",
+  "main": "Doom_CooldownPulse"
+}

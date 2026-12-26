@@ -128,7 +128,16 @@ function Module:CHAT_MSG_SYSTEM(msg)
     end
 end
 
+-- Coalesced into one call per frame: on the first login after client start the
+-- client fires GUILD_ROSTER_UPDATE thousands of times in a single frame.
+local guildRosterDefer = _G.CreateFrame("Frame");
+guildRosterDefer:Hide();
+guildRosterDefer:SetScript("OnUpdate", function(f) f:Hide(); Module:GUILD_ROSTER_UPDATE_Now(); end);
 function Module:GUILD_ROSTER_UPDATE()
+    guildRosterDefer:Show();
+end
+
+function Module:GUILD_ROSTER_UPDATE_Now()
     if(isCache("guild")) then
         --negotiate with new only
         local token = _G.GetTime();

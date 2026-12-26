@@ -423,7 +423,16 @@ end
 WIM.BN_FRIEND_INFO_CHANGED = WIM.BN_FRIEND_LIST_SIZE_CHANGED;
 
 
+-- Coalesced into one call per frame: on the first login after client start the
+-- client fires GUILD_ROSTER_UPDATE thousands of times in a single frame.
+local guildRosterDefer = _G.CreateFrame("Frame");
+guildRosterDefer:Hide();
+guildRosterDefer:SetScript("OnUpdate", function(f) f:Hide(); WIM:GUILD_ROSTER_UPDATE_Now(); end);
 function WIM:GUILD_ROSTER_UPDATE()
+    guildRosterDefer:Show();
+end
+
+function WIM:GUILD_ROSTER_UPDATE_Now()
 	env.cache[env.realm][env.character].guildList = env.cache[env.realm][env.character].guildList or {};
         for key, _ in pairs(env.cache[env.realm][env.character].guildList) do
             env.cache[env.realm][env.character].guildList[key] = nil;
@@ -499,10 +508,10 @@ function TalentsToString(talents, class)
         if(talents == "0/0/0") then return L["None"]; end
         
         local classTbl = constants.classes[class];
-	if(not classTbl) then
+        if(not classTbl or not classTbl.talent) then
                 return talents;
         end
-        
+                
         -- clear talentOrder
         for k, _ in pairs(talentOrder) do
                 talentOrder[k] = nil;

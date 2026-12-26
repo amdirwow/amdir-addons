@@ -42,6 +42,7 @@ local ACE2 = "Ace2"
 local AUTHOR = "Author"
 local SEPARATE_LOD_LIST = "Separate LOD List"
 local GROUP_BY_NAME = "Group By Name"
+local SEARCH = "Search"
 
 if (GetLocale() == "zhCN") then
 	DEFAULT = "默认"
@@ -50,6 +51,7 @@ if (GetLocale() == "zhCN") then
 	AUTHOR = "作者"
 	SEPARATE_LOD_LIST = "按需求加载"
 	GROUP_BY_NAME = "按名称分组"
+	SEARCH = "搜索"
 elseif (GetLocale() == "zhTW") then
 	DEFAULT = "預設"
 	TITLES = "名稱"
@@ -57,6 +59,7 @@ elseif (GetLocale() == "zhTW") then
 	AUTHOR = "作者"
 	SEPARATE_LOD_LIST = "隨需求載入"
 	GROUP_BY_NAME = "以名稱分組"
+	SEARCH = "搜尋"
 elseif (GetLocale() == "koKR") then
 	DEFAULT = "기본"
 	TITLES = "제목"
@@ -64,6 +67,7 @@ elseif (GetLocale() == "koKR") then
 	AUTHOR = "제작자"
 	SEPARATE_LOD_LIST = "LOD 목록 분리"
 	GROUP_BY_NAME = "이름별 분류"
+	SEARCH = "검색"
 elseif (GetLocale() == "frFR") then
 	DEFAULT = "Défaut"
 	TITLES = "Titres"
@@ -71,6 +75,7 @@ elseif (GetLocale() == "frFR") then
 	AUTHOR = "Auteur"
 	SEPARATE_LOD_LIST = "Liste LOD séparée"
 	GROUP_BY_NAME = "Groupement par nom"
+	SEARCH = "Recherche"
 elseif (GetLocale() == "esES") then
 	DEFAULT = "Por Defecto"
 	TITLES = "T?tulos"
@@ -78,6 +83,7 @@ elseif (GetLocale() == "esES") then
 	AUTHOR = "Autor"
 	SEPARATE_LOD_LIST = "Lista CaD por separado"
 	GROUP_BY_NAME = "Agrupar por nombre"
+	SEARCH = "Buscar"
 elseif (GetLocale() == "ruRU") then
 	DEFAULT = "По умолчанию"
 	TITLES = "Заголовкам"
@@ -85,6 +91,7 @@ elseif (GetLocale() == "ruRU") then
 	AUTHOR = "Автор"
 	SEPARATE_LOD_LIST = "Отдел. список ЗПТ"
 	GROUP_BY_NAME = "Группир. по имени"
+	SEARCH = "Поиск"
 end
 
 --==============
@@ -394,6 +401,7 @@ function ACP:OnLoad(this)
 	_G[ACP_FRAME_NAME.."EnableAll"]:SetText(L["Enable All"])
 	_G[ACP_FRAME_NAME.."SetButton"]:SetText(L["Sets"])
 	_G[ACP_FRAME_NAME.."_ReloadUI"]:SetText(L["ReloadUI"])
+	_G[ACP_FRAME_NAME.."SearchLabel"]:SetText(SEARCH..":")
 
 
 
@@ -1272,6 +1280,68 @@ function ACP:RenameSet(set, name)
 
 end
 
+local SEARCH_CASE_FOLD = {
+	["А"]="а", ["Б"]="б", ["В"]="в", ["Г"]="г", ["Д"]="д", ["Е"]="е", ["Ё"]="ё",
+	["Ж"]="ж", ["З"]="з", ["И"]="и", ["Й"]="й", ["К"]="к", ["Л"]="л", ["М"]="м",
+	["Н"]="н", ["О"]="о", ["П"]="п", ["Р"]="р", ["С"]="с", ["Т"]="т", ["У"]="у",
+	["Ф"]="ф", ["Х"]="х", ["Ц"]="ц", ["Ч"]="ч", ["Ш"]="ш", ["Щ"]="щ", ["Ъ"]="ъ",
+	["Ы"]="ы", ["Ь"]="ь", ["Э"]="э", ["Ю"]="ю", ["Я"]="я", ["Є"]="є", ["І"]="і",
+	["Ї"]="ї", ["Ґ"]="ґ"
+}
+
+local function normalizeSearchText(text)
+	text = tostring(text or "")
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	text = text:gsub("^%s+", ""):gsub("%s+$", "")
+	text = text:lower()
+	for upper, lower in pairs(SEARCH_CASE_FOLD) do
+		text = text:gsub(upper, lower)
+	end
+	return text
+end
+
+function ACP:AddonMatchesSearch(addon, query)
+	if not query or query == "" then return true end
+
+	local addonIndex = addon
+	local numAddons = GetNumAddOns()
+	if type(addon) == "number" and addon > numAddons then
+		addonIndex = ACP_BLIZZARD_ADDONS[addon - numAddons]
+	end
+
+	local name, title, notes = GetAddOnInfo(addonIndex)
+	local author = GetAddOnMetadata(addonIndex, "Author")
+	local category = GetAddOnMetadata(addonIndex, "X-Category")
+	local searchValue = table.concat({
+		tostring(name or ""),
+		tostring(title or ""),
+		tostring(notes or ""),
+		tostring(author or ""),
+		tostring(category or "")
+	}, " ")
+
+	return normalizeSearchText(searchValue):find(query, 1, true) ~= nil
+end
+
+function ACP:Search_OnTextChanged(editBox)
+	local query = normalizeSearchText(editBox:GetText())
+	if query == (self.searchText or "") then return end
+
+	self.searchText = query
+	self:RebuildSortedAddonList()
+	ACP_AddonList_ScrollFrame.offset = 0
+	ACP_AddonList_ScrollFrame:SetVerticalScroll(0)
+	self:AddonList_OnShow()
+end
+
+function ACP:Search_OnEscapePressed(editBox)
+	if editBox:GetText() ~= "" then
+		editBox:SetText("")
+	else
+		editBox:ClearFocus()
+	end
+end
+
 -- Rebuild sortedAddonList from masterAddonList
 
 function ACP:RebuildSortedAddonList()
@@ -1279,20 +1349,38 @@ function ACP:RebuildSortedAddonList()
 		sortedAddonList[k] = nil
 	end
 
+	local query = self.searchText or ""
 	for i, addon in ipairs(masterAddonList) do
 		if type(addon) == 'table' then
 			local category = addon.category
-			if category then
-				table.insert(sortedAddonList, category)
-			end
-			if not category or not collapsedAddons[category] then
+			if query ~= "" then
+				local matches = {}
+				local categoryMatches = normalizeSearchText(category):find(query, 1, true) ~= nil
 				for j, subAddon in ipairs(addon) do
-					table.insert(sortedAddonList, subAddon)
+					if categoryMatches or self:AddonMatchesSearch(subAddon, query) then
+						table.insert(matches, subAddon)
+					end
+				end
+				if #matches > 0 then
+					if category then table.insert(sortedAddonList, category) end
+					for j, subAddon in ipairs(matches) do
+						table.insert(sortedAddonList, subAddon)
+					end
+				end
+			else
+				if category then
+					table.insert(sortedAddonList, category)
+				end
+				if not category or not collapsedAddons[category] then
+					for j, subAddon in ipairs(addon) do
+						table.insert(sortedAddonList, subAddon)
+					end
 				end
 			end
 		else
-			--addon = GetAddonIndex(addon)
-			table.insert(sortedAddonList, addon)
+			if query == "" or self:AddonMatchesSearch(addon, query) then
+				table.insert(sortedAddonList, addon)
+			end
 		end
 	end
 

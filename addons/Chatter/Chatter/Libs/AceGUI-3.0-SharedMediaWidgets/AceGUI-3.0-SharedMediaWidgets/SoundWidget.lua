@@ -8,7 +8,7 @@ local AGSMW = LibStub("AceGUISharedMediaWidgets-1.0")
 
 do
 	local widgetType = "LSM30_Sound"
-	local widgetVersion = 9
+	local widgetVersion = 8
 
 	local contentFrameCache = {}
 	local function ReturnSelf(self)
@@ -29,7 +29,7 @@ do
 	local function ContentSpeakerOnClick(this, button)
 		local self = this.frame.obj
 		local sound = this.frame.text:GetText()
-		PlaySoundFile(self.list[sound] ~= sound and self.list[sound] or Media:Fetch('sound',sound))
+		PlaySoundFile(self.list[sound] or Media:Fetch('sound',sound))
 	end
 
 	local function GetContentLine()
@@ -199,7 +199,7 @@ do
 	local function WidgetPlaySound(this)
 		local self = this.obj
 		local sound = self.frame.text:GetText()
-		PlaySoundFile(self.list[sound] ~= sound and self.list[sound] or Media:Fetch('sound',sound))
+		PlaySoundFile(self.list[sound] or Media:Fetch('sound',sound))
 	end
 
 	local function Constructor()

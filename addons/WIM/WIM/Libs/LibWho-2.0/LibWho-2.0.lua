@@ -16,7 +16,7 @@ assert(LibStub, "LibWho-2.0 requires LibStub")
 
 
 local major_version = 'LibWho-2.0'
-local minor_version = tonumber("112") or 99999
+local minor_version = tonumber("113") or 99999
 
 local lib = LibStub:NewLibrary(major_version, minor_version)
 
@@ -505,6 +505,7 @@ function lib:ReturnWho()
 	local now = time()
 	local complete = self.Total == #self.Result
 	for _,v in pairs(self.Result)do
+		if v.Name then
 		if(self.Cache[v.Name] == nil)then
 			self.Cache[v.Name] = { inqueue = false, callback = {} }
 		end
@@ -541,8 +542,9 @@ function lib:ReturnWho()
 				self:RaiseCallback(v2, self:ReturnUserInfo(v.Name))
 			end
 			cachedName.callback = {}
+			end
+			cachedName.inqueue = false -- query is done
 		end
-		cachedName.inqueue = false -- query is done
 	end
 	if(self.Args.info and self.CacheQueue[self.Args.query])then
 		-- the query did not deliver the result => not online!
@@ -897,9 +899,12 @@ end
 function lib:ProcessWhoResults()
 	local num
 	self.Total, num = GetNumWhoResults()
+	self.Result = {}
 	for i=1, num do
 		local charname, guildname, level, race, class, zone, nonlocalclass = GetWhoInfo(i)
-		self.Result[i] = {Name=charname, Guild=guildname, Level=level, Race=race, Class=class, Zone=zone, NoLocaleClass=nonlocalclass }
+		if charname then
+			tinsert(self.Result, {Name=charname, Guild=guildname, Level=level, Race=race, Class=class, Zone=zone, NoLocaleClass=nonlocalclass })
+		end
 	end
 	
 	self:ReturnWho()

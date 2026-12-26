@@ -132,10 +132,10 @@ end
 
 
 local accept = function(self, char)
-	local editBox = _G[self:GetParent():GetName().."EditBox"]
+	local editBox = _G[this:GetParent():GetName().."EditBox"]
 	local main = editBox:GetText()
 	mod:AddAlt(char, main)
-	self:GetParent():Hide()
+	this:GetParent():Hide()
 end
 
 StaticPopupDialogs['MENUITEM_SET_MAIN'] = {
@@ -145,18 +145,18 @@ StaticPopupDialogs['MENUITEM_SET_MAIN'] = {
 	hasEditBox	= 1,
 	maxLetters	= 128,
 	exclusive	= 0,
-	OnShow = function(frame)
-		_G[frame:GetName().."EditBox"]:SetFocus()
+	OnShow = function()
+		_G[this:GetName().."EditBox"]:SetFocus()
 	end,
-	OnHide = function(frame)
-		if ( _G[frame:GetName().."EditBox"]:IsShown() ) then
-			_G[frame:GetName().."EditBox"]:SetFocus();
+	OnHide = function()
+		if ( _G[this:GetName().."EditBox"]:IsShown() ) then
+			_G[this:GetName().."EditBox"]:SetFocus();
 		end
-		_G[frame:GetName().."EditBox"]:SetText("");
+		_G[this:GetName().."EditBox"]:SetText("");
 	end,
 	OnAccept = accept,
 	EditBoxOnEnterPressed = accept,
-	EditBoxOnEscapePressed = function(frame) frame:GetParent():Hide() end,
+	EditBoxOnEscapePressed = function() this:GetParent():Hide() end,
 	timeout = 0,
 	whileDead = 1,
 	hideOnEscape = 1
@@ -226,7 +226,7 @@ function mod.GetMainName()
 	local popup = StaticPopup_Show("MENUITEM_SET_MAIN", alt)
 	if popup then 
 		popup.data = alt 
-		local editbox = _G[popup:GetName().."EditBox"]
+		local editbox = getglobal(popup:GetName().."EditBox")
 		editbox:SetText(NAMES[alt] or GUILDNOTES[alt] or "")
 		editbox:HighlightText()
 	end
@@ -294,11 +294,26 @@ function mod:EnableGuildNotes(enable)
 end
 
 local doscan=true	-- always the first time we start up
-function mod:GUILD_ROSTER_UPDATE(event,arg1)
+-- Coalesced into one call per frame: on the first login after client start the
+-- client fires GUILD_ROSTER_UPDATE thousands of times in a single frame.
+local guildNotesDefer, guildNotesArg1 = CreateFrame("Frame"), nil
+guildNotesDefer:Hide()
+guildNotesDefer:SetScript("OnUpdate", function(f)
+	f:Hide()
+	local arg1 = guildNotesArg1
+	guildNotesArg1 = nil
+	mod:GUILD_ROSTER_UPDATE_Now("GUILD_ROSTER_UPDATE", arg1)
+end)
+function mod:GUILD_ROSTER_UPDATE(event, arg1)
+	if arg1 then guildNotesArg1 = arg1 end
+	guildNotesDefer:Show()
+end
+
+function mod:GUILD_ROSTER_UPDATE_Now(event,arg1)
 	-- arg1 gets set for SOME changes to the guild, but notably not for player notes.. doh  (unless you're the one editing them yourself)
 	-- we force a scan when the guild frame is actually visible (i.e. when we know the player is actually interested in seeing changes)
 	-- i'd like to be able to not have the guildframe check there, but there's plenty of stupid-ass addons that spam GuildRoster() every 10/15/20 seconds, so ... no.
-	if arg1 or (GuildFrame and GuildFrame:IsVisible()) or doscan then
+	if arg1 or GuildFrame:IsVisible() or doscan then
 		doscan=false
 		mod:ScanGuildNotes()
 	end
@@ -319,33 +334,46 @@ function mod:ScanGuildNotes()
 	GUILDNOTES = {} -- Yes, we do want to zap it, otherwise we end up storing notes for people being promoted/demoted through alt ranks and stuff
 	
 	-- #1: find all names
-	for i=1,GetNumGuildMembers(true) do
-		local name = GetGuildRosterInfo(i)
-		names[strlower(name or "?")] = name
-	end
+for i=1,GetNumGuildMembers(true) do
+    local name = GetGuildRosterInfo(i)
+    if name and type(name) == "string" then
+        names[strlower(name)] = name
+    end
+end
+
 	
 	-- #2: scan all words in all guild notes, see if a name is mentioned
 	for i=1,GetNumGuildMembers(true) do
 		local name, rank, rankIndex, level, class, zone, note, officernote, online, status = GetGuildRosterInfo(i);
 		local success
-		for word in gmatch(strlower(note), "[%a\128-\255]+") do
+		if note then
+    	if note and type(note) == "string" then
+    for word in gmatch(strlower(note), "[%a\128-\255]+") do
+
 			if names[word] then
 				GUILDNOTES[name] = names[word]
 				success = true
 				--DBG n=n+1
 				break
+				end
+			end
 			end
 		end
 		if not success and mod.db.profile.altNotesFallback and note~="" then
 			-- #3:  no joy? then if this is an 'alt' rank, use the entire note
+			if type(rank) == "string" then
 			rank=strlower(rank)
-			if strfind(rank, "alt") or
-				strfind(rank, L["alt2"]) or
-				strfind(rank, L["alt3"]) then
-				GUILDNOTES[name] = note
-				--DBG print("Fallback: ",note)
-				--DBG nFallback=nFallback+1
+		end
+			if rank and type(rank) == "string" then
+			    if strfind(rank, "alt") or
+			       strfind(rank, L["alt2"]) or
+			       strfind(rank, L["alt3"]) then
+			        GUILDNOTES[name] = note
+			        --DBG print("Fallback: ",note)
+			        --DBG nFallback=nFallback+1
+			    end
 			end
+
 		end
 	end
 	--DBG print("Mapped",n,"names and",nFallback,"fallbacks!")

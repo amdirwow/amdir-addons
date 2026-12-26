@@ -1,0 +1,8 @@
+{
+  "title": "BonusScanner",
+  "category": "Персонаж і речі",
+  "description": "Рахує сумарні бонуси від усього спорядження: рейтинги, силу атаки й заклять, опори.",
+  "icon": "INV_Misc_Spyglass_03",
+  "author": "Tristanian (tristanian@live.com)",
+  "main": "BonusScanner"
+}

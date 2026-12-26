@@ -364,7 +364,16 @@ function mod:GUILD_ROSTER_UPDATE(evt)
 end
 ]]
 
+-- Coalesced into one call per frame: on the first login after client start the
+-- client fires GUILD_ROSTER_UPDATE thousands of times in a single frame.
+local guildRosterDefer = CreateFrame("Frame")
+guildRosterDefer:Hide()
+guildRosterDefer:SetScript("OnUpdate", function(f) f:Hide() mod:ScanGuildRoster() end)
 function mod:GUILD_ROSTER_UPDATE(evt)
+	guildRosterDefer:Show()
+end
+
+function mod:ScanGuildRoster()
 	if not IsInGuild() then return end
 	wipe( channels.GUILD )
 	for i = 1, GetNumGuildMembers() do 

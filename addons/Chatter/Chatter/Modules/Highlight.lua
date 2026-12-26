@@ -3,6 +3,7 @@ local L = LibStub("AceLocale-3.0"):GetLocale("Chatter")
 mod.modName = L["Highlights"]
 
 local Media = LibStub("LibSharedMedia-3.0")
+local sounds = {}
 local PlaySoundFile = _G.PlaySoundFile
 local UnitName = _G.UnitName
 local pairs = _G.pairs
@@ -10,7 +11,7 @@ local select = _G.select
 local type = _G.type
 local gsub = _G.string.gsub
 local ChatFrame_GetMessageEventFilters = _G.ChatFrame_GetMessageEventFilters
-local defSound = {["None"] = [[Interface\Quiet.mp3]]}
+
 Media:Register("sound", "Loot Chime", [[Sound\interface\igLootCreature.wav]])
 Media:Register("sound", "Whisper Ping", [[Sound\interface\iTellMessage.wav]])
 Media:Register("sound", "Magic Click", [[Sound\interface\MagicClick.wav]])
@@ -22,7 +23,7 @@ local defaults = {
 			[player:lower()] = player
 		},
 		sound = true,
-		soundFile = "None",
+		soundFile = nil,
 		useSink = true,
 		rerouteMessage = true,
 		customChannels = {},
@@ -83,8 +84,7 @@ local options = {
 					mod.db.profile.soundFile = v
 					PlaySoundFile(Media:Fetch("sound", v))
 				end,
-				dialogControl = "LSM30_Sound",
-				values = function () if Media:HashTable("sound") then return Media:HashTable("sound") else return defSound end end,
+				values = sounds,
 				disabled = function() return not mod.db.profile.sound end
 			},
 			addWord = {
@@ -120,13 +120,21 @@ local options = {
 
 function mod:OnInitialize()
 	self.db = Chatter.db:RegisterNamespace("Highlight", defaults)
+	Media.RegisterCallback(mod, "LibSharedMedia_Registered")
 	self:AddCustomChannels(GetChannelList())
 	self:SetSinkStorage(self.db.profile.sinkOptions)
 	options.output = self:GetSinkAce3OptionsDataTable()
 end
 
+function mod:LibSharedMedia_Registered()
+	for k, v in pairs(Media:List("sound")) do
+		sounds[v] = v
+	end
+end
+
 local words
 function mod:OnEnable()
+	self:LibSharedMedia_Registered()
 	words = self.db.profile.words
 	self:RegisterEvent("CHAT_MSG_SAY", "ParseChat")
 	self:RegisterEvent("CHAT_MSG_GUILD", "ParseChat")
@@ -166,24 +174,27 @@ function mod:CHAT_MSG_CHANNEL_NOTICE(evt, notice)
 end
 
 function mod:AddCustomChannels(...)
-	-- excludeChannels(EnumerateServerChannels())
-	for i = 1, select("#", ...), 2 do
-		local id, name = select(i, ...)
-		if not options[name:gsub(" ", "_")] then
-			options.config.args[name:gsub(" ", "_")] = {
-				type = "select",
-				name = name,
-				values = Media:HashTable("sound") or {},
-				desc = L["Play a sound when a message is received in this channel"],
-				order = type(id) == "number" and 103 or 102,
-				get = function() return self.db.profile.customChannels[id] or "None" end,
-				set = function(info, v)
-					self.db.profile.customChannels[id] = v
-					PlaySoundFile(Media:Fetch("sound", v))
-				end
-			}
-		end
-	end
+    -- excludeChannels(EnumerateServerChannels())
+    for i = 1, select("#", ...), 2 do
+        local id, name = select(i, ...)
+        if name and type(name) == "string" then  -- Добавлена проверка на существование и тип name
+            local optionName = name:gsub(" ", "_")
+            if not options[optionName] then
+                options.config.args[optionName] = {
+                    type = "select",
+                    name = name,
+                    values = sounds,
+                    desc = L["Play a sound when a message is received in this channel"],
+                    order = type(id) == "number" and 103 or 102,
+                    get = function() return self.db.profile.customChannels[id] or "None" end,
+                    set = function(info, v)
+                        self.db.profile.customChannels[id] = v
+                        PlaySoundFile(Media:Fetch("sound", v))
+                    end
+                }
+            end
+        end
+    end
 end
 
 function mod:ParseChat(evt, msg, sender, ...)

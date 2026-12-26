@@ -3,6 +3,7 @@ local L = LibStub("AceLocale-3.0"):GetLocale("Chatter")
 mod.modName = L["Borders/Background"]
 
 local Media = LibStub("LibSharedMedia-3.0")
+local backgrounds, borders = {}, {}
 local CreateFrame = _G.CreateFrame
 local pairs = _G.pairs
 local tinsert = _G.tinsert
@@ -95,8 +96,7 @@ function mod:OnInitialize()
 					type = "select",
 					name = L["Background texture"],
 					desc = L["Background texture"],
-					dialogControl = "LSM30_Background",
-					values = Media:HashTable("background"),
+					values = backgrounds,
 					get = function() return mod.db.profile.frames[frame.id].background end,
 					set = function(info, v)
 						mod.db.profile.frames[frame.id].background = v
@@ -107,8 +107,7 @@ function mod:OnInitialize()
 					type = "select",
 					name = L["Border texture"],
 					desc = L["Border texture"],
-					dialogControl = "LSM30_Border",
-					values = Media:HashTable("border"),
+					values = borders,
 					get = function() return mod.db.profile.frames[frame.id].border end,
 					set = function(info, v)
 						mod.db.profile.frames[frame.id].border = v
@@ -194,7 +193,12 @@ function mod:OnInitialize()
 end
 
 function mod:LibSharedMedia_Registered()
-	mod:SetBackdrops()
+	for k, v in pairs(Media:List("background")) do
+		backgrounds[v] = v
+	end
+	for k, v in pairs(Media:List("border")) do
+		borders[v] = v
+	end
 end
 
 function mod:Decorate(cf)
@@ -218,7 +222,6 @@ function mod:OnEnable()
 		frames[i]:Show()
 		mod:SetAnchors(frames[i], self.db.profile.frames["FRAME_" .. i].combatLogFix)
 	end
-	Media.RegisterCallback(mod, "LibSharedMedia_Registered")
 end
 
 function mod:OnDisable()
