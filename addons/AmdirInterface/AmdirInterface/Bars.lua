@@ -195,53 +195,67 @@ local function PaintMicro(b)
     end
     b.amdirRim:SetEdge(live and C.brass or C.black)
 end
+local laying
 local function LayoutMicro()
+    if laying then return end
+    laying = true
+    -- "Колекції" з клієнта Амдіру з'являються трохи згодом: місце для них тримаємо одразу
+    local late = IsAddOnLoaded("AmdirCollectionsLauncher")
     local list = {}
-    for _, v in ipairs(MICRO) do if _G[v[1]] then list[#list + 1] = v end end
+    for _, v in ipairs(MICRO) do if _G[v[1]] or late and v[1] == "AmdirCollectionsMicroButton" then list[#list + 1] = v end end
     local w, h = micro:GetWidth(), micro:GetHeight()
     local each = (w - (#list - 1) * 3) / #list
     for i, v in ipairs(list) do
         local name = v[1]
         local b = _G[name]
-        if b:GetParent() ~= micro then b:SetParent(micro) end
-        b.__AmdirPosition = name == "AmdirCollectionsMicroButton" and LayoutMicro or nil
-        b:ClearAllPoints()
-        b:SetWidth(each); b:SetHeight(h)
-        b:SetHitRectInsets(0, 0, 0, 0)
-        b:SetPoint("LEFT", (i - 1) * (each + 3), 0)
-        b:Show()
-        for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
-            local t = b[get](b)
-            if t then t:SetAlpha(0) end
-        end
-        if not b.amdirSkin then
-            b.amdirSkin = true
+        if b then
+            if b:GetParent() ~= micro then b:SetParent(micro) end
+            if name == "AmdirCollectionsMicroButton" then b.__AmdirPosition = LayoutMicro end
+            b:ClearAllPoints()
+            b:SetWidth(each); b:SetHeight(h)
+            b:SetHitRectInsets(0, 0, 0, 0)
+            b:SetPoint("LEFT", (i - 1) * (each + 3), 0)
+            b:Show()
+            for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+                local t = b[get](b)
+                if t then t:SetAlpha(0) end
+            end
             local hl = b:GetHighlightTexture()
             if hl then hl:SetTexture(1, 1, 1, 0.10); hl:ClearAllPoints(); hl:SetAllPoints() end
-            A.Fill(b, "BACKGROUND", C.raised):SetAllPoints()
-            local icon
-            if name == "CharacterMicroButton" then icon = MicroButtonPortrait
-            elseif name == "PVPMicroButton" then
-                icon = b:CreateTexture(nil, "ARTWORK")
-                icon:SetTexture(I .. (UnitFactionGroup("player") == "Horde" and "INV_BannerPVP_01" or "INV_BannerPVP_02"))
-                if PVPMicroButtonTexture then PVPMicroButtonTexture:SetAlpha(0) end
-            else icon = b:CreateTexture(nil, "ARTWORK"); icon:SetTexture(v[2]) end
-            b.amdirIcon = icon
-            local rim = CreateFrame("Frame", nil, b)
-            rim:SetAllPoints()
-            A.Edge(rim, C.black, 1, 1, "OVERLAY")
-            A.Shadow(rim, 4, 0.55)
-            b.amdirRim = rim
-            b:HookScript("OnEnter", function(f) f.amdirOver = true; PaintMicro(f) end)
-            b:HookScript("OnLeave", function(f) f.amdirOver = nil; PaintMicro(f) end)
+            if not b.amdirIcon then
+                b.amdirBack = A.Fill(b, "BACKGROUND", C.raised)
+                b.amdirBack:SetAllPoints()
+                local icon
+                if name == "CharacterMicroButton" then icon = MicroButtonPortrait
+                elseif name == "PVPMicroButton" then
+                    icon = b:CreateTexture(nil, "ARTWORK")
+                    icon:SetTexture(I .. (UnitFactionGroup("player") == "Horde" and "INV_BannerPVP_01" or "INV_BannerPVP_02"))
+                    if PVPMicroButtonTexture then PVPMicroButtonTexture:SetAlpha(0) end
+                else icon = b:CreateTexture(nil, "ARTWORK"); icon:SetTexture(v[2]) end
+                b.amdirIcon = icon
+                local rim = CreateFrame("Frame", nil, b)
+                rim:SetAllPoints()
+                A.Edge(rim, C.black, 1, 1, "OVERLAY")
+                A.Shadow(rim, 4, 0.55)
+                b.amdirRim = rim
+            end
+            -- "Колекції" перебудовують себе кілька разів: ховають чужі картинки й міняють обробники
+            b.amdirBack:Show(); b.amdirIcon:Show()
+            if b:GetScript("OnEnter") ~= b.amdirEnter then
+                b:HookScript("OnEnter", function(f) f.amdirOver = true; PaintMicro(f) end)
+                b:HookScript("OnLeave", function(f) f.amdirOver = nil; PaintMicro(f) end)
+                b.amdirEnter = b:GetScript("OnEnter")
+            end
+            -- іконка квадратна й ціла, посередині комірки
+            local size = math.min(each, h) - 2
+            b.amdirIcon:ClearAllPoints()
+            b.amdirIcon:SetPoint("CENTER")
+            b.amdirIcon:SetWidth(size); b.amdirIcon:SetHeight(size)
+            b.amdirIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            PaintMicro(b)
         end
-        -- комірка ширша, ніж висока: беремо середину іконки, а не сплющуємо її
-        local icon, cut = b.amdirIcon, 0.42 * math.min(1, h / each)
-        local across = 0.42 * math.min(1, each / h)
-        icon:ClearAllPoints(); icon:SetAllPoints(b)
-        icon:SetTexCoord(0.5 - across, 0.5 + across, 0.5 - cut, 0.5 + cut)
-        PaintMicro(b)
     end
+    laying = nil
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -348,6 +362,10 @@ A:Module("bars", {
         LayoutMicro()
         hooksecurefunc("UpdateMicroButtons", LayoutMicro)
         hooksecurefunc("VehicleMenuBar_MoveMicroButtons", LayoutMicro)
+        -- останню кнопку ряду переставили - ставимо все назад тієї ж миті, щоб меню не стрибало
+        hooksecurefunc(HelpMicroButton, "Show", LayoutMicro)
+        hooksecurefunc("CharacterMicroButton_SetPushed", LayoutMicro)
+        hooksecurefunc("CharacterMicroButton_SetNormal", LayoutMicro)
         for _, wait in ipairs({ 1, 3, 7 }) do A.After("micro" .. wait, wait, LayoutMicro) end
 
         -- Комірки сумок, якщо власної сумки немає
