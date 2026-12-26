@@ -90,6 +90,7 @@ function A.RaidRedraw()
     end
 end
 
+function A.RaidShown() return count > 0 end
 function A.RaidExample(n)
     local at = _G["AmdirInterfaceMover_raid"]
     if not at then A.Print("рейдові рамки зараз показує інший аддон.") return end

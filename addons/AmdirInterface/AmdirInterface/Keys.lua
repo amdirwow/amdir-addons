@@ -103,6 +103,7 @@ function A.BarsPage(p, y, w, Changed)
     line:SetText("Окрема панель")
     local own = A.db.bars.own
     local buttons, box, pick = {}, nil, 1
+    A.BarsUse = function() for i, b in ipairs(buttons) do b:Use(i <= A.BarCount()) end end
     local function Draw()
         for i, b in ipairs(buttons) do b:On(i == pick); b:Use(i <= A.BarCount()) end
         if box then box:Hide() end
@@ -110,12 +111,12 @@ function A.BarsPage(p, y, w, Changed)
         box:SetPoint("TOPLEFT", 0, y - 96); box:SetWidth(w); box:SetHeight(140)
         local r = A.Plan()["bar_" .. A.BARS[pick].key]
         if not r then return end
-        local function Set(k, v) own[pick] = own[pick] or {}; own[pick][k] = v; Changed() end
+        local function Set(k, v) own[pick] = own[pick] or {}; own[pick][k] = v; A.Relayout() end
         A.Slider(box, half, "Скільки кнопок", 1, 12, 1, function() return A.BarOwn(pick).n or 12 end, function(v) Set("n", v) end):SetPoint("TOPLEFT")
         A.Slider(box, half, "Кнопок у ряду", 1, 12, 1, function() return A.BarOwn(pick).cols or r.cols end, function(v) Set("cols", v) end):SetPoint("TOPLEFT", half + 24, 0)
         A.Slider(box, half, "Розмір", 20, 60, 1, function() return A.BarOwn(pick).size or r.size end, function(v) Set("size", v) end):SetPoint("TOPLEFT", 0, -48)
         A.Switch(box, half, "Лише під мишкою", function() return A.BarOwn(pick).fade end, function(v) Set("fade", v) end):SetPoint("TOPLEFT", half + 24, -52)
-        A.Button(box, half, 24, "Як у решти", function() own[pick] = nil; Changed(); Draw() end):SetPoint("TOPLEFT", 0, -98)
+        A.Button(box, half, 24, "Як у решти", function() own[pick] = nil; A.Relayout(); Draw() end):SetPoint("TOPLEFT", 0, -98)
     end
     local bw = (w - 9 * 4) / 10
     for i = 1, #A.BARS do

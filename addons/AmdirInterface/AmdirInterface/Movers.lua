@@ -90,7 +90,7 @@ local function Drag(m)
     local dx, dy = m:GetLeft() - cx / k, m:GetBottom() - cy / k
     local others = {}
     for _, o in ipairs(movers) do
-        if o ~= m and o:GetLeft() and not (o.follow and o.follow[2] == m and not A.db.pos[o.key]) then others[#others + 1] = { o:GetLeft(), o:GetRight(), o:GetBottom(), o:GetTop() } end
+        if o ~= m and not o.off and o:GetLeft() and not (o.follow and o.follow[2] == m and not A.db.pos[o.key]) then others[#others + 1] = { o:GetLeft(), o:GetRight(), o:GetBottom(), o:GetTop() } end
     end
     return function()
         local px, py = GetCursorPosition()
@@ -110,6 +110,201 @@ local function Drag(m)
     end
 end
 
+---------------------------------------------------------------------------------------------------
+-- Розміри без перезавантаження: перераховуємо план екрана, і кожен модуль підлаштовує своє
+
+local plans = {}
+function A.OnPlan(f) plans[#plans + 1] = f end
+function A.Relayout()
+    if InCombatLockdown() or not A.plan then return end
+    A.plan = A.Plan()
+    for _, m in ipairs(movers) do
+        local p = A.plan[m.key]
+        if p then m.default = { p.point, p.x, p.y }; m:SetWidth(p.w); m:SetHeight(p.h) end
+        A:PlaceMover(m)
+        if m.overlay and m.overlay:IsShown() then m.overlay.Corner() end
+    end
+    for _, f in ipairs(plans) do f() end
+end
+
+-- Панель прибрали: її тримач лишається, але не заважає.
+function A.HoldMover(key, off)
+    for _, m in ipairs(movers) do if m.key == key then
+        m.off = off
+        if off then if m.overlay then m.overlay:Hide() end elseif A.unlocked then A.ShowMover(m) end
+    end end
+end
+
+local function BarIndex(key) for i, b in ipairs(A.BARS) do if "bar_" .. b.key == key then return i end end end
+local function Clamp(v, low, high) return math.max(low, math.min(high, math.floor(v + 0.5))) end
+
+-- Які налаштування модуля показати під правим кліком: елемент -> модуль і ключі
+local EDIT = {
+    player = { "units", "width", "height" }, target = { "units", "width", "height" },
+    targettarget = { "units", "small" }, pet = { "units", "small" }, focus = { "units", "small" }, boss = { "units", "small" },
+    raid = { "raid", "w", "h" }, tanks = { "raid", "w", "h" }, chat = { "chat", "w", "h", "font", "back" }, meter = { "meter", "w", "h", "row", "font", "back" },
+    auras = { "auras", "size", "row", "time" }, minimap = { "minimap", "size" }, buttons = { "buttons", "size", "columns", "back" }, chatbar = { "chatbar", "size", "words", "vertical" },
+    castbar = { "units" }, party = { "raid" }, info = { "info" }, tooltip = { "tooltip" }, bags = { "bags" }, watch = { "minimap" }, eclipse = { "units" },
+}
+local function Rows(m, Redraw)
+    local list, key = {}, m.key
+    local function Add(kind, text, get, set, min, max, tip)
+        list[#list + 1] = { kind = kind, text = text, get = get, min = min, max = max, tip = tip, set = function(v) set(v); A.stale = true; A.Relayout(); Redraw() end }
+    end
+    local i = BarIndex(key) or key == "bar_pet" and "pet" or key == "bar_stance" and "stance"
+    if i then
+        local own = A.db.bars.own
+        local function Set(k, v) own[i] = own[i] or {}; own[i][k] = v end
+        local function Now()
+            if type(i) == "string" then local _, _, cols, size = A.SmallBar(i); return cols, size, 10 end
+            local p = A.plan[key]
+            return p.cols, p.size, p.n
+        end
+        local most = type(i) == "string" and 10 or 12
+        Add("slider", "Стовпців", function() return (Now()) end, function(v) Set("cols", v) end, 1, most)
+        Add("slider", "Рядів", function() local cols, _, n = Now(); return math.ceil(n / cols) end, function(v) local _, _, n = Now(); Set("cols", math.ceil(n / v)) end, 1, most)
+        if type(i) == "number" then Add("slider", "Кнопок", function() return select(3, Now()) end, function(v) Set("n", v) end, 1, 12) end
+        Add("slider", "Розмір кнопки", function() return select(2, Now()) end, function(v) Set("size", v) end, 18, 60)
+        if type(i) == "number" then Add("switch", "Лише під мишкою", function() return A.BarOwn(i).fade end, function(v) Set("fade", v) end) end
+        return list, "bars"
+    end
+    if key == "micro" then
+        Add("slider", "Ширина", function() return math.floor(m:GetWidth() + 0.5) end, function(v) A.db.bars.microw = v end, 150, 640)
+        Add("switch", "Як у лічильника", function() return A.db.bars.microw == 0 end, function(v) A.db.bars.microw = v and 0 or math.floor(m:GetWidth() + 0.5) end)
+        return list, "bars"
+    end
+    local e = EDIT[key]
+    if not e or not A.modules[e[1]] or not A.modules[e[1]].running then return list, e and e[1] end
+    local def, db = A.modules[e[1]], A.db[e[1]]
+    for n = 2, #e do
+        for _, o in ipairs(def.options) do if o.key == e[n] then
+            local k = o.key
+            local get = function() return db[k] end
+            if key == "meter" and db.same and (k == "w" or k == "h") then get = function() if db.same then return A.db.chat[k] end return db[k] end end
+            Add(o.type, o.text, get, function(v)
+                if key == "meter" and db.same and (k == "w" or k == "h") then db.same, db.w, db.h = false, A.db.chat.w, A.db.chat.h end
+                db[k] = v
+                if o.apply and A[o.apply] then A[o.apply](A) end
+            end, o.min, o.max, o.tip)
+            list[#list].step = o.step
+        end end
+    end
+    if key == "raid" or key == "tanks" then Add("switch", "Показати приклад", function() return A.RaidShown and A.RaidShown() end, function(v) A.RaidExample(v and 25 or 0) end) end
+    return list, e[1]
+end
+
+-- Маленьке вікно біля мишки: розміри елемента, повернути на місце, усі налаштування.
+local edit
+local function CloseEdit() if edit then edit:Hide() end end
+local function OpenEdit(m)
+    CloseEdit()
+    GameTooltip:Hide()
+    m.edit = m.edit or (function()
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:SetWidth(250)
+        f:SetClampedToScreen(true)
+        f:EnableMouse(true)
+        A.Panel(f, 0.98); A.Shadow(f, 8)
+        local t = A.Text(f, 14, C.brass, "LEFT", true)
+        t:SetPoint("TOPLEFT", 12, -10); t:SetText(m.name)
+        A.Button(f, 20, 20, "x", CloseEdit):SetPoint("TOPRIGHT", -8, -8)
+        local parts, y = {}, -38
+        local list, module = Rows(m, function() for _, w in ipairs(parts) do w:Draw() end end)
+        for _, o in ipairs(list) do
+            local w = o.kind == "slider" and A.Slider(f, 226, o.text, o.min, o.max, o.step or 1, o.get, o.set, o.tip) or A.Switch(f, 226, o.text, o.get, o.set, o.tip)
+            w:SetPoint("TOPLEFT", 12, y)
+            y = y - (o.kind == "slider" and 46 or 32)
+            parts[#parts + 1] = w
+        end
+        y = y - 2
+        A.Button(f, 110, 24, "На місце", function() if not InCombatLockdown() then A.db.pos[m.key] = nil; A.Relayout() end end, "На місце", "Повертає туди, де елемент стоїть типово. Розміри лишаються."):SetPoint("TOPLEFT", 12, y)
+        if module then A.Button(f, 110, 24, "Докладніше", function() A:Unlock(false); if not (AmdirInterfaceOptions and AmdirInterfaceOptions:IsShown()) then A:ToggleOptions() end; A:OpenPage(module) end):SetPoint("TOPRIGHT", -12, y) end
+        f:SetHeight(-y + 36)
+        f.Draw = function() for _, w in ipairs(parts) do w:Draw() end end
+        return f
+    end)()
+    edit = m.edit
+    edit:Draw()
+    local x, y = GetCursorPosition()
+    local k = UIParent:GetEffectiveScale()
+    edit:ClearAllPoints()
+    edit:SetPoint(y / k > UIParent:GetHeight() / 2 and "TOPLEFT" or "BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / k + 14, y / k)
+    edit:Show()
+end
+
+-- Куток: тягнеш, і елемент росте. У панелей міняється кількість стовпців, у рейду розмір однієї рамки.
+local function BarCols(m, w)
+    local p = A.plan[m.key]
+    local own, i = A.db.bars.own, BarIndex(m.key) or m.key:sub(5)
+    local cols, size, n
+    if p.cols then cols, size, n = p.cols, p.size, p.n else local _; _, _, cols, size = A.SmallBar(i); n = 10 end
+    local v = Clamp((w + 3) / (size + 3), 1, n)
+    if v == cols then return end
+    own[i] = own[i] or {}
+    own[i].cols = v
+    return true
+end
+local function Put(db, k, v) if db[k] == v then return end db[k] = v; return true end
+local function Both(a, b) return a or b end
+local SIZE = {
+    chat = function(_, w, h) local d = A.db.chat; local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420)); return Both(a, b) end,
+    meter = function(_, w, h)
+        local d = A.db.meter
+        if d.same then d.same, d.w, d.h = false, A.db.chat.w, A.db.chat.h end
+        local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420)); return Both(a, b)
+    end,
+    micro = function(_, w) return Put(A.db.bars, "microw", Clamp(w, 150, 640)) end,
+    raid = function(_, w, h) local d = A.db.raid; local a, b = Put(d, "w", Clamp((w - 12) / 5, 34, 140)), Put(d, "h", Clamp((h - 12) / 5, 20, 80)); return Both(a, b) end,
+    player = function(_, w, h) local d = A.db.units; local a, b = Put(d, "width", Clamp(w, 120, 300)), Put(d, "height", Clamp(h, 24, 60)); return Both(a, b) end,
+    minimap = function(_, w, h) return Put(A.db.minimap, "size", Clamp((w + h) / 2, 130, 240)) end,
+    buttons = function(_, w) local d = A.db.buttons; if Put(d, "columns", Clamp((w + 3) / (d.size + 3), 1, 12)) then A.RefreshButtons(); return true end end,
+}
+SIZE.target = SIZE.player
+for key, base in pairs({ targettarget = 126, pet = 110, focus = 170, boss = 180 }) do SIZE[key] = function(_, w) return Put(A.db.units, "small", Clamp(w / base * 100, 60, 120)) end end
+
+local function Grip(m, o)
+    local Set = SIZE[m.key] or m.key:find("^bar_") and BarCols
+    o.Corner = A.Dummy
+    if not Set then return end
+    local g = CreateFrame("Button", nil, o)
+    g:SetWidth(14); g:SetHeight(14)
+    g:SetFrameLevel(o:GetFrameLevel() + 3)
+    local t = A.Fill(g, "OVERLAY", C.brass, 0.9)
+    t:SetAllPoints()
+    A.Edge(g, C.black, 1)
+    local fx, fy
+    -- куток навпроти того краю, за який елемент тримається: він і рухається
+    o.Corner = function()
+        if g.sizing then return end
+        local point = m:GetPoint() or "CENTER"
+        local side, up = point:find("RIGHT") and "LEFT" or "RIGHT", point:find("TOP") and "BOTTOM" or "TOP"
+        fx = (side == "LEFT" and -1 or 1) * ((point:find("LEFT") or point:find("RIGHT")) and 1 or 2)
+        fy = (up == "BOTTOM" and -1 or 1) * ((point:find("TOP") or point:find("BOTTOM")) and 1 or 2)
+        g:ClearAllPoints()
+        g:SetPoint(up .. side)
+    end
+    local function Stop() if g.sizing then g.sizing = nil; g:SetScript("OnUpdate", nil); o.Corner() end end
+    g:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" or InCombatLockdown() then return end
+        CloseEdit(); GameTooltip:Hide()
+        o.Corner()
+        g.sizing = true
+        local k, w, h, x0, y0, wait = UIParent:GetEffectiveScale(), m:GetWidth(), m:GetHeight(), GetCursorPosition(), select(2, GetCursorPosition()), 0
+        g:SetScript("OnUpdate", function(_, dt)
+            wait = wait + dt
+            if wait < 0.04 then return end
+            wait = 0
+            local x, y = GetCursorPosition()
+            if Set(m, w + (x - x0) / k * fx, h + (y - y0) / k * fy) then A.stale = true; A.Relayout() end
+        end)
+    end)
+    g:SetScript("OnMouseUp", Stop); g:SetScript("OnHide", Stop)
+    g:SetScript("OnEnter", function(self) t:SetTexture(1, 1, 1, 1); A.Tip(self, m.name, "Тягни, щоб змінити розмір.") end)
+    g:SetScript("OnLeave", function() t:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.9); GameTooltip:Hide() end)
+    o.Corner()
+end
+
 local function Overlay(m)
     local o = CreateFrame("Frame", nil, m)
     o:SetAllPoints()
@@ -119,7 +314,7 @@ local function Overlay(m)
     local t = A.Text(o, 12, C.text, "CENTER")
     t:SetPoint("CENTER")
     local function Label() t:SetText(m:GetWidth() < 60 and m.name:match("%d+") or m.name) end -- на вузькій панелі лише номер
-    o:SetScript("OnShow", Label)
+    o:SetScript("OnShow", function() Label(); o.Corner() end)
     Label()
     m:SetMovable(true)
     m:SetClampedToScreen(true)
@@ -130,11 +325,11 @@ local function Overlay(m)
         if not self:GetScript("OnUpdate") then return end
         self:SetScript("OnUpdate", nil)
         Guide(true); Guide(false)
-        if not InCombatLockdown() then Save(m) end
+        if not InCombatLockdown() then Save(m); o.Corner() end
     end
     o:SetScript("OnDragStop", Drop); o:SetScript("OnHide", Drop)
     o:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" and not InCombatLockdown() then A.db.pos[m.key] = nil; A:PlaceMover(m) end
+        if button == "RightButton" and not InCombatLockdown() then OpenEdit(m) end
     end)
     o:EnableMouseWheel(true)
     o:SetScript("OnMouseWheel", function(_, d)
@@ -145,10 +340,13 @@ local function Overlay(m)
         p[i] = p[i] + d
         A:PlaceMover(m)
     end)
-    o:SetScript("OnEnter", function(self) A.Tip(self, m.name, "Тягни мишкою. Коліщатко - на крок угору чи вниз, з Shift - убік. Правий клік повертає на місце.") end)
+    o:SetScript("OnEnter", function(self) A.Tip(self, m.name, "Тягни мишкою. Правий клік - розміри й повернення на місце. Куток змінює розмір. Коліщатко - на крок угору чи вниз, з Shift - убік.") end)
     o:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    Grip(m, o)
     return o
 end
+
+function A.ShowMover(m) m.overlay = m.overlay or Overlay(m); m.overlay:Show() end
 
 local function Grid()
     grid = CreateFrame("Frame", nil, UIParent)
@@ -168,19 +366,32 @@ local function Grid()
     end
     local bar = CreateFrame("Frame", nil, grid)
     bar:SetFrameStrata("FULLSCREEN_DIALOG")
-    bar:SetWidth(560); bar:SetHeight(64)
+    bar:SetWidth(560); bar:SetHeight(94)
     bar:SetPoint("TOP", 0, -120)
     A.Panel(bar, 0.97)
     local t = A.Text(bar, 13, C.text, "CENTER")
     t:SetPoint("TOP", 0, -10)
-    t:SetText("Тягни мишкою: елементи липнуть один до одного. Правий клік повертає на місце.")
+    t:SetText("Тягни мишкою, за куток - змінюй розмір. Правий клік: стовпці, ряди, розміри.")
     local done = A.Button(bar, 168, 24, "Готово", function() A:Unlock(false) end):Kind("gold")
     done:SetPoint("BOTTOMLEFT", 16, 9)
     local stick
     stick = A.Button(bar, 168, 24, "Прилипання", function() A.db.nosnap = not A.db.nosnap or nil; stick:On(not A.db.nosnap) end, "Прилипання", "Краї й середини підганяються до сусідів. Тримай Shift, щоб рухати вільно.")
     stick:SetPoint("BOTTOM", 0, 9)
     stick:On(not A.db.nosnap)
-    A.Button(bar, 168, 24, "Усе на місця", function() A.db.pos = {}; A:LayoutMovers() end):SetPoint("BOTTOMRIGHT", -16, 9)
+    A.Button(bar, 168, 24, "Усе на місця", function() A.db.pos = {}; A.Relayout() end):SetPoint("BOTTOMRIGHT", -16, 9)
+    if A.modules.bars.running then
+        local less, more, many
+        local function Draw() local n = A.BarCount(); many:SetText("Панелей дій: " .. n); less:Use(n > 1); more:Use(n < #A.BARS) end
+        local function Step(d) A.db.bars.count = Clamp(A.BarCount() + d, 1, #A.BARS); A.stale = true; A.Relayout(); Draw() end
+        less = A.Button(bar, 168, 24, "- панель", function() Step(-1) end, "Прибрати останню панель", "Закляття на ній лишаються: повернеш панель, і вони на місці.")
+        less:SetPoint("BOTTOMLEFT", 16, 38)
+        more = A.Button(bar, 168, 24, "+ панель", function() Step(1) end, "Додати панель", "Найбільше від 6 до 10, залежно від класу.")
+        more:SetPoint("BOTTOMRIGHT", -16, 38)
+        many = A.Text(bar, 13, C.brass, "CENTER")
+        many:SetPoint("BOTTOM", 0, 43)
+        bar:SetScript("OnShow", Draw)
+        Draw()
+    end
 end
 
 function A:Unlock(on)
@@ -189,9 +400,10 @@ function A:Unlock(on)
     self.unlocked = on
     if on and not grid then Grid() end
     if self.aiCell then self.aiCell:SetFrameStrata(on and "FULLSCREEN" or self.aiCell:GetParent():GetFrameStrata()) end -- другий правий клік по AI завершує
+    if not on then CloseEdit() end
     if grid then if on then grid:Show() else grid:Hide() end end
     for _, m in ipairs(movers) do
-        if on then m.overlay = m.overlay or Overlay(m); m.overlay:Show() elseif m.overlay then m.overlay:Hide() end
+        if on and not m.off then A.ShowMover(m) elseif m.overlay then m.overlay:Hide() end
     end
 end
 A:On("PLAYER_REGEN_DISABLED", function() if A.unlocked then A:Unlock(false) end end)

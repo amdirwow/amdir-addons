@@ -106,13 +106,31 @@ local function Arrange(bar, size, columns)
     end
 end
 
-local function Fade(bar)
-    bar:SetAlpha(0)
+local function Fade(bar, on)
+    on = on and true or false
+    if (bar.fade or false) == on then return end
+    bar.fade = on
+    bar:SetAlpha(on and 0 or 1)
+    bar:EnableMouse(on)
+    if bar.fadeHooks then return end
+    bar.fadeHooks = true
     local function In() bar:SetAlpha(1) end
-    local function Out() if not MouseIsOver(bar) then bar:SetAlpha(0) end end
-    bar:EnableMouse(true)
+    local function Out() if bar.fade and not MouseIsOver(bar) then bar:SetAlpha(0) end end
     bar:SetScript("OnEnter", In); bar:SetScript("OnLeave", Out)
-    for _, b in ipairs(bar.buttons) do b:HookScript("OnEnter", In); b:HookScript("OnLeave", Out) end
+    for _, b in ipairs(bar.all) do b:HookScript("OnEnter", In); b:HookScript("OnLeave", Out) end
+end
+
+-- Скільки кнопок, якого розміру і в скільки стовпців. Зайві кнопки ховаються разом зі своїм батьком.
+local function Shape(bar, n, size, columns)
+    bar.n, bar.size, bar.columns = n, size, columns
+    bar:SetWidth(columns * (size + 3) - 3); bar:SetHeight(math.ceil(n / columns) * (size + 3) - 3)
+    bar.buttons = {}
+    for i, b in ipairs(bar.all) do
+        if i <= n then bar.buttons[i] = b end
+        local home = i <= n and bar or A.Hidden
+        if b:GetParent() ~= home then b:SetParent(home) end
+    end
+    Arrange(bar, size, columns)
 end
 
 -- Порожні комірки показуємо й ховаємо самі: гра після кожного входу ховає їх за власним налаштуванням.
@@ -125,37 +143,38 @@ local function Grid(drag)
     end
 end
 
-local function Bar(key, name, prefix, n, size, columns, visible, page, own)
+local function Bar(key, name, prefix, n, size, columns, visible, page, own, most)
     local w, h = columns * (size + 3) - 3, math.ceil(n / columns) * (size + 3) - 3
     local bar = CreateFrame("Frame", "AmdirInterfaceBar_" .. key, UIParent, "SecureHandlerStateTemplate")
     bar:SetWidth(w); bar:SetHeight(h)
     bar:SetPoint("CENTER", A:Mover("bar_" .. key, name, w, h))
-    bar.prefix, bar.buttons, bar.page = prefix, {}, type(page) == "number" and page or nil
-    for i = 1, n do
+    bar.key, bar.prefix, bar.all, bar.page = key, prefix, {}, type(page) == "number" and page or nil
+    for i = 1, most or n do
         local b = _G[prefix .. i]
         if own then
             b = b or CreateFrame("CheckButton", prefix .. i, bar, "ActionBarButtonTemplate")
             b:SetID(i)
         end
-        bar.buttons[i] = b
+        bar.all[i] = b
         b:SetParent(bar)
         bar:SetFrameRef("b" .. i, b)
         Skin(b)
         if page then b:SetAttribute("statehidden", true); b:SetAttribute("showgrid", 100) end
         if db.down then b:RegisterForClicks("AnyDown") end
     end
-    Arrange(bar, size, columns)
+    Shape(bar, n, size, columns)
     if page then
         if type(page) == "string" then
             bar:SetAttribute("_onstate-page", [[ self:SetAttribute("actionpage", tonumber(newstate)); control:ChildUpdate("page", newstate) ]])
-            for _, b in ipairs(bar.buttons) do b:SetAttribute("_childupdate-page", [[ self:SetAttribute("actionpage", tonumber(message)) ]]) end
+            for _, b in ipairs(bar.all) do b:SetAttribute("_childupdate-page", [[ self:SetAttribute("actionpage", tonumber(message)) ]]) end
             RegisterStateDriver(bar, "page", page)
         else
             bar:SetAttribute("actionpage", page)
-            for _, b in ipairs(bar.buttons) do b:SetAttribute("actionpage", page) end
+            for _, b in ipairs(bar.all) do b:SetAttribute("actionpage", page) end
         end
         slots[#slots + 1] = bar
     end
+    bar.visible = visible
     RegisterStateDriver(bar, "visibility", visible)
     bars[#bars + 1] = bar
     return bar
@@ -264,7 +283,7 @@ A:Module("bars", {
     rivals = { "Bartender4", "Dominos", "Macaroon", "RazerNaga" },
     options = {
         { key = "low", type = "slider", text = "Відступ від низу", min = 0, max = 60, step = 1, default = 4, reload = true, tip = "0 - панелі, чат і меню лежать на самому краю екрана." },
-        { key = "count", default = 5 }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
+        { key = "microw", default = 0 }, { key = "count", type = "slider", text = "Скільки панелей", min = 1, max = #A.BARS, step = 1, default = 5, apply = "Relayout", tip = "Найбільше від 6 до 10, залежно від класу: частину комірок займають подоби або стійки." }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
         { key = "fade", type = "switch", text = "Стовпчики праворуч лише під мишкою", default = false, reload = true },
         { key = "empty", type = "switch", text = "Порожні комірки", default = true, reload = true, tip = "Показувати комірки, в які ще нічого не покладено. Нижній ряд видно завжди." },
         { key = "keys", type = "switch", text = "Підписи клавіш", default = true, reload = true },
@@ -292,19 +311,27 @@ A:Module("bars", {
         elseif A.CLASS == "WARLOCK" then forms = "[form:2] 7; " end
         local paging = "[bonusbar:5] 11; [bar:2] 2; [bar:3] 3; [bar:4] 4; [bar:5] 5; [bar:6] 6; " .. forms .. "1"
         local main
-        for i = 1, A.BarCount() do
+        local function Make(i)
             local def, r = A.BARS[i], A.plan["bar_" .. A.BARS[i].key]
-            local bar = Bar(def.key, "Панель " .. i, def.prefix, r.n, r.size, r.cols, i == 1 and "show" or "[bonusbar:5] hide; show", def.page or paging, def.own)
-            if r.fade then Fade(bar) end
+            local bar = Bar(def.key, "Панель " .. i, def.prefix, r.n, r.size, r.cols, i == 1 and "show" or "[bonusbar:5] hide; show", def.page or paging, def.own, 12)
+            Fade(bar, r.fade)
+            for _, b in ipairs(bar.all) do
+                local t = b:GetNormalTexture()
+                if t then t:SetTexture(nil); t:SetAlpha(0) end
+            end
             main = main or bar
         end
+        for i = 1, A.BarCount() do Make(i) end
         Grid()
         A:On("ACTIONBAR_SHOWGRID", function() A.Safe("grid", function() Grid(true) end) end)
         A:On("ACTIONBAR_HIDEGRID ACTIONBAR_SLOT_CHANGED PLAYER_ENTERING_WORLD", function() A.After("grid", 0.1, function() A.Safe("grid", function() Grid(GetCursorInfo() ~= nil) end) end) end)
 
-        local small = 27
-        if A.CLASS ~= "SHAMAN" and A.CLASS ~= "MAGE" then Bar("stance", "Стійки", "ShapeshiftButton", NUM_SHAPESHIFT_SLOTS, small, NUM_SHAPESHIFT_SLOTS, "[bonusbar:5] hide; show") end
-        Bar("pet", "Панель улюбленця", "PetActionButton", 10, small, 10, "[bonusbar:5] hide; [target=pet,exists] show; hide")
+        local function Small(key, name, prefix, visible)
+            local _, _, cols, size = A.SmallBar(key)
+            return Bar(key, name, prefix, 10, size, cols, visible)
+        end
+        if A.CLASS ~= "SHAMAN" and A.CLASS ~= "MAGE" then Small("stance", "Стійки", "ShapeshiftButton", "[bonusbar:5] hide; show") end
+        Small("pet", "Панель улюбленця", "PetActionButton", "[bonusbar:5] hide; [target=pet,exists] show; hide")
         PetActionBarFrame.showgrid = 1
 
         -- Тотеми шамана
@@ -331,7 +358,7 @@ A:Module("bars", {
         hooksecurefunc("ActionButton_ShowGrid", function(b) if b.amdirNormal then b.amdirNormal:SetAlpha(0) end end)
         hooksecurefunc("PetActionBar_Update", function() for i = 1, 10 do local t = _G["PetActionButton" .. i]:GetNormalTexture(); if t then t:SetTexture(nil); t:SetAlpha(0) end end end)
         hooksecurefunc("ShapeshiftBar_Update", function()
-            for _, bar in ipairs(bars) do if bar.prefix == "ShapeshiftButton" then A.Safe("stance", function() Arrange(bar, small, NUM_SHAPESHIFT_SLOTS) end) end end
+            for _, bar in ipairs(bars) do if bar.prefix == "ShapeshiftButton" then A.Safe("stance", function() Arrange(bar, bar.size, bar.columns) end) end end
         end)
         hooksecurefunc("ActionButton_UpdateHotkeys", function(b)
             local hotkey, prefix, i = _G[b:GetName() .. "HotKey"], b:GetName():match("^(.-Button)(%d+)$")
@@ -345,7 +372,7 @@ A:Module("bars", {
         hooksecurefunc("ActionButton_UpdateUsable", Tint)
         hooksecurefunc("ActionButton_OnUpdate", function(b) if b.rangeTimer == TOOLTIP_UPDATE_TIME then Tint(b) end end)
         for _, bar in ipairs(bars) do
-            for _, b in ipairs(bar.buttons) do
+            for _, b in ipairs(bar.all) do
                 local t = b:GetNormalTexture()
                 if t then t:SetTexture(nil); t:SetAlpha(0) end
                 if b.action then Tint(b) end
@@ -365,6 +392,29 @@ A:Module("bars", {
         hooksecurefunc(HelpMicroButton, "Show", LayoutMicro)
         hooksecurefunc("CharacterMicroButton_SetPushed", LayoutMicro)
         hooksecurefunc("CharacterMicroButton_SetNormal", LayoutMicro)
+        A.OnPlan(function()
+            -- додали або прибрали панель
+            local have, new = {}, false
+            for _, bar in ipairs(bars) do have[bar.key] = bar end
+            for i, def in ipairs(A.BARS) do
+                local bar, off = have[def.key], i > A.BarCount()
+                if bar and (bar.off or false) ~= off then
+                    bar.off = off
+                    A.HoldMover("bar_" .. def.key, off)
+                    RegisterStateDriver(bar, "visibility", off and "hide" or bar.visible)
+                elseif not bar and not off then Make(i); A.HoldMover("bar_" .. def.key, false); new = true end
+            end
+            if new then Rebind() end
+            if A.BarsUse then A.BarsUse() end
+            for _, bar in ipairs(bars) do
+                local r = A.plan["bar_" .. bar.key]
+                if r and r.cols then Shape(bar, r.n, r.size, r.cols); Fade(bar, r.fade)
+                elseif r then local _, _, cols, size = A.SmallBar(bar.key); Shape(bar, #bar.all, size, cols) end
+            end
+            Grid()
+            micro:SetWidth(A.plan.micro.w)
+            LayoutMicro()
+        end)
         for _, wait in ipairs({ 1, 3, 7 }) do A.After("micro" .. wait, wait, LayoutMicro) end
 
         -- Комірки сумок, якщо власної сумки немає

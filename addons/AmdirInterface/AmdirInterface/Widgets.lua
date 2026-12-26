@@ -98,11 +98,14 @@ function A.Slider(parent, w, text, min, max, step, get, set, hint, show)
     local function Put(v) value:SetText(show and show(v) or tostring(v)) end
     s:SetValue(get())
     Put(get())
+    local quiet
+    function f:Draw() quiet = true; s:SetValue(get()); quiet = nil; Put(get()) end
     s:SetScript("OnValueChanged", function(_, v)
+        if quiet then return end
         v = math.floor(v / step + 0.5) * step
         if step < 1 then v = tonumber(("%.2f"):format(v)) end
         if v ~= get() then set(v) end
-        Put(v)
+        Put(get())
     end)
     s:SetScript("OnEnter", function(self) if hint then Tip(self, text, hint) end end)
     s:SetScript("OnLeave", function() GameTooltip:Hide() end)

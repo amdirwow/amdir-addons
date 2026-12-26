@@ -147,9 +147,47 @@ local function Bid(f)
     end
 end
 
-local LIST = { AmdirSpacesFrame = Spaces, AmdirSpacesRules = Bid, WorldBidMainFrame = Bid, WorldBidSettingsFrame = Bid, WorldBidPromptFrame = Bid, WorldBidBuyOrdersFrame = Bid }
+---------------------------------------------------------------------------------------------------
+-- Гільд-войс: вікно малює сам клієнт (voice.dll)
+
+local function Voice(f)
+    Backdrop(f)
+    f.title:SetFont(A.TITLE, 15); f.title:SetTextColor(unpack(C.brass))
+    f.count:SetFont(A.TEXT, 11)
+    for _, t in ipairs({ f.note, f.more }) do t:SetFont(A.TEXT, 11); t:SetTextColor(unpack(C.mute)) end
+    local line = A.Fill(f, "ARTWORK", C.line)
+    line:SetPoint("TOPLEFT", 12, -35); line:SetPoint("TOPRIGHT", -12, -35); line:SetHeight(A.Px(f))
+    Glyph(f.close, "x")
+    A.SkinPushButton(f.join)
+    if f.toast then f.toast.text:SetFont(A.TEXT, 11) end
+    local bar = AmdirVoiceGuildScrollScrollBar
+    if bar then
+        Slider(bar)
+        for _, side in ipairs({ "Up", "Down" }) do
+            local b = _G["AmdirVoiceGuildScrollScrollBarScroll" .. side .. "Button"]
+            if b then b:SetAlpha(0) end -- гортає коліщатко
+        end
+    end
+    -- рядки додаються, коли вікно розтягують
+    local done, wait = 0, 1
+    f:HookScript("OnUpdate", function(_, dt)
+        wait = wait + dt
+        if wait < 0.2 then return end
+        wait = 0
+        for i = done + 1, #f.rows do
+            local row = f.rows[i]
+            row.name:SetFont(A.TEXT, 12)
+            row.name:SetShadowOffset(1, -1); row.name:SetShadowColor(0, 0, 0, 0.9)
+            row:SetHighlightTexture(A.WHITE)
+            row:GetHighlightTexture():SetVertexColor(C.brass[1], C.brass[2], C.brass[3], 0.16)
+            done = i
+        end
+    end)
+end
+
+local LIST = { AmdirVoiceGuildPanel = Voice, MVCVolumeFrame = Bid, AmdirSpacesFrame = Spaces, AmdirSpacesRules = Bid, WorldBidMainFrame = Bid, WorldBidSettingsFrame = Bid, WorldBidPromptFrame = Bid, WorldBidBuyOrdersFrame = Bid }
 A:Module("skins", {
-    name = "Вікна аддонів", tip = "AmdirSpaces і вікно аукціону гравців у тому самому вигляді, що й решта.",
+    name = "Вікна аддонів", tip = "AmdirSpaces, аукціон гравців і гільд-войс у тому самому вигляді, що й решта.",
     options = {},
     Enable = function()
         -- частина вікон створюється лише під час першого відкриття

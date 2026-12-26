@@ -188,14 +188,17 @@ end
 local function Pips(self, n, w, h)
     local list = CreateFrame("Frame", nil, self)
     list:SetAllPoints()
-    local each = (w - (n - 1) * 3) / n
     for i = 1, n do
         local b = A.StatusBar(list)
-        b:SetWidth(each); b:SetHeight(h)
-        b:SetPoint("BOTTOMLEFT", self, "TOPLEFT", (i - 1) * (each + 3), 4)
+        b:SetHeight(h)
         A.Edge(b, C.black, 1, 1)
         list[i] = b
     end
+    self.FitPips = function(width)
+        local each = (width - (n - 1) * 3) / n
+        for i, b in ipairs(list) do b:SetWidth(each); b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", self, "TOPLEFT", (i - 1) * (each + 3), 4) end
+    end
+    self.FitPips(w)
     return list
 end
 
@@ -242,16 +245,41 @@ local function PaintHealth(h, unit)
     end
 end
 
-local function Style(self, unit)
-    local kind = (unit or "raid"):match("^boss") and "boss" or unit or "raid"
-    if not SIZE[kind] then kind = "raid" end
+local function Size(kind)
     local w, h, ph = unpack(SIZE[kind])
-    if kind == "raid" and not A.db.raid.mana then ph = 0 end
+    if kind == "raid" then w, h = A.db.raid.w, A.db.raid.h; if not A.db.raid.mana then ph = 0 end end
     if kind == "player" or kind == "target" then w, h = db.width, db.height; if h < 36 then ph = 5 end
     elseif kind == "targettarget" or kind == "pet" or kind == "focus" or kind == "focustarget" or kind == "boss" then
         local k = db.small / 100
         w, h = math.floor(w * k + 0.5), math.floor(h * k + 0.5)
     end
+    return w, h, ph
+end
+
+-- Новий розмір уже створеної рамки, без перезавантаження.
+local function Fit(self)
+    local w, h = Size(self.kind)
+    if self.fitW == w and self.fitH == h then return end
+    self.fitW, self.fitH = w, h
+    self:SetAttribute("initial-width", w); self:SetAttribute("initial-height", h)
+    self:SetWidth(w); self:SetHeight(h)
+    if self.box then self.box:SetWidth(h); self.box:SetHeight(h) end
+    if self.FitPips then self.FitPips(w) end
+    if self.kind == "target" or self.kind == "player" then
+        for _, d in ipairs({ self.Debuffs, self.Buffs }) do d:SetWidth(w); d.anchoredIcons = 0; if d.ForceUpdate then d:ForceUpdate() end end
+        self.Stack()
+    end
+    if self.Castbar and self.kind ~= "player" then self.Castbar.holder:SetWidth(w) end
+end
+function A.FitUnits(raid)
+    for _, f in ipairs(oUF.objects) do if f.kind and (f.kind == "raid") == raid then Fit(f) end end
+end
+
+local function Style(self, unit)
+    local kind = (unit or "raid"):match("^boss") and "boss" or unit or "raid"
+    if not SIZE[kind] then kind = "raid" end
+    local w, h, ph = Size(kind)
+    self.fitW, self.fitH = w, h
     local big, small = kind == "player" or kind == "target", kind == "raid"
     self.kind, self.colors = kind, colors
     self:SetAttribute("initial-width", w)
@@ -284,6 +312,7 @@ local function Style(self, unit)
     local portrait = big and db.portrait ~= "none" or mini
     if portrait then
         local box = CreateFrame("Frame", nil, self)
+        self.box = box
         box:SetWidth(h); box:SetHeight(h)
         if kind == "player" then box:SetPoint("RIGHT", self, "LEFT", -4, 0) else box:SetPoint("LEFT", self, "RIGHT", 4, 0) end
         A.Fill(box, "BACKGROUND", C.panel, 0.95):SetAllPoints()
@@ -556,6 +585,7 @@ A:Module("units", {
             EclipseBarFrame:ClearAllPoints()
             EclipseBarFrame:SetPoint("CENTER", m)
         end
+        A.OnPlan(function() A.FitUnits(false) end)
     end,
 })
 
@@ -586,7 +616,16 @@ A:Module("raid", {
     Enable = function(_, d)
         A.SafeMenu()
         if not db then db = A.db.units end
-        SIZE.raid[1], SIZE.raid[2] = d.w, d.h
+        local headers = {}
+        A.OnPlan(function()
+            if d.w == A.raidW and d.h == A.raidH then return end
+            A.raidW, A.raidH = d.w, d.h
+            A.FitUnits(true)
+            for _, h in ipairs(headers) do h:SetAttribute("maxColumns", h:GetAttribute("maxColumns")) end -- перерахувати ряди
+            A.RaidRedraw()
+            A.After("raidfit", 0.3, function() A:RefreshUnits() end)
+        end)
+        A.raidW, A.raidH = d.w, d.h
         A.RaidStart()
         oUF:SetActiveStyle("Amdir")
         -- рейдові рамки HD-клієнта
@@ -609,6 +648,7 @@ A:Module("raid", {
             "yOffset", -3, "point", "TOP", "groupFilter", "1,2,3,4,5,6,7,8", "groupingOrder", "1,2,3,4,5,6,7,8", "groupBy", "GROUP",
             "maxColumns", 8, "unitsPerColumn", 5, "columnSpacing", 3, "columnAnchorPoint", "LEFT")
         h:SetPoint("TOPLEFT", m)
+        headers[1] = h
         -- у бою нових кнопок не створити, тож робимо всі одразу
         if not InCombatLockdown() then
             local was = h:IsShown()
@@ -624,6 +664,7 @@ A:Module("raid", {
                 "groupFilter", roles, "groupBy", "ROLE", "groupingOrder", roles, "maxColumns", 2, "unitsPerColumn", 5, "columnSpacing", 3, "columnAnchorPoint", d.tankcol and "LEFT" or "BOTTOM")
             local corner = d.tankcol and "TOPLEFT" or "BOTTOMLEFT"
             th:SetPoint(corner, t, corner)
+            headers[2] = th
             if not InCombatLockdown() then
                 local was = th:IsShown()
                 th:Show()

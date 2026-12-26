@@ -118,10 +118,15 @@ A:Module("info", {
         A.aiCell = cells[#cells]
 
         if tiny then for i, b in ipairs(cells) do if i == 4 or i == 5 then b.share = 0; b:Hide() end end end
-        local sum, x = 0, 0
+        local sum = 0
         for _, b in ipairs(cells) do sum = sum + b.share end
         for _, b in ipairs(cells) do b.share = b.share / sum end
-        for _, b in ipairs(cells) do b:SetWidth(math.max(1, w * b.share)); b:SetPoint("LEFT", x, 0); x = x + w * b.share end
+        local function Fit()
+            local w, x = m:GetWidth(), 0
+            for _, b in ipairs(cells) do b:SetWidth(math.max(1, w * b.share)); b:SetPoint("LEFT", x, 0); x = x + w * b.share end
+        end
+        Fit()
+        A.OnPlan(Fit)
         local wait = 1
         f:SetScript("OnUpdate", function(_, dt)
             wait = wait + dt

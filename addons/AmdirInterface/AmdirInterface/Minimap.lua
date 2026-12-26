@@ -50,6 +50,15 @@ A:Module("minimap", {
         end
         A:On("ZONE_CHANGED ZONE_CHANGED_INDOORS ZONE_CHANGED_NEW_AREA PLAYER_ENTERING_WORLD", Zone)
 
+        A.OnPlan(function()
+            local s = db.size
+            if m:GetWidth() ~= s then m:SetWidth(s); m:SetHeight(s) end
+            if MinimapCluster:GetWidth() == s then return end
+            MinimapCluster:SetWidth(s); MinimapCluster:SetHeight(s)
+            Minimap:SetWidth(s); Minimap:SetHeight(s)
+            zone:SetWidth(s - 50)
+        end)
+
         local coords = A.Text(rim, 12, C.text, "CENTER")
         coords:SetPoint("BOTTOM", 0, 5)
         local wait = 0

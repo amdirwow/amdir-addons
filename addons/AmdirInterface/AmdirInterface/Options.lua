@@ -47,6 +47,7 @@ local function Changed(o, m)
     if o.reload then dirty = true; A:DrawOptions()
     elseif o.apply and A[o.apply] and m.running then A[o.apply](A) end
 end
+function A.OptionChanged(o, m) Changed(o, m) end
 
 local function ModulePage(m)
     local p = CreateFrame("Frame", nil, win)
@@ -181,7 +182,13 @@ end
 function A:ToggleOptions()
     if self.off then self.Print("спершу вимкни " .. self.off .. ".") return end
     if not win then Create() end
-    if win:IsShown() then win:Hide() else self:DrawOptions(); win:Show() end
+    if win:IsShown() then win:Hide() return end
+    if self.stale then -- розміри мінялися мишкою: сторінки намалюємо наново
+        self.stale = nil
+        for id, p in pairs(pages) do p:Hide(); pages[id] = nil end
+    end
+    self:OpenPage(page)
+    win:Show()
 end
 
 ---------------------------------------------------------------------------------------------------

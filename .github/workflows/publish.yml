@@ -26,7 +26,7 @@ jobs:
         # Нема лише при першому запуску (404). Будь-яка інша невдача - стоп: без попереднього каталогу
         # збереглися б не всі дати й пакети.
         run: |
-          code=$(curl -sS -w '%{http_code}' "https://raw.githubusercontent.com/$REPO/catalog/index.tsv" -o previous.tsv)
+          code=$(curl -sS --retry 6 --retry-delay 10 -w '%{http_code}' "https://raw.githubusercontent.com/$REPO/catalog/index.tsv" -o previous.tsv)
           if [ "$code" = 404 ]; then rm -f previous.tsv; elif [ "$code" != 200 ]; then echo "::error::каталог: HTTP $code"; exit 1; fi
       - name: Збірка
         id: build

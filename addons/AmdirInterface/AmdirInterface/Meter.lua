@@ -110,6 +110,7 @@ A:Module("meter", {
         end
         hooksecurefunc(display, "ApplySettings", function(_, win) if win then Skin(win) end end)
         function A.RefreshMeter() for _, win in ipairs(Skada:GetWindows()) do Skin(win) end end
+        A.OnPlan(A.RefreshMeter)
         A.RefreshMeter()
         A.After("meter", 1, A.RefreshMeter) -- Skada домальовує вікна трохи пізніше
     end,

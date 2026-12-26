@@ -142,6 +142,7 @@ A:Module("chat", {
             GeneralDockManager:SetHeight(22)
         end
         A.RefreshChat = Refresh
+        A.OnPlan(Refresh)
         A.ChatSize = function() db.sizes = nil; Refresh() end
         -- Вікно можна тягти за вкладку й розтягувати за куток, як у грі: панель, вкладки й чат-бар їдуть разом із ним.
         local grip = ChatFrame1.resizeButton

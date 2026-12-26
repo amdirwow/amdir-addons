@@ -32,6 +32,12 @@ A.CHATS = {
 }
 local function Find(list, id) for _, v in ipairs(list) do if v[1] == id then return v end end return list[1] end
 
+-- Панелі стійок і улюбленця: own.stance, own.pet.
+function A.SmallBar(key)
+    local o = A.BarOwn(key)
+    local cols, size = o.cols or 10, o.size or 27
+    return cols * (size + 3) - 3, math.ceil(10 / cols) * (size + 3) - 3, cols, size
+end
 function A.BarOwn(i) return A.db.bars.own and A.db.bars.own[i] or {} end
 function A.BarCount() return math.min(A.db.bars.count, #A.BARS) end
 
@@ -43,6 +49,10 @@ function A.Plan()
         local r = { key = key, kind = kind, w = w, h = h, point = point, x = x, y = y }
         plan[key], plan.list[#plan.list + 1] = r, r
         return r
+    end
+    local function PutSmall(key, ...)
+        local w, h = A.SmallBar(key)
+        return Put("bar_" .. key, "small", w, h, ...)
     end
     local map = db.on.minimap and not A:Rival(A.modules.minimap) and db.minimap.size or 150
     local bars = db.on.bars and not A:Rival(A.modules.bars)
@@ -152,22 +162,22 @@ function A.Plan()
         end
         if chatAt == "middle" then
             local x, by = chatW / 2 + 8, blockTop + 6
-            Put("bar_stance", "small", 297, 27, "BOTTOM", -x - 148.5, by)
+            PutSmall("stance", "BOTTOM", -x - 148.5, by)
             Put("totems", "small", 230, 38, "BOTTOM", -x - 115, by)
-            Put("bar_pet", "small", 297, 27, "BOTTOM", petRight and x + 148.5 or -x - 148.5, by)
+            PutSmall("pet", "BOTTOM", petRight and x + 148.5 or -x - 148.5, by)
             topY = math.max(g + under + chatTop, by + (A.CLASS == "SHAMAN" and 38 or 27))
         else
             local narrow = wide < 600
             y = y + gap
-            Put("bar_stance", "small", 297, 27, "BOTTOM", narrow and 0 or -wide / 2 + 148.5, y)
+            PutSmall("stance", "BOTTOM", narrow and 0 or -wide / 2 + 148.5, y)
             Put("totems", "small", 230, 38, "BOTTOM", narrow and 0 or -wide / 2 + 115, y)
-            Put("bar_pet", "small", 297, 27, "BOTTOM", narrow and 0 or wide / 2 - 148.5, narrow and y + 30 or y)
+            PutSmall("pet", "BOTTOM", narrow and 0 or wide / 2 - 148.5, narrow and y + 30 or y)
             topY = math.max(y + (narrow and 57 or 27) + (A.CLASS == "SHAMAN" and 11 or 0), blockTop + 6)
         end
     else topY = 169 end
     plan.wide, plan.right = math.max(wide, 400), stacked and colX or 0
     local dockX = -g - (stacked and 0 or colX + 5)
-    if bars then Put("micro", "micro", dockW, strip, "BOTTOMRIGHT", dockX, dockY) end
+    if bars then Put("micro", "micro", d.microw > 0 and d.microw or dockW, strip, "BOTTOMRIGHT", dockX, dockY) end
     if meter then Put("meter", "chat", dockW, meterH, "BOTTOMRIGHT", dockX, dockY + (bars and strip + gap or 0)) end
     plan.right = colX
 
@@ -324,6 +334,7 @@ function A.LayoutControls(parent, y, w, Changed)
     -- розставлене руками не губимо: його можна повернути
     local function Fresh() if next(db.pos) then db.oldPos = db.pos; db.pos = {} end end
     local function Set() Changed(); Redraw() end
+    local function Live() A.Relayout(); Redraw() end
     local function Row(list, at, get, set)
         local bw = (w - (#list - 1) * 6) / #list
         for i, v in ipairs(list) do
@@ -333,11 +344,11 @@ function A.LayoutControls(parent, y, w, Changed)
         end
     end
     local half = (w - 48) / 3
-    A.Slider(parent, half, "Відступ від низу", 0, 60, 1, function() return db.bars.low end, function(v) db.bars.low = v; Set() end,
+    A.Slider(parent, half, "Відступ від низу", 0, 60, 1, function() return db.bars.low end, function(v) db.bars.low = v; Live() end,
         "0 - панелі, чат і меню лежать на самому краю екрана."):SetPoint("TOPLEFT", 2 * (half + 24), y)
-    A.Slider(parent, half, "Скільки панелей", 1, #A.BARS, 1, function() return A.BarCount() end, function(v) db.bars.count = v; Set() end,
+    A.Slider(parent, half, "Скільки панелей", 1, #A.BARS, 1, function() return A.BarCount() end, function(v) db.bars.count = v; Live() end,
         "У грі 120 комірок на персонажа. Частину займають подоби або стійки, тому в різних класів вільних панелей від 6 до 10."):SetPoint("TOPLEFT", 0, y)
-    A.Slider(parent, half, "Розмір кнопок", 24, 48, 1, function() return db.bars.size end, function(v) db.bars.size = v; Set() end):SetPoint("TOPLEFT", half + 24, y)
+    A.Slider(parent, half, "Розмір кнопок", 24, 48, 1, function() return db.bars.size end, function(v) db.bars.size = v; Live() end):SetPoint("TOPLEFT", half + 24, y)
     Row(A.STYLES, y - 48, function() return db.bars.style end, function(v)
         -- "Чиста" вмикає той самий перемикач, що й на сторінці панелей: його видно й можна вимкнути
         if (v == "min") ~= (db.bars.style == "min") then db.bars.fade = v == "min" end
