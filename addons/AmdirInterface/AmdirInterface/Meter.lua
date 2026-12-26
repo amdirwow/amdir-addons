@@ -14,6 +14,7 @@ function A.MeterOn() return A.db.on.meter and A.db.meter.place and IsAddOnLoaded
 A:Module("meter", {
     name = "Лічильник", tip = "Шкода, зцілення, бос, смерті й решта вкладками в одному вікні. Усередині - Skada, її меню під шестернею.", rivals = { "Skada" },
     options = {
+        { key = "details", type = "switch", text = "Подробиці у «Усе»", default = true, apply = "MeterDetails", tip = "Закляття й цілі кожного гравця не лише за один бій, а й за всі разом. Збираються з наступного бою. Займає більше пам'яті." },
         { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Вимкни, щоб поставити вікно самому." },
         { key = "tabs", type = "switch", text = "Вкладки над вікном", default = true, reload = true, tip = "Шкода, лікування, бос, смерті й решта в одному вікні. Наведи на вкладку - побачиш перші рядки, не перемикаючи." },
         { key = "same", type = "switch", text = "Розмір як у чату", default = true, reload = true },
@@ -32,6 +33,9 @@ A:Module("meter", {
     end,
     Enable = function(_, db)
         if not Skada then return end
+        -- без цього Skada в «Усе» пам'ятає лише суми, і клік по гравцеві нічого не відкриває
+        function A.MeterDetails() Skada.profile.totalidc = db.details or nil end
+        if IsAddOnLoaded(OWN) and Skada.profile then A.MeterDetails() end
         local display = Skada:GetModule("BarDisplay", true) or Skada:GetModule("Bar Display", true) -- назва різна в різних версіях
         if not display then return end
         local m

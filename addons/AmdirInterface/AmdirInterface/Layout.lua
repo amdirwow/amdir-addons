@@ -199,9 +199,9 @@ function A.Plan()
     if look == "top" then
         Put("player", "unit", u, uh, "TOPLEFT", 62, -14)
         Put("target", "unit", u, uh, "TOPLEFT", 86 + u, -14)
-        Put("targettarget", "unit", 126 * k, 28 * k, "TOPLEFT", 148 + 2 * u, -14)
+        Put("targettarget", "unit", 126 * k, 28 * k, "TOPLEFT", 90 + 2 * u, -18 - uh)
         Put("pet", "unit", 110 * k, 26 * k, "TOPLEFT", 62, -22 - uh)
-        Put("focus", "unit", 170 * k, 36 * k, "TOPLEFT", 148 + 2 * u, -14 - 28 * k - 18)
+        Put("focus", "unit", 170 * k, 36 * k, "TOPLEFT", 148 + 2 * u, -14)
     elseif look == "near" then
         local x, cy = u / 2 + 170, math.max(-60, high + 74 - H / 2)
         Put("player", "unit", u, uh, "CENTER", -x, cy)

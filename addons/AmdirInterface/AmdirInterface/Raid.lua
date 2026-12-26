@@ -75,8 +75,9 @@ function A.RaidFace(f, hp)
         A.Crop(b.icon)
         b.cd = CreateFrame("Cooldown", nil, b)
         b.cd:SetAllPoints(); b.cd:SetReverse(true)
+        b.cd.amdirKind = "debuffs"
         local over = CreateFrame("Frame", nil, b)
-        over:SetAllPoints(); over:SetFrameLevel(b.cd:GetFrameLevel() + 1)
+        over:SetAllPoints(); over:SetFrameLevel(b.cd:GetFrameLevel() + 4) -- заряди поверх часу
         A.Edge(over, C.black, 1, 1, "OVERLAY")
         b.rim = over
         b.count = A.Text(over, 11, C.text, "RIGHT", false, "OUTLINE")
@@ -251,7 +252,7 @@ function A.RaidBox(f)
 end
 -- Колір під смугою. SetAlpha скидає перехід, тому прозорість задаємо разом із ним.
 local function Back(hp)
-    local b, a = hp.back, hp.far and 0.35 or 1
+    local b, a = hp.back, 1
     local c = b.color
     if not c then return end
     if b.fade then
@@ -259,19 +260,12 @@ local function Back(hp)
         b:SetGradientAlpha("VERTICAL", c[1] * 0.87, c[2] * 0.87, c[3] * 0.87, a, c[1] * 0.42, c[2] * 0.42, c[3] * 0.42, a) -- знизу світліше
     else b:SetTexture(c[1] * 0.18, c[2] * 0.18, c[3] * 0.18, 0.95) end
 end
--- Далеко: гасне вміст, а рамка лишається. Прозорою вся рамка губила край, і колір класу просвічував.
+-- Далеко: блідне вся рамка, як в AmdirFrame.
 function A.RaidFar(f, far)
     far = far and true or false
     if f.far == far then return end
     f.far = far
-    local a = far and 0.42 or 1
-    local hp, mp = f.Health or f.hp, f.Power or f.mp
-    hp.far = far
-    Back(hp)
-    if A.db.raid.look ~= "amdir" then hp:SetAlpha(a) end
-    if mp then mp:SetAlpha(a) end
-    f.face:SetAlpha(a)
-    if f.top then f.top:SetAlpha(a) end
+    f:SetAlpha(far and A.db.raid.far / 100 or 1)
 end
 
 -- Заливка: темна смуга, під якою колір класу (як в AmdirFrame), або навпаки.

@@ -114,7 +114,8 @@ A:Module("info", {
             t:AddLine("Натисни - календар, правою - годинник", 0.56, 0.60, 0.68)
         end, function(_, button) if button == "RightButton" then ToggleTimeManager() else ToggleCalendar() end end)
 
-        Cell(0.06, function() return A.Hex(unpack(C.brass)) .. "AI|r" end, function(t) t:AddLine("Amdir Interface", 1, 1, 1); t:AddLine("Налаштування", 0.75, 0.78, 0.84) end, function() A:ToggleOptions() end)
+        Cell(0.06, function() return A.Hex(unpack(C.brass)) .. "AI|r" end, function(t) t:AddLine("Amdir Interface", 1, 1, 1); t:AddLine("Лівий клік - налаштування, правий - рухати панелі", 0.75, 0.78, 0.84) end, function(_, button) if button == "RightButton" then A:Unlock() else A:ToggleOptions() end end)
+        A.aiCell = cells[#cells]
 
         if tiny then for i, b in ipairs(cells) do if i == 4 or i == 5 then b.share = 0; b:Hide() end end end
         local sum, x = 0, 0

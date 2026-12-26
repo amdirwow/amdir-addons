@@ -111,15 +111,17 @@ local function Glide(bar)
     end
 end
 
-local function SkinAura(_, b)
+local function SkinAura(row, b)
+    b.cd.amdirKind = row.kind
     A.Crop(b.icon)
     b.icon:SetDrawLayer("ARTWORK")
     A.Fill(b, "BACKGROUND", C.black):SetAllPoints()
     A.Edge(b, C.black, 1, 1, "OVERLAY")
     b.overlay:SetTexture(nil)
     b.overlay.Show = A.Dummy
-    b.count:SetFont(A.TEXT, 11, "OUTLINE")
-    b.count:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.count:GetParent():SetFrameLevel(b.cd:GetFrameLevel() + 4) -- поверх часу
+    b.count:SetFont(A.TEXT, math.max(11, math.floor(row.size * 0.5)), "OUTLINE")
+    b.count:SetPoint("BOTTOMRIGHT", 2, -2)
     b.cd:SetReverse(true)
 end
 local function PaintAura(_, unit, b, _, _, _, _, kind)
@@ -134,7 +136,7 @@ local function PaintAura(_, unit, b, _, _, _, _, kind)
 end
 local function AuraRow(self, size, n, w)
     local f = CreateFrame("Frame", nil, self)
-    f.size, f.spacing, f.num = size, 3, n
+    f.size, f.spacing, f.num, f.kind = size, 3, n, "debuffs"
     f:SetWidth(w); f:SetHeight(size)
     f.PostCreateIcon, f.PostUpdateIcon = SkinAura, PaintAura
     return f
@@ -278,7 +280,8 @@ local function Style(self, unit)
     hp.owner, hp.frequentUpdates, hp.PostUpdate = self, big, PaintHealth
     self.Health = hp
 
-    local portrait = big and db.portrait ~= "none"
+    local mini = kind == "targettarget" and db.tot
+    local portrait = big and db.portrait ~= "none" or mini
     if portrait then
         local box = CreateFrame("Frame", nil, self)
         box:SetWidth(h); box:SetHeight(h)
@@ -286,7 +289,7 @@ local function Style(self, unit)
         A.Fill(box, "BACKGROUND", C.panel, 0.95):SetAllPoints()
         A.Edge(box, C.black, 1, 1)
         A.Shadow(box, 6)
-        if db.portrait == "class" then
+        if db.portrait == "class" or mini then
             -- у гравців значок класу, в істот звичайний портрет
             local t = box:CreateTexture(nil, "ARTWORK")
             t:SetAllPoints()
@@ -377,7 +380,7 @@ local function Style(self, unit)
         self.GroupRoleIndicator = Icon(small and 11 or 12, small and "LEFT" or "BOTTOMLEFT", small and 1 or 7, small and 3 or 7)
         if small then self.GroupRoleIndicator.PostUpdate = function(icon, tank, heal) if not (tank or heal) then icon:Hide() end end end -- бійців більшість, їм значок лише закриває ім'я
         if small and not A.db.raid.roles then self.GroupRoleIndicator:Hide(); self.GroupRoleIndicator = nil end
-        self.Range = { insideAlpha = 1, outsideAlpha = 0.45 }
+        self.Range = { insideAlpha = 1, outsideAlpha = A.db.raid.far / 100 }
         if small then self.Range.Override = function(f) if f.unit then A.RaidFar(f, UnitIsConnected(f.unit) and not UnitInRange(f.unit)) end end end
     end
     if kind == "player" then
@@ -399,7 +402,7 @@ local function Style(self, unit)
         local size = db.auras
         self.Debuffs = AuraRow(self, size, 16, w)
         self.Buffs = AuraRow(self, math.floor(size * 0.77 + 0.5), 11, w)
-        self.Buffs.showStealableBuffs = true
+        self.Buffs.showStealableBuffs, self.Buffs.kind = true, "buffs"
         -- Ефекти впритул до рамки. Під рамкою смуга закляття стає вже після них.
         local function Tall(d, n)
             local step = d.size + d.spacing
@@ -516,6 +519,7 @@ A:Module("units", {
         { key = "portrait", type = "choice", text = "Портрет гравця й цілі", list = { { "model", "3D-модель" }, { "class", "Іконка класу" }, { "none", "Без портрета" } }, default = "model", reload = true },
         { key = "hpself", type = "choice", text = "Твоє здоров'я", list = HP, default = "both", apply = "RefreshUnits" },
         { key = "hpother", type = "choice", text = "Здоров'я цілі, фокуса, босів і групи", list = HP, default = "both", apply = "RefreshUnits" },
+        { key = "tot", type = "switch", text = "Іконка цілі цілі", default = true, reload = true, tip = "Клас гравця або портрет істоти праворуч від рамки." },
         { key = "smooth", type = "switch", text = "Плавні смуги", default = true, reload = true },
         { key = "castbar", type = "switch", text = "Смуги заклять", default = true, reload = true },
         { key = "width", type = "slider", text = "Ширина гравця й цілі", min = 120, max = 300, step = 10, default = 230, reload = true },
@@ -569,6 +573,7 @@ A:Module("raid", {
         { key = "font", type = "slider", text = "Розмір шрифту", min = 9, max = 16, step = 1, default = 12, reload = true },
         { key = "debuff", type = "slider", text = "Іконка дебафу", min = 12, max = 34, step = 1, default = 20, reload = true, tip = "Небезпечний дебаф посередині рамки. Той, що ти можеш зняти, меншим у нижньому лівому кутку." },
         { key = "mark", type = "slider", text = "Мітки в кутах", min = 4, max = 12, step = 1, default = 6, reload = true, tip = "Квадратики твоїх хотів, щитів і бафів, яких бракує." },
+        { key = "far", type = "slider", text = "Видимість далеких, %", min = 10, max = 100, step = 5, default = 40, reload = true, tip = "Хто далі за дальність зцілення, той блідне весь, як в AmdirFrame." },
         { key = "tanks", type = "switch", text = "Окремо головні танки (МТ)", default = true, reload = true, tip = "Ті, кого лідер призначив головним танком: правий клік по рамці в рейді." },
         { key = "assists", type = "switch", text = "Поруч із ними помічники (ОТ)", default = true, reload = true },
         { key = "tankcol", type = "switch", text = "Танки стовпчиком", default = false, reload = true, tip = "МТ й ОТ один під одним, а не в ряд." },

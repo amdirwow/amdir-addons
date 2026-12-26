@@ -7,6 +7,7 @@ A:Module("auras", {
     options = {
         { key = "size", type = "slider", text = "Розмір", min = 22, max = 44, step = 1, default = 31, apply = "RefreshAuras" },
         { key = "row", type = "slider", text = "Іконок у ряду", min = 6, max = 20, step = 1, default = 12, apply = "RefreshAuras" },
+        { key = "time", type = "switch", text = "Час під іконками", default = true, apply = "RefreshAuras" },
     },
     Enable = function(_, db)
         local mapOn = A.db.on.minimap and not A:Rival(A.modules.minimap)
@@ -29,13 +30,13 @@ A:Module("auras", {
                 if debuff then hooksecurefunc(border, "SetVertexColor", function(_, r, g, bl) b:SetEdge(r, g, bl) end) else b:SetEdge(0.60, 0.35, 0.85) end
             end
             if time then time:SetFont(A.TEXT, 11, "OUTLINE"); time:ClearAllPoints(); time:SetPoint("TOP", b, "BOTTOM", 0, -2) end
-            if count then count:SetFont(A.TEXT, 12, "OUTLINE"); count:ClearAllPoints(); count:SetPoint("BOTTOMRIGHT", 0, 1) end
+            if count then count:SetDrawLayer("OVERLAY"); count:SetFont(A.TEXT, 13, "OUTLINE"); count:ClearAllPoints(); count:SetPoint("BOTTOMRIGHT", 0, 1) end
         end
         local function Place(b, i, down)
             local s = db.size
             b:SetWidth(s); b:SetHeight(s)
             b:ClearAllPoints()
-            b:SetPoint("TOPRIGHT", m, "TOPRIGHT", -((i - 1) % db.row) * (s + 5), -(math.floor((i - 1) / db.row) + down) * (s + 17))
+            b:SetPoint("TOPRIGHT", m, "TOPRIGHT", -((i - 1) % db.row) * (s + 5), -(math.floor((i - 1) / db.row) + down) * (s + (db.time and 17 or 5)))
         end
         local rows = 0
         local function Buffs()
@@ -59,6 +60,7 @@ A:Module("auras", {
             Place(b, i, rows)
         end)
         hooksecurefunc("AuraButton_UpdateDuration", function(b, left)
+            if not db.time then if b.duration then b.duration:Hide() end return end
             if left and b.duration then b.duration:SetText(A.Clock(left)); if left < 60 then b.duration:SetTextColor(1, 0.85, 0.45) else b.duration:SetTextColor(0.93, 0.91, 0.85) end end
         end)
         A.RefreshAuras = function() BuffFrame_Update(); Buffs() end

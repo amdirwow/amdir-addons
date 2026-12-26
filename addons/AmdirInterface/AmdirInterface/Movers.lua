@@ -188,6 +188,7 @@ function A:Unlock(on)
     if on == nil then on = not self.unlocked end
     self.unlocked = on
     if on and not grid then Grid() end
+    if self.aiCell then self.aiCell:SetFrameStrata(on and "FULLSCREEN" or self.aiCell:GetParent():GetFrameStrata()) end -- другий правий клік по AI завершує
     if grid then if on then grid:Show() else grid:Hide() end end
     for _, m in ipairs(movers) do
         if on then m.overlay = m.overlay or Overlay(m); m.overlay:Show() elseif m.overlay then m.overlay:Hide() end
