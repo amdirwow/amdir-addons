@@ -25,7 +25,7 @@ local function Square(b)
 end
 
 A:Module("buttons", {
-    name = "Кнопки аддонів", tip = "BTCollector збирає кнопки з мінікарти, а ми показуємо їх рівними комірками під нею. Панель можна тягти мишкою за будь-яку кнопку.",
+    name = "Кнопки аддонів", tip = "BTCollector збирає кнопки з мінікарти, а ми показуємо їх рівними комірками під нею. Панель можна тягти мишкою за будь-яку кнопку, а за кутики - міняти кількість стовпців і рядів.",
     options = {
         { key = "size", type = "slider", text = "Розмір", min = 18, max = 40, step = 1, default = 24, apply = "RefreshButtons" },
         { key = "columns", type = "slider", text = "Кнопок у ряду", min = 1, max = 12, step = 1, default = 6, apply = "RefreshButtons" },
@@ -48,7 +48,31 @@ A:Module("buttons", {
         local was = { columns = own.columns, buttonSize = own.buttonSize }
         A:On("PLAYER_LOGOUT", function() own.columns, own.buttonSize = was.columns, was.buttonSize end)
 
-        for _, f in ipairs({ panel.resizeTopLeft, panel.resizeTopRight, panel.resizeBottomLeft, panel.resizeBottomRight }) do f:SetAlpha(0); f:EnableMouse(false) end
+        -- Кутики: тягнеш убік - міняються стовпці, вгору чи вниз - ряди. Видно, коли мишка над панеллю.
+        local corners, total, sizing = {}, 0, nil
+        for i, f in ipairs({ panel.resizeTopLeft, panel.resizeTopRight, panel.resizeBottomLeft, panel.resizeBottomRight }) do
+            local fx, fy = i % 2 == 1 and -1 or 1, i <= 2 and 1 or -1
+            corners[i] = f
+            f:SetAlpha(0)
+            f:SetWidth(13); f:SetHeight(13)
+            local function Stop() if sizing == f then sizing = nil; f:SetScript("OnUpdate", nil) end end
+            f:SetScript("OnMouseDown", function(_, button)
+                if button ~= "LeftButton" then return end
+                sizing = f
+                local k, x0, y0 = panel:GetEffectiveScale(), GetCursorPosition()
+                local cols = math.min(db.columns, math.max(total, 1))
+                local rows = math.ceil(math.max(total, 1) / cols)
+                f:SetScript("OnUpdate", function()
+                    local x, y = GetCursorPosition()
+                    local dx, dy = (x - x0) / k * fx / (db.size + 3), (y - y0) / k * fy / (db.size + 3)
+                    local v = math.abs(dx) >= math.abs(dy) and cols + math.floor(dx + 0.5) or math.ceil(total / math.max(1, rows + math.floor(dy + 0.5)))
+                    if math.abs(dx) < 0.5 and math.abs(dy) < 0.5 then v = cols end
+                    v = math.max(1, math.min(12, math.max(total, 1), v))
+                    if v ~= db.columns then db.columns = v; A.stale = true; A.RefreshButtons() end
+                end)
+            end)
+            f:SetScript("OnMouseUp", Stop); f:SetScript("OnHide", Stop)
+        end
         -- ручку видно, коли навести на неї; тягти можна й за самі кнопки
         local handle = panel.dragHandle
         A.Grab(panel, m)
@@ -84,6 +108,7 @@ A:Module("buttons", {
                     end
                 end
             end
+            total = n
             if m.pulled then return end
             db.rows = panel:IsShown() and math.max(1, math.ceil(n / db.columns)) or 0
             panel:ClearAllPoints()
@@ -96,8 +121,14 @@ A:Module("buttons", {
             A.After("buttons", 0.4, Look) -- він перекладає кнопки чотири рази на секунду
         end
         A.RefreshButtons()
-        local wait, scans = 0, 0
+        local wait, scans, look = 0, 0, 0
         CreateFrame("Frame"):SetScript("OnUpdate", function(self, dt)
+            look = look + dt
+            if look > 0.15 then
+                look = 0
+                local over = panel:IsShown() and (sizing or MouseIsOver(panel)) and 1 or 0
+                for _, f in ipairs(corners) do f:SetAlpha(over) end
+            end
             wait = wait + dt
             if wait < (scans < 12 and 1 or 6) then return end
             wait, scans = 0, scans + 1

@@ -169,8 +169,10 @@ local function Rows(m, Redraw)
         return list, "bars"
     end
     if key == "micro" then
-        Add("slider", "Ширина", function() return math.floor(m:GetWidth() + 0.5) end, function(v) A.db.bars.microw = v end, 150, 640)
-        Add("switch", "Як у лічильника", function() return A.db.bars.microw == 0 end, function(v) A.db.bars.microw = v and 0 or math.floor(m:GetWidth() + 0.5) end)
+        local function Long() return math.floor(math.max(m:GetWidth(), m:GetHeight()) + 0.5) end
+        Add("switch", "Стовпчиком", function() return A.db.bars.microv end, function(v) A.db.bars.microv = v; A.db.bars.microw = 0 end)
+        Add("slider", "Довжина", Long, function(v) A.db.bars.microw = v end, 150, 640)
+        Add("switch", "Довжина типова", function() return A.db.bars.microw == 0 end, function(v) A.db.bars.microw = v and 0 or Long() end)
         return list, "bars"
     end
     local e = EDIT[key]
@@ -252,9 +254,10 @@ local SIZE = {
     meter = function(_, w, h)
         local d = A.db.meter
         if d.same then d.same, d.w, d.h = false, A.db.chat.w, A.db.chat.h end
+        if A.db.chatAt == "row" and not A.db.bars.microv and A.plan.meter.h < d.h then h = h + 23 end -- під ним меню, верх лишається рівним
         local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420)); return Both(a, b)
     end,
-    micro = function(_, w) return Put(A.db.bars, "microw", Clamp(w, 150, 640)) end,
+    micro = function(_, w, h) return Put(A.db.bars, "microw", Clamp(A.db.bars.microv and h or w, 150, 640)) end,
     raid = function(_, w, h) local d = A.db.raid; local a, b = Put(d, "w", Clamp((w - 12) / 5, 34, 140)), Put(d, "h", Clamp((h - 12) / 5, 20, 80)); return Both(a, b) end,
     player = function(_, w, h) local d = A.db.units; local a, b = Put(d, "width", Clamp(w, 120, 300)), Put(d, "height", Clamp(h, 24, 60)); return Both(a, b) end,
     minimap = function(_, w, h) return Put(A.db.minimap, "size", Clamp((w + h) / 2, 130, 240)) end,
@@ -400,7 +403,11 @@ function A:Unlock(on)
     self.unlocked = on
     if on and not grid then Grid() end
     if self.aiCell then self.aiCell:SetFrameStrata(on and "FULLSCREEN" or self.aiCell:GetParent():GetFrameStrata()) end -- другий правий клік по AI завершує
-    if not on then CloseEdit() end
+    if not on then
+        CloseEdit()
+        -- приклад рейду лишався на екрані й після розставлення
+        if A.RaidShown() then A.RaidExample(0) end
+    end
     if grid then if on then grid:Show() else grid:Hide() end end
     for _, m in ipairs(movers) do
         if on and not m.off then A.ShowMover(m) elseif m.overlay then m.overlay:Hide() end

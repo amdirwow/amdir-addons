@@ -2,7 +2,7 @@
 ## Title: Amdir Interface
 ## Notes: Цілісний інтерфейс: рамки, панелі дій, мінікарта, чат, сумка, підказки, імена над головами. Налаштування: /ai
 ## Author: Amdir
-## Version: 1.6.0
+## Version: 1.6.1
 ## SavedVariables: AmdirInterfaceDB
 ## SavedVariablesPerCharacter: AmdirInterfaceCharDB
 ## OptionalDeps: ElvUI, Bartender4, Dominos, OmniCC, Bagnon, Chatter, ChatBar, TipTac, TidyPlates, SexyMap, Quartz, ShadowedUnitFrames, XPerl, HealBot, AmdirSpaces, WorldBid, Skada, BTCollector

@@ -225,6 +225,8 @@ local function LayoutMicro()
     for _, v in ipairs(MICRO) do if _G[v[1]] or late and v[1] == "AmdirCollectionsMicroButton" then list[#list + 1] = v end end
     local w, h = micro:GetWidth(), micro:GetHeight()
     -- кнопки квадратні, вільне місце ділимо між ними порівну
+    local up = h > w -- стовпчиком
+    if up then w, h = h, w end
     local size = math.min(h, (w - (#list - 1) * 2) / #list)
     local step = (w - size) / (#list - 1)
     for i, v in ipairs(list) do
@@ -236,7 +238,7 @@ local function LayoutMicro()
             b:ClearAllPoints()
             b:SetWidth(size); b:SetHeight(size)
             b:SetHitRectInsets(0, 0, 0, 0)
-            b:SetPoint("LEFT", (i - 1) * step, 0)
+            if up then b:SetPoint("TOP", 0, -(i - 1) * step) else b:SetPoint("LEFT", (i - 1) * step, 0) end
             b:Show()
             for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
                 local t = b[get](b)
@@ -283,7 +285,7 @@ A:Module("bars", {
     rivals = { "Bartender4", "Dominos", "Macaroon", "RazerNaga" },
     options = {
         { key = "low", type = "slider", text = "Відступ від низу", min = 0, max = 60, step = 1, default = 4, reload = true, tip = "0 - панелі, чат і меню лежать на самому краю екрана." },
-        { key = "microw", default = 0 }, { key = "count", type = "slider", text = "Скільки панелей", min = 1, max = #A.BARS, step = 1, default = 5, apply = "Relayout", tip = "Найбільше від 6 до 10, залежно від класу: частину комірок займають подоби або стійки." }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
+        { key = "microw", default = 0 }, { key = "microv", type = "switch", text = "Меню стовпчиком", default = false, apply = "Relayout", tip = "Мікроменю стоїть вертикально. Довжину й розмір міняєш за куток у \"Рухати елементи\"." }, { key = "count", type = "slider", text = "Скільки панелей", min = 1, max = #A.BARS, step = 1, default = 5, apply = "Relayout", tip = "Найбільше від 6 до 10, залежно від класу: частину комірок займають подоби або стійки." }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
         { key = "fade", type = "switch", text = "Стовпчики праворуч лише під мишкою", default = false, reload = true },
         { key = "empty", type = "switch", text = "Порожні комірки", default = true, reload = true, tip = "Показувати комірки, в які ще нічого не покладено. Нижній ряд видно завжди." },
         { key = "keys", type = "switch", text = "Підписи клавіш", default = true, reload = true },
@@ -412,7 +414,7 @@ A:Module("bars", {
                 elseif r then local _, _, cols, size = A.SmallBar(bar.key); Shape(bar, #bar.all, size, cols) end
             end
             Grid()
-            micro:SetWidth(A.plan.micro.w)
+            micro:SetWidth(A.plan.micro.w); micro:SetHeight(A.plan.micro.h)
             LayoutMicro()
         end)
         for _, wait in ipairs({ 1, 3, 7 }) do A.After("micro" .. wait, wait, LayoutMicro) end
