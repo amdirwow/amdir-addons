@@ -1,7 +1,7 @@
 {
   "title": "Skada",
   "category": "Рейди і підземелля",
-  "description": "Пакет лічильників бою: Skada та Details! показують шкоду, лікування, активність, смерті й інші бойові показники. Skada легший і модульний, Details! має ширші можливості аналізу.",
+  "description": "Легкий лічильник бою українською: шкода, зцілення, поглинання, смерті, розсіювання, переривання та інше. З Amdir Interface показує все це вкладками в одному вікні.",
   "source": "https://github.com/bkader/Skada-WoTLK",
   "icon": "Spell_Lightning_LightningBolt01",
   "upstream": "https://github.com/bkader/Skada-WoTLK/archive/refs/heads/main.zip",

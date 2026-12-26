@@ -62,11 +62,11 @@ end
 
 L = LibStub("AceLocale-3.0"):NewLocale("Skada", "ruRU")
 if L then
-	L["Improvement"] = "Улучшение"
-	L["Improvement modes"] = "Режимы улучшения"
-	L["Improvement comparison"] = "Сравнение улучшений"
-	L["Do you want to reset your improvement data?"] = "Вы хотите сбросить данные об улучшении?"
-	L["%s's overall data"] = "%s - Данные об улучшении"
+	L["Improvement"] = "Поступ"
+	L["Improvement modes"] = "Режими поступу"
+	L["Improvement comparison"] = "Порівняння поступу"
+	L["Do you want to reset your improvement data?"] = "Скинути дані про твій поступ?"
+	L["%s's overall data"] = "%s: дані про поступ"
 	return
 end
 

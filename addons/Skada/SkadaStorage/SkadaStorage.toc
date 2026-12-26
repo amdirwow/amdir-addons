@@ -5,7 +5,7 @@
 ## Title-esMX: Skada: |cff7fff7fAlmacenamiento|r
 ## Title-frFR: Skada: |cff7fff7fStockage|r
 ## Title-koKR: Skada: |cff7fff7f스토리지|r
-## Title-ruRU: Skada: |cff7fff7fХранение|r
+## Title-ruRU: Skada: |cff7fff7fСховище|r
 ## Title-zhCN: Skada: |cff7fff7f存储|r
 ## Title-zhTW: Skada: |cff7fff7f存儲|r
 ## Notes: Stores Skada segments.
@@ -14,7 +14,7 @@
 ## Notes-esMX: Tiandas segmentos de Skada.
 ## Notes-frFR: Stocke les segments Skada.
 ## Notes-koKR: Skada 세그먼트를 저장합니다.
-## Notes-ruRU: Хранилище сегментов Skada.
+## Notes-ruRU: Зберігає бої, записані Skada.
 ## Notes-zhCN: 存储 Skada 段。
 ## Notes-zhTW: 存儲 Skada 段。
 ## Dependencies: Skada
