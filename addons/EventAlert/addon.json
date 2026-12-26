@@ -1,0 +1,8 @@
+{
+  "title": "EventAlert",
+  "category": "Бій і класи",
+  "description": "Підказує посеред екрана, коли спрацював прок і час його використати.",
+  "icon": "Spell_Nature_Lightning",
+  "author": "CurtisTheGreat(AIM) [Real ID:  curtis AT fischerfam DOT net]",
+  "main": "EventAlert"
+}

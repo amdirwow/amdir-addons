@@ -1,0 +1,17 @@
+## Interface: 30300
+## Title: |cffff0088EBG|r ImpIgnore
+## Notes: No limit ignores. The trade-off is, players aren't notified of you ignoring them if whispering you while you are ignoring them and ignored names are not stored on the server.
+## Author: egingell
+## SavedVariables: ImpIgnoreIgnores
+## SavedVariablesPerCharacter: ImpIgnoreSettings
+## Version: v201007142117
+## X-Curse-Packaged-Version: v201007142117
+## X-Curse-Project-Name: ImpIgnore
+## X-Curse-Project-ID: impignore
+## X-Curse-Repository-ID: wow/impignore/mainline
+
+MenuClass.lua
+UTF8\utf8data.lua
+UTF8\utf8.lua
+ImpIgnore.lua
+ImpIgnoreConfig.xml

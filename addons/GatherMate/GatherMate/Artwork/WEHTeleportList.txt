@@ -1,0 +1,7 @@
+[Tarren Mill - Inside a house]
+Type:=Quick Add
+MapID:=0
+XPos:=-902.7515
+YPos:=-44.3797
+ZPos:=57.2607
+Comment:=Created with the quick add function.

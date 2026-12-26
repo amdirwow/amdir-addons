@@ -1,0 +1,8 @@
+{
+  "title": "Class Icon Not Portrait",
+  "category": "Інтерфейс",
+  "description": "Показує іконку класу замість портрета гравця.",
+  "icon": "INV_Misc_GroupNeedMore",
+  "author": "Machinelf",
+  "main": "ClassIconNotPortrait"
+}

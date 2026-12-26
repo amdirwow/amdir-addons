@@ -1,0 +1,8 @@
+{
+  "title": "ChatBar",
+  "category": "Інтерфейс",
+  "description": "Кнопки каналів біля чату: клацни й пиши одразу в групу, рейд, гільдію чи крик.",
+  "icon": "INV_Misc_Note_01",
+  "author": "AnduinLothar",
+  "main": "ChatBar"
+}

@@ -1,0 +1,125 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/..\FrameXML\UI.xsd">
+	<Frame hidden="true" name="ImpIgnoreConfig">
+		<Scripts>
+			<OnLoad>
+				self.name = "ImpIgnore"
+				InterfaceOptions_AddCategory(self)
+				self.ExpireTimeEntry = _G[self:GetName() .. "ExpireTimeEntry"]
+				self.GlobalCheckButton = _G[self:GetName() .. "GlobalCheckButton"]
+				self.Output = _G[self:GetName() .. "Output"]
+				self.GlobalSetting = _G[self:GetName() .. "GlobalSetting"]
+				self.CharSetting = _G[self:GetName() .. "CharSetting"]
+				self.OkayButton = _G[self:GetName() .. "OkayButton"]
+				self.GlobalCheckButton:SetChecked()
+			</OnLoad>
+			<OnShow>
+				local gtime = ImpIgnoreIgnores.settings.expire and SecondsToTime(ImpIgnoreIgnores.settings.expire) or "never"
+				local ctime = ImpIgnoreSettings.expire and SecondsToTime(ImpIgnoreSettings.expire) or gtime
+				self.GlobalSetting:SetText("Global Expire Time: " .. gtime)
+				self.CharSetting:SetText("Per Character Expire Time: " .. ctime)
+				self.ExpireTimeEntry:SetText("")
+			</OnShow>
+			<OnHide>
+				self.Output:SetText("")
+			</OnHide>
+		</Scripts>
+		<Layers>
+			<Layer>
+				<FontString inherits="SystemFont_Large" name="$parentHeader" text="ImpIgnore">
+					<Anchors>
+						<Anchor point="TOP" x="0" y="-10" />
+					</Anchors>
+				</FontString>
+				<FontString inherits="ChatFontNormal" enableMouse="true" name="$parentExpireTimeText" text="How long to wait before removing a player:">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="5" y="-30" />
+					</Anchors>
+				</FontString>
+				<FontString inherits="ChatFontNormal" enableMouse="true" name="$parentGlobalText" text="Set for this character or all (checked is 'all')?">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeTo="$parentExpireTimeText" x="0" y="-10" />
+					</Anchors>
+				</FontString>
+				<FontString inherits="ChatFontNormal" enableMouse="true" name="$parentGlobalSetting" text="">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeTo="$parentGlobalText" x="0" y="-40" />
+					</Anchors>
+				</FontString>
+				<FontString inherits="ChatFontNormal" enableMouse="true" name="$parentCharSetting" text="">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeTo="$parentGlobalSetting" x="0" y="-10" />
+					</Anchors>
+				</FontString>
+				<FontString inherits="ChatFontNormal" enableMouse="true" name="$parentOutput" text="">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeTo="$parentCharSetting" x="0" y="-50" />
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<EditBox autoFocus="false" inherits="InputBoxTemplate" name="$parentExpireTimeEntry">
+				<Size x="75" y="20" />
+				<Anchors>
+					<Anchor point="LEFT" relativePoint="RIGHT" relativeTo="$parentExpireTimeText" x="10" y="0" />
+				</Anchors>
+				<Scripts>
+					<OnEnterPressed>
+						self:GetParent().OkayButton:Click()
+					</OnEnterPressed>
+					<OnEscapePressed>
+						EditBox_ClearFocus(self)
+						self:SetText("")
+					</OnEscapePressed>
+				</Scripts>
+			</EditBox>
+			<CheckButton inherits="UICheckButtonTemplate" name="$parentGlobalCheckButton">
+				<Scripts>
+					<OnClick>
+						PlaySound("igMainMenuOptionCheckBoxOn")
+					</OnClick>
+				</Scripts>
+				<Anchors>
+					<Anchor point="LEFT" relativePoint="RIGHT" relativeTo="$parentGlobalText" x="10" y="0" />
+				</Anchors>
+			</CheckButton>
+			<Button inherits="UIPanelButtonTemplate" text="OKAY" name="$parentOkayButton">
+				<Size x="50" y="20" />
+				<Scripts>
+					<OnClick>
+						local cmd = (self:GetParent().GlobalCheckButton:GetChecked() and "global" or "char") .. " " .. self:GetParent().ExpireTimeEntry:GetText()
+						SlashCmdList["IMPIGNORE"](cmd)
+						self:GetParent().Output:SetText("Sending: /impignore " .. cmd)
+						self:GetParent():GetScript("OnShow")(self:GetParent())
+					</OnClick>
+				</Scripts>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeTo="$parentGlobalText" x="10" y="-10" />
+				</Anchors>
+			</Button>
+			<Button inherits="UIPanelButtonTemplate" text="HELP_LABEL" name="$parentHelpButton">
+				<Size x="50" y="20" />
+				<Scripts>
+					<OnEnter>
+						local gt = GameTooltip
+						GameTooltip_SetDefaultAnchor(gt, self)
+						gt:AddLine("Time", 0, 1, 0, 1)
+						gt:AddLine("Format: #s #m #h #d #w")
+						gt:AddLine("    #s - time in seconds.")
+						gt:AddLine("    #m - time in minutes.") 
+						gt:AddLine("    #h - time in hours.")
+						gt:AddLine("    #d - time in days.")
+						gt:AddLine("    #w - time in weeks.") 
+						gt:Show()
+					</OnEnter>
+					<OnLeave>
+						GameTooltip:Hide()
+					</OnLeave>
+				</Scripts>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativePoint="TOPRIGHT" relativeTo="$parentOkayButton" x="0" y="0" />
+				</Anchors>
+			</Button>
+		</Frames>
+	</Frame>
+</Ui>

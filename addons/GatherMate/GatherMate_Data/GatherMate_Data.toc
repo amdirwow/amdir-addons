@@ -1,0 +1,21 @@
+## Interface: 30300
+## Notes: Wowhead Data dump for GatherMate 
+## Title: GatherMateData
+## Author: kagaro, Xinhuan, Ammo (review and sounding board)
+## X-Category: Map
+## X-Email: sal.scotto@gmail.com
+## Version: 1.0
+## LoadOnDemand: 1
+## X-Generated-Version: $Revision: 236 $
+## Dependencies: GatherMate
+## X-Curse-Packaged-Version: v1.82
+## X-Curse-Project-Name: GatherMate_Data
+## X-Curse-Project-ID: gathermate_data
+## X-Curse-Repository-ID: wow/gathermate_data/mainline
+
+MiningData.lua
+HerbalismData.lua
+GasData.lua
+FishData.lua
+TreasureData.lua
+GatherMateData.lua

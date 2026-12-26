@@ -1,0 +1,8 @@
+{
+  "title": "Fatality",
+  "category": "Рейди і підземелля",
+  "description": "Пише в рейд, хто загинув, від чого і скільки було зайвої шкоди.",
+  "icon": "Ability_Creature_Cursed_02",
+  "author": "Moop",
+  "main": "Fatality"
+}

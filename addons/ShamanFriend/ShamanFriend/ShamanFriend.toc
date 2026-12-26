@@ -1,0 +1,18 @@
+## Interface: 30300
+## Title: Shaman's Friend |cff7fff7f -Ace3-|r
+## Notes: Windfury Counter and Helper for Elemental Shields, Weapon Enchants, Purge, Grounding Totem, Lightning Overload etc.
+## Version: 2.08b
+## Author: Stassart (original author Blue Glyph)
+## OptionalDeps: AceAddon-3.0, AceEvent-3.0, AceDB-3.0, AceLocale-3.0, AceConsole-3.0, AceConfig-3.0, AceGUI-3.0, AceTimer-3.0
+## X-Category: Shaman
+## X-eMail: shamanfriend (a) stassart o org
+## X-Website: http://wow.curse.com/downloads/wow-addons/details/shaman-friend.aspx
+## LoadOnDemand: 0
+## SavedVariables: ShamanFriendDB
+## X-Embeds: Ace3
+
+embeds.xml
+
+Locale\Locale.xml
+
+ShamanFriend.lua

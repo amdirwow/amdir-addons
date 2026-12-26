@@ -1,0 +1,317 @@
+-- Raid Manager Plus: вкладки "Бій" і "Зілля" та панель відновлень на екрані.
+local _, R = ...
+local ui = R.ui
+local C, Size, Fill, Text, Edge, Tip, Button, Switch, Head, Page = ui.C, ui.Size, ui.Fill, ui.Text, ui.Edge, ui.Tip, ui.Button, ui.Switch, ui.Head, ui.Page
+local WIDE = ui.W - ui.PAD * 2
+local battle, potions
+
+local function SpellButton(parent, s, size, click, isOn)
+    local b = CreateFrame("Button", nil, parent)
+    Size(b, size, size)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexture(s.icon)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    function b:Draw()
+        local on = isOn()
+        self.icon:SetDesaturated(not on)
+        self.icon:SetAlpha(on and 1 or 0.3)
+    end
+    b:SetScript("OnClick", function(self) PlaySound("igMainMenuOptionCheckBoxOn"); click(); self:Draw(); R:Changed() end)
+    b:SetScript("OnEnter", function(self) Tip(self, s.name, (s.cd and "Відновлення " .. R.Clock(s.cd) .. ". " or "") .. "Клік вмикає й вимикає.") end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
+---------------------------------------------------------------------------------------------------
+-- Вкладка "Бій"
+
+local LEFT, LOGROWS = 578, 21
+local logOffset = 0
+local MODES = { { "off", "Ні" }, { "me", "Мені" }, { "raid", "У рейд" } }
+
+local function BuildBattle()
+    local w = R.db.watch
+    local p = Page("battle")
+    battle = p
+    Head(p, "ПИСАТИ В ЧАТ", 0, 0)
+    p.rows = {}
+    for i, c in ipairs(R.CATS) do
+        local row = CreateFrame("Frame", nil, p)
+        Size(row, LEFT, 26)
+        row:SetPoint("TOPLEFT", 0, -17 - (i - 1) * 27)
+        row:EnableMouse(true)
+        row:SetScript("OnEnter", function(self) Tip(self, c.name, c.tip) end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        local label = Text(row, 12)
+        label:SetPoint("LEFT")
+        label:SetText(c.name)
+        row.mode, row.icons = {}, {}
+        for j, m in ipairs(MODES) do
+            local b = Button(row, 50, 22, m[2], function() w.mode[c.id] = m[1]; R:Changed() end)
+            b:SetPoint("LEFT", 122 + (j - 1) * 53, 0)
+            row.mode[m[1]] = b
+        end
+        for _, s in ipairs(R.SPELLS) do
+            if s.cat == c.id and s.name then
+                local b = SpellButton(row, s, 18, function() w.mute[s.id] = not w.mute[s.id] or nil end, function() return w.mode[c.id] ~= "off" and not w.mute[s.id] end)
+                b:SetPoint("LEFT", 288 + #row.icons * 19.4, 0)
+                row.icons[#row.icons + 1] = b
+            end
+        end
+        p.rows[c.id] = row
+    end
+    local y = -17 - #R.CATS * 27 - 6
+    p.lead = Switch(p, 274, "Мені - лише коли я лідер чи помічник", function() return w.onlyLead end, function(v) w.onlyLead = v end)
+    p.lead:SetPoint("TOPLEFT", 0, y)
+    p.combat = Switch(p, 274, "Закляття - лише в бою", function() return w.onlyCombat end, function(v) w.onlyCombat = v end, "Їжі, порталів і помилок на босах це не стосується.")
+    p.combat:SetPoint("TOPLEFT", 300, y)
+
+    y = y - 36
+    Head(p, "ПАНЕЛЬ ВІДНОВЛЕНЬ", 0, y)
+    p.show = Switch(p, 274, "Показувати на екрані", function() return w.show end, function(v) w.show = v; R:DrawPanel() end, "З'являється в групі й рейді. Клік по рядку пише в рейд, скільки лишилось.")
+    p.show:SetPoint("TOPLEFT", 0, y - 15)
+    p.lock = Switch(p, 274, "Закріпити на місці", function() return w.lock end, function(v) w.lock = v end)
+    p.lock:SetPoint("TOPLEFT", 300, y - 15)
+    p.panel = {}
+    for _, s in ipairs(R.SPELLS) do
+        if s.class and s.name then
+            local b = SpellButton(p, s, 26, function() w.panel[s.id] = not w.panel[s.id] end, function() return w.panel[s.id] end)
+            local n = #p.panel
+            b:SetPoint("TOPLEFT", (n % 19) * 30.4, y - 45 - math.floor(n / 19) * 30)
+            p.panel[n + 1] = b
+        end
+    end
+
+    local X = LEFT + 22
+    Head(p, "ЖУРНАЛ БОЮ", X, 0)
+    local box = CreateFrame("Frame", nil, p)
+    box:SetPoint("TOPLEFT", X, -17)
+    box:SetPoint("BOTTOMRIGHT")
+    Fill(box, "BACKGROUND", C.panel):SetAllPoints()
+    Edge(box, C.line)
+    box:EnableMouseWheel(true)
+    box:SetScript("OnMouseWheel", function(_, d) logOffset = math.max(0, math.min(#R.log - LOGROWS, logOffset + d * 3)); R:DrawLog() end)
+    p.lines = {}
+    for i = 1, LOGROWS do
+        local at, t = Text(box, 11, C.mute), Text(box, 11)
+        at:SetPoint("TOPLEFT", 7, -7 - (i - 1) * 19)
+        t:SetPoint("TOPLEFT", 66, -7 - (i - 1) * 19)
+        t:SetPoint("RIGHT", -6, 0)
+        t:SetHeight(13)
+        p.lines[i] = { at = at, text = t }
+    end
+    p.empty = Text(box, 12, C.mute)
+    p.empty:SetPoint("TOPLEFT", 10, -10)
+    p.empty:SetWidth(WIDE - LEFT - 22 - 20)
+    p.empty:SetText("Тут буде все, що помітив аддон, навіть коли в чат воно не пишеться. Чує лише тих, хто поруч.")
+end
+
+function R:DrawLog()
+    if not battle or not battle:IsVisible() then return end
+    logOffset = math.max(0, math.min(logOffset, #self.log - LOGROWS))
+    for i, line in ipairs(battle.lines) do
+        local e = self.log[math.max(0, #self.log - LOGROWS) - logOffset + i]
+        line.at:SetText(e and e.at or "")
+        line.text:SetText(e and e.text or "")
+    end
+    if #self.log == 0 then battle.empty:Show() else battle.empty:Hide() end
+end
+
+local function DrawBattle()
+    local p, w = battle, R.db.watch
+    for id, row in pairs(p.rows) do
+        for m, b in pairs(row.mode) do b:On(w.mode[id] == m) end
+        for _, b in ipairs(row.icons) do b:Draw() end
+    end
+    for _, b in ipairs(p.panel) do b:Draw() end
+    p.lead:Draw(); p.combat:Draw(); p.show:Draw(); p.lock:Draw()
+    R:DrawLog()
+    R:DrawPanel()
+end
+
+---------------------------------------------------------------------------------------------------
+-- Вкладка "Зілля"
+
+local function BuildPotions()
+    local p = Page("potions")
+    potions = p
+    Head(p, "НАБІР ДЛЯ КОЖНОЇ РОЛІ", 0, 0)
+    p.items, p.cells = {}, {}
+    for i, id in ipairs(R.POTIONS) do
+        local b = CreateFrame("Button", nil, p)
+        Size(b, 34, 34)
+        b:SetPoint("TOPLEFT", 78 + (i - 1) * 56, -20)
+        local icon = b:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints()
+        icon:SetTexture(GetItemIcon(id))
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetHyperlink("item:" .. id); GameTooltip:Show() end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b.have = Text(p, 12, C.text, "CENTER")
+        b.have:SetPoint("TOP", b, "BOTTOM", 0, -148)
+        p.items[id] = b
+        for k, kind in ipairs(R.KINDS) do
+            local cell = Button(p, 44, 28, "", nil, nil)
+            cell:SetPoint("TOPLEFT", 73 + (i - 1) * 56, -62 - (k - 1) * 34)
+            cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            cell.tip, cell.tip2 = "Скільки дати: " .. R.KIND_NAME[kind], "Лівий клік додає, правий віднімає. З Shift - по п'ять."
+            cell:SetScript("OnClick", function(_, button)
+                PlaySound("igMainMenuOptionCheckBoxOn")
+                R:SetPotion(kind, id, (R.db.potions.set[kind][id] or 0) + (button == "RightButton" and -1 or 1) * (IsShiftKeyDown() and 5 or 1))
+            end)
+            p.cells[#p.cells + 1] = { b = cell, kind = kind, id = id }
+        end
+    end
+    for k, kind in ipairs(R.KINDS) do
+        local t = Text(p, 13)
+        t:SetPoint("TOPLEFT", 0, -69 - (k - 1) * 34)
+        t:SetText(R.KIND_NAME[kind])
+    end
+    local t = Text(p, 12, C.mute)
+    t:SetPoint("TOPLEFT", 0, -203)
+    t:SetText("Є / треба")
+    p.go = Button(p, 200, 32, "", function() if R.handing then R:StopPotions() else R:StartPotions() end end):Kind("gold")
+    p.go:SetPoint("TOPLEFT", 0, -240)
+    p.call = Button(p, 200, 32, "Покликати рейд", function() R.Say("Роздаю зілля: підходьте й відкривайте зі мною обмін.", true) end)
+    p.call:SetPoint("LEFT", p.go, "RIGHT", 8, 0)
+    p.help = Text(p, 12, C.mute)
+    p.help:SetPoint("TOPLEFT", 0, -288)
+    p.help:SetWidth(560)
+    p.help:SetText("Поки роздача триває, відкритий обмін сам заповнюється набором ролі гравця. Лишається підтвердити. Роль беремо з вкладки \"Рейд\", потрібна вільна комірка в сумках.")
+    local X = 610
+    Head(p, "ОТРИМАЛИ", X, 0)
+    p.given = Text(p, 13)
+    p.given:SetPoint("TOPLEFT", X, -20)
+    p.given:SetWidth(WIDE - X)
+    Head(p, "ЩЕ НІ", X, -180)
+    p.left = Text(p, 13)
+    p.left:SetPoint("TOPLEFT", X, -200)
+    p.left:SetWidth(WIDE - X)
+    p.reset = Button(p, 200, 26, "Почати список спочатку", function() R.db.potions.given = {}; R:Changed() end, "Почати список спочатку", "Усі знову зможуть отримати набір.")
+    p.reset:SetPoint("BOTTOMLEFT", X, 0)
+end
+
+local function DrawPotions()
+    local p, db = potions, R.db.potions
+    for _, c in ipairs(p.cells) do
+        local n = db.set[c.kind][c.id] or 0
+        c.b.label:SetText(n > 0 and tostring(n) or "-")
+        c.b:On(n > 0)
+    end
+    for id, b in pairs(p.items) do
+        local have, need = GetItemCount(id), R:PotionNeed(id)
+        b.have:SetText(have .. " / " .. need)
+        b.have:SetTextColor(unpack(need == 0 and C.mute or have >= need and C.green or C.red))
+    end
+    local given, left, any = {}, {}, next(db.given)
+    for _, q in ipairs(R.list) do
+        if not UnitIsUnit(q.unit, "player") then
+            local r, g, b = ui.ClassColor(q.class)
+            local t = db.given[q.name] and given or left
+            t[#t + 1] = ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, q.name)
+        end
+    end
+    p.given:SetText(#given > 0 and table.concat(given, ", ") or "|cff8f99adПоки ніхто.|r")
+    p.left:SetText(#left > 0 and table.concat(left, ", ") or "|cff8f99adНікого.|r")
+    p.go.label:SetText(R.handing and "Закінчити роздачу" or "Почати роздачу")
+    p.go:Kind(R.handing and "red" or "gold")
+    p.go:Use(R.handing or R.InGroup())
+    p.call:Use(R.InGroup())
+    p.reset:Use(any)
+end
+
+table.insert(ui.TABS, 4, { "battle", "Бій", DrawBattle, BuildBattle })
+table.insert(ui.TABS, 5, { "potions", "Зілля", DrawPotions, BuildPotions })
+
+---------------------------------------------------------------------------------------------------
+-- Панель відновлень
+
+local ROW, COLUMN, MAX = 17, 15, 45
+local panel, lines = nil, {}
+
+local function CreateLine(i)
+    local b = CreateFrame("Button", nil, panel)
+    Size(b, 158, ROW - 1)
+    b:SetPoint("TOPLEFT", 1 + math.floor((i - 1) / COLUMN) * 160, -19 - ((i - 1) % COLUMN) * ROW)
+    Fill(b, "BACKGROUND", C.ink, 0.6):SetAllPoints()
+    b.bar = Fill(b, "BORDER", C.raised)
+    b.bar:SetPoint("TOPLEFT", ROW, 0)
+    b.bar:SetPoint("BOTTOMLEFT", ROW, 0)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    Size(b.icon, ROW - 1, ROW - 1)
+    b.icon:SetPoint("LEFT")
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.time = Text(b, 11, C.text, "RIGHT")
+    b.time:SetPoint("RIGHT", -4, 0)
+    b.name = Text(b, 11)
+    b.name:SetPoint("LEFT", ROW + 4, 0)
+    b.name:SetPoint("RIGHT", -40, 0)
+    b.name:SetHeight(12)
+    b:SetScript("OnClick", function(self) if self.row then R:ReportCD(self.row) end end)
+    b:SetScript("OnEnter", function(self) if self.row then Tip(self, self.row.name .. ": " .. self.row.spell.name, "Клік пише в рейд.") end end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    lines[i] = b
+    return b
+end
+
+local function CreatePanel()
+    local w = R.db.watch
+    panel = CreateFrame("Frame", "RaidManagerPlusCooldowns", UIParent)
+    Size(panel, 160, 40)
+    local at = w.at
+    if at then panel:SetPoint(at[1], UIParent, at[1], at[2], at[3]) else panel:SetPoint("TOPLEFT", 20, -230) end
+    panel:SetMovable(true)
+    panel:SetClampedToScreen(true)
+    local head = CreateFrame("Button", nil, panel)
+    head:SetPoint("TOPLEFT")
+    Size(head, 160, 18)
+    Fill(head, "BACKGROUND", C.panel, 0.85):SetAllPoints()
+    local t = Text(head, 11, C.brass)
+    t:SetPoint("LEFT", 5, 0)
+    t:SetText("Відновлення")
+    head:RegisterForDrag("LeftButton")
+    head:SetScript("OnDragStart", function() if not w.lock then panel:StartMoving() end end)
+    head:SetScript("OnDragStop", function()
+        panel:StopMovingOrSizing()
+        local point, _, _, x, y = panel:GetPoint(1)
+        w.at = { point, x, y }
+    end)
+    head:SetScript("OnClick", function() R:Open("battle", true) end)
+    head:SetScript("OnEnter", function(self) Tip(self, "Відновлення рейду", w.lock and "Клік - налаштування." or "Перетягни, щоб пересунути. Клік - налаштування.") end)
+    head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local wait = 0
+    panel:SetScript("OnUpdate", function(_, dt) wait = wait + dt; if wait > 0.25 then wait = 0; R:DrawPanel() end end)
+end
+
+function R:DrawPanel()
+    local want = self.db.watch.show and self.watching
+    local rows = want and self:Cooldowns() or {}
+    if #rows == 0 then if panel then panel:Hide() end return end
+    if not panel then CreatePanel() end
+    panel:Show()
+    local n = math.min(#rows, MAX)
+    for i = 1, math.max(n, #lines) do
+        local r, b = rows[i], lines[i]
+        if i <= n then
+            b = b or CreateLine(i)
+            b.row = r
+            local cr, cg, cb = ui.ClassColor(r.class)
+            b.icon:SetTexture(r.spell.icon)
+            b.icon:SetDesaturated(r.left > 0 or r.state ~= nil)
+            b.name:SetText(r.name)
+            b.name:SetTextColor(0.45 + cr * 0.55, 0.45 + cg * 0.55, 0.45 + cb * 0.55, r.state and 0.5 or 1)
+            b.bar:SetTexture(cr, cg, cb, r.left > 0 and 0.14 or 0.26)
+            b.bar:SetWidth(math.max(1, (158 - ROW) * (1 - r.left / math.max(r.left, r.spell.cd))))
+            local t, c = "готово", C.green
+            if r.state == "off" then t, c = "оф", C.mute elseif r.state == "dead" then t, c = r.left > 0 and R.Clock(r.left) or "мертв.", C.red elseif r.left > 0 then t, c = R.Clock(r.left), C.text end
+            b.time:SetText(t)
+            b.time:SetTextColor(unpack(c))
+            b:Show()
+        else
+            b.row = nil
+            b:Hide()
+        end
+    end
+    Size(panel, math.ceil(n / COLUMN) * 160, 19 + math.min(n, COLUMN) * ROW)
+end

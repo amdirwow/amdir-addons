@@ -1,0 +1,8 @@
+{
+  "title": "Align",
+  "category": "Інтерфейс",
+  "description": "Сітка на весь екран, щоб рівно розставити елементи інтерфейсу. Команда /align.",
+  "icon": "INV_Misc_PunchCards_White",
+  "author": "Akeru (swyatt@gmail.com)",
+  "main": "Align"
+}
