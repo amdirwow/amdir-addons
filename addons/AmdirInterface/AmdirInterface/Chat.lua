@@ -24,7 +24,7 @@ A:Module("chat", {
     options = {
         { key = "w", type = "slider", text = "Ширина", min = 200, max = 640, step = 10, default = 340, apply = "RefreshChat" },
         { key = "h", type = "slider", text = "Висота", min = 80, max = 420, step = 10, default = 140, apply = "RefreshChat" },
-        { key = "font", type = "slider", text = "Розмір шрифту", min = 10, max = 20, step = 1, default = 13, apply = "RefreshChat" },
+        { key = "font", type = "slider", text = "Розмір шрифту", min = 10, max = 24, step = 1, default = 13, apply = "ChatSize", tip = "Для всіх вікон. Окремо для одного: правий клік по вкладці, «Розмір шрифту»." },
         { key = "back", type = "slider", text = "Тло, %", min = 0, max = 100, step = 5, default = 70, apply = "RefreshChat" },
         { key = "edge", type = "switch", text = "Окантовка", default = true, apply = "RefreshChat", tip = "Тонка лінія навколо чату. З тлом 0% зникає сама." },
         { key = "fade", type = "switch", text = "Старі рядки згасають", default = true, apply = "RefreshChat" },
@@ -118,6 +118,8 @@ A:Module("chat", {
                 if self:AtBottom() then down:Hide() else down:Show() end
             end)
         end
+        -- Розмір, вибраний у меню вкладки, свій для кожного вікна. Повзунок у /ai ставить один на всі.
+        local function Letters(f) f:SetFont(A.TEXT, db.sizes and db.sizes[f:GetID()] or db.font) end
         local pulled
         local function Refresh()
             if pulled then return end
@@ -127,7 +129,7 @@ A:Module("chat", {
             for i = 1, NUM_CHAT_WINDOWS do
                 local f = _G["ChatFrame" .. i]
                 Skin(f)
-                f:SetFont(A.TEXT, db.font)
+                Letters(f)
                 f:SetShadowOffset(1, -1); f:SetShadowColor(0, 0, 0, 0.9)
                 f:SetFading(db.fade); f:SetTimeVisible(90)
             end
@@ -140,6 +142,7 @@ A:Module("chat", {
             GeneralDockManager:SetHeight(22)
         end
         A.RefreshChat = Refresh
+        A.ChatSize = function() db.sizes = nil; Refresh() end
         -- Вікно можна тягти за вкладку й розтягувати за куток, як у грі: панель, вкладки й чат-бар їдуть разом із ним.
         local grip = ChatFrame1.resizeButton
         local size = grip:GetScript("OnMouseDown")
@@ -173,8 +176,16 @@ A:Module("chat", {
         Refresh()
         hooksecurefunc("FCF_RestorePositionAndDimensions", function(f) if f == ChatFrame1 then A.After("chat", 0, Refresh) end end)
         hooksecurefunc("FCFTab_UpdateColors", Tab)
+        -- гра кличе це й сама під час входу, але тоді без кнопки меню
+        hooksecurefunc("FCF_SetChatWindowFontSize", function(button, f, size)
+            f = f or FCF_GetCurrentChatFrame()
+            size = size or button and button.value
+            if not f then return end
+            if button and size then db.sizes = db.sizes or {}; db.sizes[f:GetID()] = size end
+            Letters(f)
+        end)
         hooksecurefunc("FCF_OpenTemporaryWindow", function() A.After("chat", 0, function()
-            for _, name in ipairs(CHAT_FRAMES) do if _G[name] then Skin(_G[name]); _G[name]:SetFont(A.TEXT, db.font) end end
+            for _, name in ipairs(CHAT_FRAMES) do if _G[name] then Skin(_G[name]); Letters(_G[name]) end end
         end) end)
         hooksecurefunc("ChatEdit_UpdateHeader", function(e) if e.header then e:SetTextInsets(8 + e.header:GetWidth(), 8, 0, 0); e.header:ClearAllPoints(); e.header:SetPoint("LEFT", 7, 0) end end)
         A:On("PLAYER_ENTERING_WORLD UPDATE_CHAT_WINDOWS DISPLAY_SIZE_CHANGED", function() A.After("chat", 0.1, Refresh) end)

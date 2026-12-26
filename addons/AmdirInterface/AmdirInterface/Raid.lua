@@ -94,7 +94,7 @@ function A.RaidFace(f, hp)
     f.pick = CreateFrame("Frame", nil, f)
     f.pick:SetAllPoints(f)
     f.pick:SetFrameLevel(f.face:GetFrameLevel() + 2)
-    A.Edge(f.pick, C.text, 1, 1, "OVERLAY")
+    A.Edge(f.pick, C.text, 1, 2, "OVERLAY", 2) -- лінія в один піксель на деяких рядах губилась
     f.pick:Hide()
     for corner in pairs(f.squares) do A.RaidSquare(f, corner, 1) end
 end
@@ -244,7 +244,7 @@ end
 
 -- Рамка за зразком AmdirFrame: чорна підкладка трохи ширша за клітинку й густа тінь. Лінія в один піксель на дробовому місці зникала.
 function A.RaidBox(f)
-    local px = 1.5 * A.Px(f)
+    local px = 2 * A.Px(f)
     local back = A.Fill(f, "BACKGROUND", C.black, 1)
     back:SetPoint("TOPLEFT", -px, px); back:SetPoint("BOTTOMRIGHT", px, -px)
     A.Shadow(f, 5, 1)

@@ -93,9 +93,10 @@ function A.Text(parent, size, color, justify, title, outline)
 end
 
 -- Тонка рамка навколо f: d - на скільки точок назовні.
-function A.Edge(f, color, alpha, d, layer)
+function A.Edge(f, color, alpha, d, layer, thick)
     local px = A.Px(f)
     d = (d or 0) * px
+    px = px * (thick or 1)
     local e = {}
     for i = 1, 4 do e[i] = A.Fill(f, layer or "BORDER", color or C.line, alpha) end
     e[1]:SetPoint("TOPLEFT", -d, d); e[1]:SetPoint("TOPRIGHT", d, d); e[1]:SetHeight(px)
