@@ -177,7 +177,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Мікроменю
 
--- Мікроменю: рівна стрічка іконок. У спокої приглушені, під мишкою й коли вікно відкрите - кольорові.
+-- Мікроменю: ряд квадратних іконок. Під мишкою й коли вікно відкрите - латунний край.
 local I = "Interface\\Icons\\"
 local MICRO = {
     { "CharacterMicroButton" }, { "SpellbookMicroButton", I .. "INV_Misc_Book_09" }, { "TalentMicroButton", I .. "Ability_Marksmanship" }, { "AchievementMicroButton", I .. "Achievement_Level_80" },
@@ -189,8 +189,9 @@ local function PaintMicro(b)
     local open, dead = b:GetButtonState() == "PUSHED", b:IsEnabled() ~= 1
     local live = (open or b.amdirOver) and not dead
     if b.amdirIcon then
-        b.amdirIcon:SetDesaturated(not live)
-        b.amdirIcon:SetVertexColor(live and 1 or 0.72, live and 1 or 0.74, live and 1 or 0.80)
+        b.amdirIcon:SetDesaturated(dead)
+        local v = live and 1 or 0.9
+        b.amdirIcon:SetVertexColor(v, v, v)
         b.amdirIcon:SetAlpha(dead and 0.3 or 1)
     end
     b.amdirRim:SetEdge(live and C.brass or C.black)
@@ -204,7 +205,9 @@ local function LayoutMicro()
     local list = {}
     for _, v in ipairs(MICRO) do if _G[v[1]] or late and v[1] == "AmdirCollectionsMicroButton" then list[#list + 1] = v end end
     local w, h = micro:GetWidth(), micro:GetHeight()
-    local each = (w - (#list - 1) * 3) / #list
+    -- кнопки квадратні, вільне місце ділимо між ними порівну
+    local size = math.min(h, (w - (#list - 1) * 2) / #list)
+    local step = (w - size) / (#list - 1)
     for i, v in ipairs(list) do
         local name = v[1]
         local b = _G[name]
@@ -212,9 +215,9 @@ local function LayoutMicro()
             if b:GetParent() ~= micro then b:SetParent(micro) end
             if name == "AmdirCollectionsMicroButton" then b.__AmdirPosition = LayoutMicro end
             b:ClearAllPoints()
-            b:SetWidth(each); b:SetHeight(h)
+            b:SetWidth(size); b:SetHeight(size)
             b:SetHitRectInsets(0, 0, 0, 0)
-            b:SetPoint("LEFT", (i - 1) * (each + 3), 0)
+            b:SetPoint("LEFT", (i - 1) * step, 0)
             b:Show()
             for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
                 local t = b[get](b)
@@ -246,11 +249,7 @@ local function LayoutMicro()
                 b:HookScript("OnLeave", function(f) f.amdirOver = nil; PaintMicro(f) end)
                 b.amdirEnter = b:GetScript("OnEnter")
             end
-            -- іконка квадратна й ціла, посередині комірки
-            local size = math.min(each, h) - 2
-            b.amdirIcon:ClearAllPoints()
-            b.amdirIcon:SetPoint("CENTER")
-            b.amdirIcon:SetWidth(size); b.amdirIcon:SetHeight(size)
+            b.amdirIcon:ClearAllPoints(); b.amdirIcon:SetAllPoints(b)
             b.amdirIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             PaintMicro(b)
         end

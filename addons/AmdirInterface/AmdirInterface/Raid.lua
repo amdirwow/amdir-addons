@@ -242,21 +242,63 @@ function A.RaidStart()
     if ResComm then for _, e in ipairs({ "ResStart", "ResEnd", "Ressed", "ResExpired" }) do ResComm.RegisterCallback("AmdirInterface", "ResComm_" .. e, function() All(Res) end) end end
 end
 
+-- Рамка за зразком AmdirFrame: чорна підкладка трохи ширша за клітинку й густа тінь. Лінія в один піксель на дробовому місці зникала.
+function A.RaidBox(f)
+    local px = 1.5 * A.Px(f)
+    local back = A.Fill(f, "BACKGROUND", C.black, 1)
+    back:SetPoint("TOPLEFT", -px, px); back:SetPoint("BOTTOMRIGHT", px, -px)
+    A.Shadow(f, 5, 1)
+end
+-- Колір під смугою. SetAlpha скидає перехід, тому прозорість задаємо разом із ним.
+local function Back(hp)
+    local b, a = hp.back, hp.far and 0.35 or 1
+    local c = b.color
+    if not c then return end
+    if b.fade then
+        b:SetTexture(A.WHITE)
+        b:SetGradientAlpha("VERTICAL", c[1] * 0.87, c[2] * 0.87, c[3] * 0.87, a, c[1] * 0.42, c[2] * 0.42, c[3] * 0.42, a) -- знизу світліше
+    else b:SetTexture(c[1] * 0.18, c[2] * 0.18, c[3] * 0.18, 0.95) end
+end
+-- Далеко: гасне вміст, а рамка лишається. Прозорою вся рамка губила край, і колір класу просвічував.
+function A.RaidFar(f, far)
+    far = far and true or false
+    if f.far == far then return end
+    f.far = far
+    local a = far and 0.42 or 1
+    local hp, mp = f.Health or f.hp, f.Power or f.mp
+    hp.far = far
+    Back(hp)
+    if A.db.raid.look ~= "amdir" then hp:SetAlpha(a) end
+    if mp then mp:SetAlpha(a) end
+    f.face:SetAlpha(a)
+    if f.top then f.top:SetAlpha(a) end
+end
+
 -- Заливка: темна смуга, під якою колір класу (як в AmdirFrame), або навпаки.
 function A.RaidPaint(hp, r, g, b)
     if A.db.raid.look == "amdir" then
-        hp:SetStatusBarColor(0.055, 0.065, 0.09)
-        hp.back:SetTexture(r, g, b, 1)
+        hp:SetStatusBarColor(0, 0, 0, 0.8)
     else
         hp:SetStatusBarColor(r, g, b)
-        hp.back:SetTexture(r * 0.18, g * 0.18, b * 0.18, 0.95)
     end
+    local c = hp.back.color or {}
+    c[1], c[2], c[3] = r, g, b
+    hp.back.color, hp.back.fade = c, A.db.raid.look == "amdir"
+    Back(hp)
+end
+-- У темному вигляді кольори класів чисті, не приглушені.
+function A.RaidColor(unit)
+    if A.db.raid.look == "amdir" and UnitIsPlayer(unit) and UnitIsConnected(unit) then
+        local c = RAID_CLASS_COLORS[select(2, UnitClass(unit)) or ""]
+        if c then return c.r, c.g, c.b end
+    end
+    return A.UnitColor(unit)
 end
 function A.RaidLabel(name, share, lack, r, g, b, state)
     local d = A.db.raid
     if share > 0.9 or share == 0 or d.names then
         local n = A.Cut(name or "", math.max(3, math.floor((d.w - 4) / (d.font * 0.58))))
-        return (d.look == "amdir" and A.Hex(r + (1 - r) * 0.35, g + (1 - g) * 0.35, b + (1 - b) * 0.35) or "") .. n .. (d.look == "amdir" and "|r" or "") .. (state and "\n|cff9aa3b5" .. state .. "|r" or "")
+        return (d.look == "amdir" and A.Hex(r, g, b) or "") .. n .. (d.look == "amdir" and "|r" or "") .. (state and "\n|cff9aa3b5" .. state .. "|r" or "")
     end
     return "-" .. A.Short(lack)
 end

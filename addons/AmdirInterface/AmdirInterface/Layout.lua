@@ -229,11 +229,12 @@ function A.Plan()
     elseif look == "top" then Put("raid", "raid", rw, rh, "TOPLEFT", g, -150)
     else Put("raid", "raid", rw, rh, "BOTTOMLEFT", g, leftTop + 10) end
     if db.raid.tanks then
-        local r, tw = plan.raid, db.raid.w * 2 + 3
+        local col = db.raid.tankcol
+        local r, tw, th = plan.raid, col and db.raid.w or db.raid.w * 2 + 3, col and db.raid.h * 2 + 3 or db.raid.h
         local ty = look == "top" and r.y - rh - 12 or r.y + rh + 12
-        if look ~= "top" and ty + db.raid.h > H - 20 then -- угорі місця нема, стаємо збоку
-            Put("tanks", "unit", tw, db.raid.h, r.point, r.x + (r.point == "BOTTOM" and rw / 2 + tw / 2 + 6 or rw + 6), r.y + rh - db.raid.h)
-        else Put("tanks", "unit", tw, db.raid.h, r.point, r.x - (r.point == "BOTTOM" and (rw - tw) / 2 or 0), ty) end
+        if look ~= "top" and ty + th > H - 20 then -- угорі місця нема, стаємо збоку
+            Put("tanks", "unit", tw, th, r.point, r.x + (r.point == "BOTTOM" and rw / 2 + tw / 2 + 6 or rw + 6), r.y + rh - th)
+        else Put("tanks", "unit", tw, th, r.point, r.x - (r.point == "BOTTOM" and (rw - tw) / 2 or 0), ty) end
     end
     if look == "top" then Put("party", "party", 170, 206, "TOPLEFT", 24, -150) else Put("party", "party", 170, 206, "LEFT", 24, 60) end
 

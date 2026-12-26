@@ -12,9 +12,7 @@ local ICON = "Interface\\Icons\\"
 local function Cell(i)
     local d = A.db.raid
     local f = CreateFrame("Frame", nil, box)
-    A.Fill(f, "BACKGROUND", C.black, 0.95):SetAllPoints()
-    A.Edge(f, C.black, 1, 1)
-    A.Shadow(f, 4)
+    A.RaidBox(f)
     f.hp = A.StatusBar(f)
     f.mp = A.StatusBar(f)
     f.mp:SetPoint("BOTTOMLEFT"); f.mp:SetPoint("BOTTOMRIGHT"); f.mp:SetHeight(3)
@@ -38,6 +36,7 @@ end
 local function Draw(f, i, class)
     local d = A.db.raid
     local col, dead = A.unitColors.class[class], i % 17 == 9
+    if d.look == "amdir" then local c = RAID_CLASS_COLORS[class]; col = { c.r, c.g, c.b } end
     local v = dead and 0 or i % 3 == 0 and 0.35 + (i * 11 % 60) / 100 or 1
     if v > 1 then v = 1 end
     f:SetWidth(d.w); f:SetHeight(d.h)
@@ -62,7 +61,7 @@ local function Draw(f, i, class)
     A.RaidIcon(f.big, i % 13 == 4 and ICON .. "Spell_Frost_FrostShock", 1, "Magic")
     A.RaidIcon(f.cure, i % 9 == 7 and ICON .. "Spell_Shadow_CurseOfTounges", 1, "Curse")
     if i == 3 then f.pick:SetEdge(0.95, 0.95, 0.95); f.pick:Show() end
-    f:SetAlpha(i % 11 == 7 and 0.4 or 1) -- задалеко
+    A.RaidFar(f, i % 5 == 4) -- задалеко
     f:Show()
 end
 
@@ -85,7 +84,7 @@ function A.RaidRedraw()
         if at and d.tanks and (i == 1 or d.assists) then
             if not f then f = Cell(i); tanks[i] = f end
             f:ClearAllPoints()
-            f:SetPoint("BOTTOMLEFT", at, "BOTTOMLEFT", (i - 1) * (d.w + 3), 0)
+            if d.tankcol then f:SetPoint("TOPLEFT", at, "TOPLEFT", 0, -(i - 1) * (d.h + 3)) else f:SetPoint("BOTTOMLEFT", at, "BOTTOMLEFT", (i - 1) * (d.w + 3), 0) end
             Draw(f, i, CLASSES[(i * 7) % 10 + 1])
         elseif f then f:Hide() end
     end

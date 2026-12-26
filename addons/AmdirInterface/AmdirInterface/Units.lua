@@ -62,7 +62,7 @@ end
 E["ai:lack"] = E["ai:hp"]
 T["ai:raid"] = function(u)
     local v, m = UnitHealth(u), math.max(1, UnitHealthMax(u))
-    local r, g, b = A.UnitColor(u)
+    local r, g, b = A.RaidColor(u)
     return A.RaidLabel(UnitName(u), State(u) and 0 or v / m, m - v, r, g, b, State(u))
 end
 E["ai:raid"] = E["ai:hp"] .. " UNIT_NAME_UPDATE"
@@ -229,8 +229,8 @@ local SIZE = { -- ширина, висота, смуга ресурсу
 }
 
 local function PaintHealth(h, unit)
+    if h.owner.kind == "raid" then A.RaidPaint(h, A.RaidColor(unit)) return end
     local r, g, b = A.UnitColor(unit)
-    if h.owner.kind == "raid" then A.RaidPaint(h, r, g, b) return end
     if db.dark then
         h:SetStatusBarColor(0.13, 0.15, 0.20)
         h.back:SetTexture(r * 0.55, g * 0.55, b * 0.55, 0.9)
@@ -261,9 +261,12 @@ local function Style(self, unit)
     local base = CreateFrame("Frame", nil, self)
     base:SetAllPoints()
     base:SetFrameLevel(math.max(0, self:GetFrameLevel()))
-    A.Fill(base, "BACKGROUND", C.black, 0.95):SetAllPoints()
-    A.Edge(base, C.black, 1, 1)
-    A.Shadow(base, small and 4 or 6)
+    if small then A.RaidBox(base)
+    else
+        A.Fill(base, "BACKGROUND", C.black, 0.95):SetAllPoints()
+        A.Edge(base, C.black, 1, 1)
+        A.Shadow(base, 6)
+    end
 
     local hp = A.StatusBar(self)
     hp:SetPoint("TOPLEFT")
@@ -370,7 +373,8 @@ local function Style(self, unit)
         self.GroupRoleIndicator = Icon(small and 11 or 12, small and "LEFT" or "BOTTOMLEFT", small and 1 or 7, small and 3 or 7)
         if small then self.GroupRoleIndicator.PostUpdate = function(icon, tank, heal) if not (tank or heal) then icon:Hide() end end end -- бійців більшість, їм значок лише закриває ім'я
         if small and not A.db.raid.roles then self.GroupRoleIndicator:Hide(); self.GroupRoleIndicator = nil end
-        self.Range = { insideAlpha = 1, outsideAlpha = small and 0.4 or 0.45 }
+        self.Range = { insideAlpha = 1, outsideAlpha = 0.45 }
+        if small then self.Range.Override = function(f) if f.unit then A.RaidFar(f, UnitIsConnected(f.unit) and not UnitInRange(f.unit)) end end end
     end
     if kind == "player" then
         self.CombatIndicator = Icon(20, "BOTTOMLEFT", 2, 2)
@@ -533,6 +537,7 @@ A:Module("raid", {
         { key = "mark", type = "slider", text = "Мітки в кутах", min = 4, max = 12, step = 1, default = 6, reload = true, tip = "Квадратики твоїх хотів, щитів і бафів, яких бракує." },
         { key = "tanks", type = "switch", text = "Окремо головні танки (МТ)", default = true, reload = true, tip = "Ті, кого лідер призначив головним танком: правий клік по рамці в рейді." },
         { key = "assists", type = "switch", text = "Поруч із ними помічники (ОТ)", default = true, reload = true },
+        { key = "tankcol", type = "switch", text = "Танки стовпчиком", default = false, reload = true, tip = "МТ й ОТ один під одним, а не в ряд." },
         { key = "vertical", type = "switch", text = "Здоров'я знизу вгору", default = true, reload = true },
         { key = "mana", type = "switch", text = "Смужка мани", default = true, reload = true },
         { key = "heals", type = "switch", text = "Вхідне лікування", default = true, tip = "Зелене число внизу: скільки вже лікують. Бачить тих, у кого теж є такий аддон." },
@@ -574,11 +579,12 @@ A:Module("raid", {
             if not was then h:Hide() end
         end
         if d.tanks then
-            local t = A:Mover("tanks", "Головні танки", d.w * 2 + 3, d.h, "BOTTOMLEFT", 14, 480)
+            local t = A:Mover("tanks", "Головні танки", d.tankcol and d.w or d.w * 2 + 3, d.tankcol and d.h * 2 + 3 or d.h, "BOTTOMLEFT", 14, 480)
             local roles = d.assists and "MAINTANK,MAINASSIST" or "MAINTANK"
-            local th = oUF:SpawnHeader("AmdirInterfaceTanks", nil, "custom [@raid1,exists] show; hide", "showRaid", true, "point", "LEFT", "xOffset", 3,
-                "groupFilter", roles, "groupBy", "ROLE", "groupingOrder", roles, "maxColumns", 2, "unitsPerColumn", 5, "columnSpacing", 3, "columnAnchorPoint", "BOTTOM")
-            th:SetPoint("BOTTOMLEFT", t)
+            local th = oUF:SpawnHeader("AmdirInterfaceTanks", nil, "custom [@raid1,exists] show; hide", "showRaid", true, "point", d.tankcol and "TOP" or "LEFT", "xOffset", d.tankcol and 0 or 3, "yOffset", d.tankcol and -3 or 0,
+                "groupFilter", roles, "groupBy", "ROLE", "groupingOrder", roles, "maxColumns", 2, "unitsPerColumn", 5, "columnSpacing", 3, "columnAnchorPoint", d.tankcol and "LEFT" or "BOTTOM")
+            local corner = d.tankcol and "TOPLEFT" or "BOTTOMLEFT"
+            th:SetPoint(corner, t, corner)
             if not InCombatLockdown() then
                 local was = th:IsShown()
                 th:Show()
