@@ -2543,8 +2543,12 @@ function Skada:PLAYER_REGEN_ENABLED()
 	end
 end
 
+local tentative
 function Skada:PLAYER_REGEN_DISABLED()
-	if not self.disabled and not self.current then
+	-- the first hit may arrive before this event: its tentative segment must start as well,
+	-- otherwise slow solo fights (less than 5 events per second) are thrown away.
+	if not self.disabled and (not self.current or not self.current.started) then
+		tentative = nil
 		self:Debug("\124cffffbb00StartCombat\124r: PLAYER_REGEN_DISABLED")
 		combat_start()
 	end
@@ -2763,7 +2767,7 @@ end
 -------------------------------------------------------------------------------
 
 do
-	local tentative, tentative_set, tentative_timer
+	local tentative_set, tentative_timer
 	local death_counter, starting_members = 0, 0
 
 	-- Edit Skada\Core\Tables.lua
