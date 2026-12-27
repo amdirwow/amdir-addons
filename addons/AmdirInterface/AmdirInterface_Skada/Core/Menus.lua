@@ -93,6 +93,9 @@ function Skada:OpenMenu(window)
 		if not level then return end
 		info = info or UIDropDownMenu_CreateInfo()
 
+		local amdir = AmdirInterface and AmdirInterface.MeterMenu -- пункти Amdir Interface
+		if amdir and amdir(self.win, level, UIDROPDOWNMENU_MENU_VALUE) then return end
+
 		if level == 1 then
 			-- window menus
 			for i = 1, #windows do

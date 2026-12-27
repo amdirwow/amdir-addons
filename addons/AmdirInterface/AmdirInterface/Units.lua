@@ -491,15 +491,15 @@ local function Style(self, unit)
         self.Debuffs.initialAnchor = "LEFT"
     end
 
+    if kind == "target" or kind == "focus" then
+        for k, d in pairs({ buffs = self.Buffs, debuffs = self.Debuffs }) do
+            d.CustomFilter = function(_, _, _, name, _, _, _, _, _, _, caster) return name and (kind == "focus" and not A.db.targetfx.focus or A.AuraWanted(k, caster)) end
+        end
+    end
+
     -- Смуги заклять
     if db.castbar then
-        if kind == "player" then
-            local c = Castbar(self, 244, 22, true)
-            c:SetPoint("CENTER", A:Mover("castbar", "Закляття", 244, 22, "BOTTOM", 0, 181))
-            local z = self.Castbar:CreateTexture(nil, "ARTWORK")
-            z:SetTexture(0.80, 0.25, 0.22, 0.45)
-            self.Castbar.SafeZone = z
-        elseif kind == "target" then
+        if kind == "target" then
             Castbar(self, w, 18, true):SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -6)
         elseif kind == "focus" or kind == "boss" then
             Castbar(self, w, 14, true):SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -5)
@@ -541,7 +541,7 @@ end
 A.units = {}
 local HP = { { "both", "8540  72%" }, { "pct", "72%" }, { "num", "8540" }, { "max", "8540 / 11,8к" }, { "none", "Немає" } }
 A:Module("units", {
-    name = "Рамки", tip = "Гравець, ціль, ціль цілі, улюбленець, фокус і боси. Смуги заклять, аури, руни, тотеми, серія прийомів.",
+    name = "Рамки", tip = "Гравець, ціль, ціль цілі, улюбленець, фокус і боси. Аури, руни, тотеми, серія прийомів.",
     rivals = { "ShadowedUnitFrames", "XPerl", "PitBull4", "Stuf", "oUF_Neav", "ag_UnitFrames" },
     options = {
         { key = "dark", type = "switch", text = "Темні смуги здоров'я", default = false, tip = "Смуга темна, а втрачене здоров'я підсвічується кольором класу.", apply = "RefreshUnits" },
@@ -550,7 +550,7 @@ A:Module("units", {
         { key = "hpother", type = "choice", text = "Здоров'я цілі, фокуса, босів і групи", list = HP, default = "both", apply = "RefreshUnits" },
         { key = "tot", type = "switch", text = "Іконка цілі цілі", default = true, reload = true, tip = "Клас гравця або портрет істоти праворуч від рамки." },
         { key = "smooth", type = "switch", text = "Плавні смуги", default = true, reload = true },
-        { key = "castbar", type = "switch", text = "Смуги заклять", default = true, reload = true },
+        { key = "castbar", type = "switch", text = "Смуги заклять під рамками", default = true, reload = true, tip = "Ціль, фокус і боси. Твоя власна смуга - окремий розділ «Смуга закляття»." },
         { key = "width", type = "slider", text = "Ширина гравця й цілі", min = 120, max = 300, step = 10, default = 230, reload = true },
         { key = "height", type = "slider", text = "Висота гравця й цілі", min = 24, max = 60, step = 2, default = 44, reload = true },
         { key = "small", type = "slider", text = "Решта рамок, %", min = 60, max = 120, step = 5, default = 100, reload = true, tip = "Ціль цілі, улюбленець, фокус і боси." },
@@ -559,10 +559,6 @@ A:Module("units", {
     Enable = function(_, d)
         A.SafeMenu()
         db = d
-        if d.castbar and not (IsAddOnLoaded("Quartz")) then
-            CastingBarFrame:UnregisterAllEvents(); CastingBarFrame:Hide()
-            PetCastingBarFrame:UnregisterAllEvents(); PetCastingBarFrame:Hide()
-        elseif d.castbar then d.castbar = false end
         oUF:SetActiveStyle("Amdir")
         local side = d.width / 2 + 125
         Put("player", nil, "Гравець", "BOTTOM", -side, 205)

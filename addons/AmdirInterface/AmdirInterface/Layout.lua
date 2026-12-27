@@ -378,8 +378,8 @@ function A.Plan()
     if edge.left > W / 2 - g - rw - 8 then leftTop = math.max(leftTop, blockTop) end
     if chatAt == "middle" and chatW / 2 + 305 > W / 2 - g - rw then leftTop = math.max(leftTop, blockTop + 33) end
     local fx = math.min(side + 230, W / 2 - colX - 14 - 85) -- фокус не лізе на бічні панелі
-    local high = top + 36 -- усе, що стоїть посередині, має бути вище чату
-    Put("castbar", "cast", 244, 22, "BOTTOM", 0, top + 12)
+    local high = top + 14 + db.cast.h -- усе, що стоїть посередині, має бути вище чату
+    Put("castbar", "cast", db.cast.w, db.cast.h, "BOTTOM", 0, top + 12)
     if look == "top" then
         Put("player", "unit", u, uh, "TOPLEFT", 62, -14)
         Put("target", "unit", u, uh, "TOPLEFT", 86 + u, -14)

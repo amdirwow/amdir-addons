@@ -12,6 +12,7 @@ local TABS = {
     { id = "dispels", mode = "Dispels", text = "Розсіювання", short = "Розс.", tip = "Хто скільки зняв шкідливих ефектів.", on = true, icon = "Spell_Holy_DispelMagic" },
     { id = "kicks", mode = "Interrupts", text = "Переривання", short = "Перер.", tip = "Хто скільки разів перервав закляття.", on = true, icon = "Ability_Kick" },
     { id = "fails", mode = "Fails", text = "Помилки", short = "Пом.", tip = "Хто стояв там, де не слід.", icon = "Ability_Creature_Cursed_02" },
+    { id = "tops", mode = "Amdir Tops", text = "Топи", tip = "Перші в кожній ролі: РДД, МДД, хіли. Скільки місць і які ролі - у /ai, «Топи й триньки».", on = true, icon = "Achievement_Arena_3v3_7" },
     { id = "threat", mode = "Threat", text = "Загроза", short = "Загр.", tip = "Загроза на цілі.", icon = "Ability_Warrior_Challange" },
 }
 A.METER_TABS = TABS
@@ -24,16 +25,18 @@ local function Mode(key)
     local name = rawget(L, key)
     for _, m in ipairs(Skada:GetModes()) do if m.moduleName == key or m.moduleName == name then return m end end
 end
+A.MeterMode = Mode
 local function IsTop(mode) for _, m in ipairs(Skada:GetModes()) do if m == mode then return true end end end
 
 -- бос вибраного бою: лише коли Skada впізнала боса й по ньому вже є шкода
-local function Boss(win)
-    local set = win:GetSelectedSet()
+local function BossOf(set)
     if not set or not set.gotboss or not set.mobname then return nil, set end
     local ok, actor = pcall(function() return set.GetEnemy and set:GetEnemy(set.mobname) or set.GetActor and set:GetActor(set.mobname) end)
     if ok and actor then return set.mobname, set, actor.id end
     return nil, set
 end
+A.MeterBoss = BossOf
+local function Boss(win) return BossOf(win:GetSelectedSet()) end
 
 local function ShowBoss(win)
     local list = Mode("Enemy Damage Taken")
@@ -153,7 +156,23 @@ function A.MeterTabs(win, m)
         f.fold = z
         z:SetScript("OnClick", function() A.FoldMeter(not db.folded); GameTooltip:Hide() end)
         z:SetScript("OnEnter", function(self) self.over = true; f.Paint(); A.Tip(self, db.folded and "Розгорнути" or "Згорнути", db.folded and "Клік по вкладці теж розгортає." or "Лишиться тільки цей рядок.") end)
+        local k = Cell()
+        k.text:Hide(); k.mark:Hide(); k.pic:SetTexture("Interface\\Icons\\INV_Scroll_03")
+        f.copy = k
+        k:SetScript("OnClick", function(self, button) GameTooltip:Hide(); if button == "RightButton" then A.CopyMenu(self, win) else A.CopyMeter(win) end end)
+        k:SetScript("OnEnter", function(self) self.over = true; f.Paint(); A.Tip(self, "Копіювати звіт", "Клік: у буфер, щоб вставити в Discord. Правий клік: що саме копіювати.") end)
+        local h = Cell()
+        h.text:Hide(); h.mark:Hide(); h.pic:SetTexture("Interface\\Buttons\\UI-RotationLeft-Button-Up"); h.pic:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+        f.home = h
+        h:SetScript("OnClick", function() GameTooltip:Hide(); A.LooseMeter(false) end)
+        h:SetScript("OnEnter", function(self) self.over = true; f.Paint(); A.Tip(self, "На місце", "Вікно стане туди, звідки його забрали, такого ж розміру, як було.") end)
+        if A.MeterDrag then
+            f:EnableMouse(true)
+            for _, b in ipairs(f.cells) do A.MeterDrag(b) end
+            for _, b in ipairs({ s, z, k, f }) do A.MeterDrag(b) end
+        end
         function f.Paint()
+            for _, b in ipairs({ k, h }) do if b.over then b.fill:Show() else b.fill:Hide() end b.pic:SetAlpha(b.over and 1 or 0.7) end
             local now = Current(win)
             for _, b in ipairs(f.cells) do
                 local on = b.tab.id == now
@@ -181,7 +200,8 @@ function A.MeterTabs(win, m)
     f.bg:SetAlpha(a); f.shadow:SetAlpha(a); f:SetEdge(C.line, db.back > 0 and 1 or 0)
 
     -- ширина за написом: повні слова, далі скорочені, а як і так тісно - іконки
-    local list, room = {}, m - 4 - 54 - 18
+    local extra = 18 + (db.loose and A.LooseMeter and 18 or 0)
+    local list, room = {}, m - 4 - 54 - 18 - extra
     for _, b in ipairs(f.cells) do if db["tab_" .. b.tab.id] and Mode(b.tab.mode) then list[#list + 1] = b else b:Hide() end end
     local function Total(short)
         local sum = 0
@@ -198,8 +218,11 @@ function A.MeterTabs(win, m)
         b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("LEFT", x, 0); b:Show()
         x = x + w
     end
-    f.set:SetWidth(54); f.set:ClearAllPoints(); f.set:SetPoint("RIGHT", -20, 0)
+    f.set:SetWidth(54); f.set:ClearAllPoints(); f.set:SetPoint("RIGHT", -20 - extra, 0)
     f.fold:SetWidth(18); f.fold:ClearAllPoints(); f.fold:SetPoint("RIGHT", -2, 0)
+    f.copy:SetWidth(18); f.copy:ClearAllPoints(); f.copy:SetPoint("RIGHT", -20, 0)
+    f.home:SetWidth(18); f.home:ClearAllPoints(); f.home:SetPoint("RIGHT", -38, 0)
+    if db.loose and A.LooseMeter then f.home:Show() else f.home:Hide() end
     f:Show(); f.Paint()
     -- нове вікно Skada відкриває списком режимів: одразу показуємо першу вкладку
     if not win.amdirSeen then

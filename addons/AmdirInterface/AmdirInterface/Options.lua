@@ -160,12 +160,12 @@ local function Create()
     tabs, pages, page = {}, {}, "main"
     local y = -58
     local function Tab(id, name, off)
-        local b = A.Button(win, 154, 24, (off and "|cff6f7889" or "") .. name, function()
+        local b = A.Button(win, 154, 21, (off and "|cff6f7889" or "") .. name, function()
             A:OpenPage(id)
         end):Kind("tab")
         b.label:SetJustifyH("LEFT"); b.label:SetPoint("LEFT", 10, 0)
         b:SetPoint("TOPLEFT", 18, y)
-        y = y - 25
+        y = y - 22
         tabs[id] = b
     end
     Tab("main", "Загальне")

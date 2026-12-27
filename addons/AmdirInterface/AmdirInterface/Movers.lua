@@ -242,7 +242,7 @@ local EDIT = {
     targettarget = { "units", "small" }, pet = { "units", "small" }, focus = { "units", "small" }, boss = { "units", "small" },
     raid = { "raid", "w", "h" }, tanks = { "raid", "w", "h" }, chat = { "chat", "w", "h", "font", "back" }, meter = { "meter", "w", "h", "row", "font", "back" },
     auras = { "auras", "size", "row", "time" }, minimap = { "minimap", "size" }, buttons = { "buttons", "size", "columns", "back" }, chatbar = { "chatbar", "size", "words", "vertical" },
-    castbar = { "units" }, party = { "raid" }, tooltip = { "tooltip" }, bags = { "bags", "cols", "size" }, watch = { "minimap" }, eclipse = { "units" },
+    castbar = { "cast", "w", "h", "font", "icon" }, casttarget = { "cast", "w", "h", "font", "icon" }, castfocus = { "cast", "w", "h", "font", "icon" }, party = { "raid" }, tooltip = { "tooltip" }, bags = { "bags", "cols", "size" }, watch = { "minimap" }, eclipse = { "units" },
 }
 local function Rows(m, Redraw)
     local list, key = {}, m.key
@@ -405,6 +405,8 @@ local SIZE = {
     minimap = function(_, w, h) return Put(A.db.minimap, "size", Clamp((w + h) / 2, 130, 240)) end,
 }
 SIZE.target = SIZE.player
+SIZE.castbar = function(_, w, h) local d = A.db.cast; local a, b = Put(d, "w", Clamp(w, 120, 500)), Put(d, "h", Clamp(h, 12, 48)); return Both(a, b) end
+SIZE.casttarget, SIZE.castfocus = SIZE.castbar, SIZE.castbar
 for key, base in pairs({ targettarget = 126, pet = 110, focus = 170, boss = 180 }) do SIZE[key] = function(_, w) return Put(A.db.units, "small", Clamp(w / base * 100, 60, 120)) end end
 
 local function Handle(m, o, kind, Set)

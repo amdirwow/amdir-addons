@@ -16,7 +16,8 @@ A:Module("meter", {
     options = {
         { key = "details", type = "switch", text = "Подробиці у «Усе»", default = true, apply = "MeterDetails", tip = "Закляття й цілі кожного гравця не лише за один бій, а й за всі разом. Збираються з наступного бою. Займає більше пам'яті." },
         { key = "folded", default = false },
-        { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Вимкни, щоб поставити вікно самому." },
+        { key = "copyrows", default = 10 }, { key = "copy_damage", default = true }, { key = "copy_boss", default = true }, { key = "copy_heal", default = true },
+        { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Навіть тоді вікно можна відтягнути за заголовок чи вкладки й розтягнути за край, а потім повернути кнопкою зі стрілкою." },
         { key = "tabs", type = "switch", text = "Вкладки над вікном", default = true, reload = true, tip = "Шкода, лікування, бос, смерті й решта в одному вікні. Наведи на вкладку - побачиш перші рядки, не перемикаючи." },
         { key = "same", type = "switch", text = "Розмір як у чату", default = true, reload = true },
         { key = "pair", type = "switch", text = "Друге вікно поруч", default = false, reload = true, tip = "Якщо в лічильнику є друге вікно, обидва поділять місце навпіл. Створити його можна в меню лічильника." },
@@ -44,6 +45,71 @@ A:Module("meter", {
             local r = A.plan.meter
             m = A:Mover("meter", "Skada", r.w, r.h, "BOTTOMRIGHT", -6, 30)
             A.meterMover = m
+        end
+
+        -- Вільне вікно: тягнеш за заголовок чи вкладки, краї розтягують. Тримач m лишається на місці, тож сусіди не рухаються.
+        local free
+        if m then
+            free = CreateFrame("Frame", "AmdirInterfaceMeterFree", UIParent)
+            free:SetMovable(true); free:SetResizable(true); free:SetClampedToScreen(true)
+            free:SetMinResize(200, 80); free:SetMaxResize(1200, 1000)
+            local function Stand()
+                local l = db.loose
+                free:ClearAllPoints()
+                free:SetWidth(l.w); free:SetHeight(l.h)
+                free:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l.x, l.y)
+            end
+            function A.LooseMeter(on)
+                if on and not db.loose then db.loose = { x = m:GetLeft(), y = m:GetBottom(), w = m:GetWidth(), h = m:GetHeight() } elseif not on then db.loose = nil end
+                if on then Stand() end
+                A.RefreshMeter()
+            end
+            if db.loose then Stand() end
+            local busy
+            local function Stop()
+                if not busy then return end
+                busy = nil
+                free:StopMovingOrSizing(); free:SetUserPlaced(false)
+                if db.loose then db.loose = { x = free:GetLeft(), y = free:GetBottom(), w = free:GetWidth(), h = free:GetHeight() }; Stand() end
+                A.RefreshMeter()
+            end
+            local function Start(side)
+                if A.unlocked then return end -- у режимі редагування рухає тримач
+                if side and db.folded then return end
+                A.LooseMeter(true)
+                busy = true
+                GameTooltip:Hide()
+                if side then free:StartSizing(side) else free:StartMoving() end
+            end
+            free:SetScript("OnSizeChanged", function() if busy then A.After("meterfree", 0.03, A.RefreshMeter) end end)
+            function A.MeterDrag(f)
+                f:RegisterForDrag("LeftButton")
+                f:SetScript("OnDragStart", function() Start() end)
+                f:SetScript("OnDragStop", Stop)
+                f:HookScript("OnHide", Stop)
+            end
+            function A.MeterEdges(g, top)
+                for _, e in ipairs({ { "LEFT", "TOPLEFT", -2, "BOTTOMLEFT", -2 }, { "RIGHT", "TOPRIGHT", 2, "BOTTOMRIGHT", 2 }, { "TOP", "TOPLEFT", 0, "TOPRIGHT", 0 }, { "BOTTOM", "BOTTOMLEFT", 0, "BOTTOMRIGHT", 0 }, { "BOTTOMRIGHT" }, { "TOPRIGHT" } }) do
+                    local side = e[1]
+                    local b = CreateFrame("Button", nil, g)
+                    b:SetFrameLevel(g:GetFrameLevel() + (e[2] and 20 or 22))
+                    local t = A.Fill(b, "OVERLAY", C.brass, 0.9)
+                    if e[2] then
+                        local up = side == "TOP" and top or 0
+                        b:SetPoint(e[2], g, e[2], e[3], (e[2]:find("TOP") and (side == "TOP" and up + 2 or top) or side == "BOTTOM" and -2 or 0))
+                        b:SetPoint(e[4], g, e[4], e[5], (e[4]:find("TOP") and up + 2 or side == "BOTTOM" and -2 or 0))
+                        if side == "LEFT" or side == "RIGHT" then b:SetWidth(5) else b:SetHeight(5) end
+                        t:SetAllPoints()
+                    else
+                        b:SetWidth(12); b:SetHeight(12); b:SetPoint(side, g, side, 2, side == "TOPRIGHT" and top + 2 or -2)
+                        t:SetPoint(side); t:SetWidth(8); t:SetHeight(8)
+                    end
+                    t:SetAlpha(0)
+                    b:SetScript("OnEnter", function() t:SetAlpha(1) end); b:SetScript("OnLeave", function() t:SetAlpha(0) end)
+                    b:SetScript("OnMouseDown", function(_, button) if button == "LeftButton" then Start(side) end end)
+                    b:SetScript("OnMouseUp", Stop); b:SetScript("OnHide", Stop)
+                end
+            end
         end
 
         -- колір смуг підставляємо лише на час гри, у налаштування Skada він не потрапляє
@@ -99,7 +165,12 @@ A:Module("meter", {
             end
             local pair = db.pair and #Skada:GetWindows() > 1
             if m and (index == 1 or pair and index == 2) then
+                local m = db.loose and free or m
                 local w = pair and (m:GetWidth() - 3) / 2 or m:GetWidth()
+                -- відтягнуте вікно лягає поверх панелей, щоб його було видно цілком
+                if db.loose then g.amdirUnder = g.amdirUnder or g:GetFrameStrata(); if not db.folded then g:SetFrameStrata("HIGH") end
+                elseif g.amdirUnder then g:SetFrameStrata(g.amdirUnder); g.amdirUnder = nil end
+                if not g.amdirEdges then g.amdirEdges = true; A.MeterDrag(g.button); A.MeterEdges(g, db.tabs and A.TABS_H or 0) end
                 g:SetScale(1)
                 g:Lock() -- рухає його наш тримач
                 if not g.amdirStick then
