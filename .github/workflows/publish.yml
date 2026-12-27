@@ -1,5 +1,5 @@
 # Зміна в addons/ -> пакети в реліз "packages" -> каталог у гілку "catalog".
-# Гра читає https://raw.githubusercontent.com/amdirwow/amdir-addons/catalog/index.tsv
+# Гра читає index.tsv з гілки catalog через API GitHub, запасний шлях - raw.githubusercontent.com
 name: publish
 on:
   push:
@@ -24,9 +24,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Попередній каталог
         # Нема лише при першому запуску (404). Будь-яка інша невдача - стоп: без попереднього каталогу
-        # збереглися б не всі дати й пакети.
+        # збереглися б не всі дати й пакети. Через API: raw.githubusercontent.com 5 хвилин віддає стару копію.
         run: |
-          code=$(curl -sS --retry 6 --retry-delay 10 -w '%{http_code}' "https://raw.githubusercontent.com/$REPO/catalog/index.tsv" -o previous.tsv)
+          code=$(curl -sS --retry 6 --retry-delay 10 -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/$REPO/contents/index.tsv?ref=catalog" -o previous.tsv)
           if [ "$code" = 404 ]; then rm -f previous.tsv; elif [ "$code" != 200 ]; then echo "::error::каталог: HTTP $code"; exit 1; fi
       - name: Збірка
         id: build
