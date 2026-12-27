@@ -6,7 +6,7 @@ A:Module("cooldowns", {
     options = {
         { key = "spells", type = "switch", text = "На закляттях і речах", default = true, apply = "RefreshTimes" },
         { key = "buffs", type = "switch", text = "На бафах біля рамок", default = true, apply = "RefreshTimes" },
-        { key = "debuffs", type = "switch", text = "На дебафах біля рамок", default = true, apply = "RefreshTimes", tip = "І в рейді. Час під твоїми бафами біля карти вмикається в розділі «Бафи»." },
+        { key = "debuffs", type = "switch", text = "На дебафах біля рамок", default = true, apply = "RefreshTimes", tip = "І в рейді. Час на твоїх бафах біля карти вмикається в розділі «Бафи»." },
         { key = "min", type = "slider", text = "Не показувати коротші за, с", min = 2, max = 10, step = 1, default = 2 },
     },
     Enable = function(_, db)

@@ -250,7 +250,7 @@ local EDIT = {
     player = { "units", "width", "height" }, target = { "units", "width", "height" },
     targettarget = { "units", "small" }, pet = { "units", "small" }, focus = { "units", "small" }, boss = { "units", "small" },
     raid = { "raid", "w", "h" }, tanks = { "raid", "w", "h" }, chat = { "chat", "w", "h", "font", "back" }, meter = { "meter", "w", "h", "row", "font", "back" },
-    auras = { "auras", "size", "row", "time" }, minimap = { "minimap", "size" }, buttons = { "buttons", "size", "columns", "back" }, chatbar = { "chatbar", "size", "words", "vertical" },
+    auras = { "auras", "size", "row", "clock", "digits" }, minimap = { "minimap", "size" }, buttons = { "buttons", "size", "columns", "back" }, chatbar = { "chatbar", "size", "words", "vertical" },
     castbar = { "cast", "w", "h", "font", "icon" }, casttarget = { "cast", "w", "h", "font", "icon" }, castfocus = { "cast", "w", "h", "font", "icon" }, party = { "raid" }, tooltip = { "tooltip" }, bags = { "bags", "cols", "size" }, watch = { "minimap" }, eclipse = { "units" },
 }
 local function Rows(m, Redraw)
