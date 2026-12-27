@@ -228,13 +228,21 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Мікроменю
 
--- Мікроменю: ряд квадратних іконок. Під мишкою й коли вікно відкрите - латунний край.
-local I = "Interface\\Icons\\"
+-- Мікроменю: рідні малюнки кнопок гри без їхньої рамки, у нашій. Під мишкою й коли вікно відкрите - латунний край.
+local U = "Interface\\Buttons\\UI-MicroButton-"
 local MICRO = {
-    { "CharacterMicroButton" }, { "SpellbookMicroButton", I .. "INV_Misc_Book_09" }, { "TalentMicroButton", I .. "Ability_Marksmanship" }, { "AchievementMicroButton", I .. "Achievement_Level_80" },
-    { "QuestLogMicroButton", I .. "INV_Scroll_03" }, { "SocialsMicroButton", I .. "INV_Letter_15" }, { "PVPMicroButton" }, { "LFDMicroButton", I .. "INV_Misc_GroupNeedMore" },
-    { "AmdirCollectionsMicroButton", "Interface\\AddOns\\AmdirCollections\\Assets\\Interface\\Icons\\AmdirCollectionsIcon", 0.17 }, { "MainMenuMicroButton", I .. "INV_Gizmo_02" }, { "HelpMicroButton", I .. "INV_Misc_QuestionMark" },
+    { "CharacterMicroButton" }, { "SpellbookMicroButton", U .. "Spellbook-Up" }, { "TalentMicroButton", U .. "Talents-Up" }, { "AchievementMicroButton", U .. "Achievement-Up" },
+    { "QuestLogMicroButton", U .. "Quest-Up" }, { "SocialsMicroButton", U .. "Socials-Up" }, { "PVPMicroButton" }, { "LFDMicroButton", U .. "LFG-Up" },
+    { "AmdirCollectionsMicroButton", "Interface\\AddOns\\AmdirCollections\\Assets\\Interface\\Buttons\\UI-MicroButton-Collections-Up" }, { "MainMenuMicroButton", U .. "MainMenu-Up" }, { "HelpMicroButton", U .. "Help-Up" },
 }
+-- вирізка малюнка з файла 32x64; у портрета й емблем фракцій вона своя
+local ART = { 4 / 32, 28 / 32, 31 / 64, 55 / 64 }
+local HEAD, HORDE, ALLIANCE = { 0.08, 0.92, 0.08, 0.92 }, { 2 / 64, 38 / 64, 2 / 64, 38 / 64 }, { 2 / 64, 38 / 64, 3 / 64, 39 / 64 }
+local function Art(name)
+    if name == "CharacterMicroButton" then return HEAD end
+    if name == "PVPMicroButton" then return UnitFactionGroup("player") == "Horde" and HORDE or ALLIANCE end
+    return ART
+end
 local micro
 local function PaintMicro(b)
     local open, dead = b:GetButtonState() == "PUSHED", b:IsEnabled() ~= 1
@@ -293,7 +301,7 @@ local function LayoutMicro()
                 if name == "CharacterMicroButton" then icon = MicroButtonPortrait
                 elseif name == "PVPMicroButton" then
                     icon = b:CreateTexture(nil, "ARTWORK")
-                    icon:SetTexture(I .. (UnitFactionGroup("player") == "Horde" and "INV_BannerPVP_01" or "INV_BannerPVP_02"))
+                    icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. (UnitFactionGroup("player") == "Horde" and "Horde" or "Alliance"))
                     if PVPMicroButtonTexture then PVPMicroButtonTexture:SetAlpha(0) end
                 else icon = b:CreateTexture(nil, "ARTWORK"); icon:SetTexture(v[2]) end
                 b.amdirIcon = icon
@@ -311,8 +319,7 @@ local function LayoutMicro()
                 b.amdirEnter = b:GetScript("OnEnter")
             end
             b.amdirIcon:ClearAllPoints(); b.amdirIcon:SetAllPoints(b)
-            local cut = v[3] or 0.08 -- у рідної іконки колекцій ширша оздоба по краю
-            b.amdirIcon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
+            b.amdirIcon:SetTexCoord(unpack(Art(name)))
             PaintMicro(b)
         end
     end

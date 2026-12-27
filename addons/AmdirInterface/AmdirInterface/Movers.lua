@@ -72,7 +72,7 @@ function A.Grab(f, m)
 end
 
 -- Прилипання: краї й середини сусідів та екрана. Shift - без нього.
-local NEAR, GAP = 8, 3
+local NEAR, GAP = 3, 3 -- ширше не варто: лінії поруч перекривали все місце між собою, і елемент не ставав куди треба
 local guide = {}
 local function Guide(vertical, at)
     local l = guide[vertical]
@@ -311,7 +311,7 @@ end
 local edit
 local function CloseEdit() if edit then edit:Hide() end end
 -- Підказка в смузі зверху: біля мишки вона закривала те, що рухаєш.
-local HELP = "Тягни мишкою. Правий клік - стовпці, ряди, розмір. Квадратик міняє розмір, риски - форму."
+local HELP = "Тягни мишкою. Правий клік - стовпці, ряди, розмір. Стрілки зсувають обране на піксель."
 local function Hint(m, text)
     if not grid or not grid.hint then return end
     grid.hint:SetText(m and A.Hex(unpack(C.brass)) .. m.name .. ":|r " .. text or HELP)
@@ -375,23 +375,7 @@ local function OpenEdit(m)
     edit:Show()
 end
 
--- Куток: тягнеш, і елемент росте. У панелей міняється кількість стовпців, у рейду розмір однієї рамки.
-local function Same(m, g, k, v)
-    if v == A.Grid(m.key)[k] then return end
-    A.SetGrid(m.key, k, v)
-    return true
-end
--- квадратик: росте вся панель; риски збоку й зверху: стовпці й ряди. g - якою панель була на початку
-local function BarSize(m, w, h, g)
-    local rows = math.ceil(g.n / g.cols)
-    local byW, byH = (w + 3) / g.cols - 3, (h + 3) / rows - 3
-    return Same(m, g, "size", Clamp(math.abs(byW - g.size) * g.cols > math.abs(byH - g.size) * rows and byW or byH, g.low or 16, g.high or 60))
-end
-local function BarCols(m, w, _, g) return Same(m, g, "cols", Clamp((w + 3) / (g.size + 3), 1, math.min(g.n, g.most))) end
-local function BarRows(m, _, h, g)
-    local rows = Clamp((h + 3) / (g.size + 3), 1, g.n)
-    return Same(m, g, "cols", math.min(g.most, math.ceil(g.n / rows)))
-end
+-- Куток: тягнеш, і елемент росте. У панелей дій його немає: форму й розмір міняють бігунки за правим кліком.
 local function Put(db, k, v) if db[k] == v then return end db[k] = v; return true end
 local function Both(a, b) return a or b end
 local SIZE = {
@@ -422,11 +406,11 @@ SIZE.castbar = function(_, w, h) local d = A.db.cast; local a, b = Put(d, "w", C
 SIZE.casttarget, SIZE.castfocus = SIZE.castbar, SIZE.castbar
 for key, base in pairs({ targettarget = 126, pet = 110, focus = 170, boss = 180 }) do SIZE[key] = function(_, w) return Put(A.db.units, "small", Clamp(w / base * 100, 60, 120)) end end
 
-local function Handle(m, o, kind, Set)
+local function Handle(m, o, Set)
     local g = CreateFrame("Button", nil, o)
-    g:SetWidth(kind == "rows" and 22 or kind == "cols" and 8 or 14); g:SetHeight(kind == "cols" and 22 or kind == "rows" and 8 or 14)
+    g:SetWidth(14); g:SetHeight(14)
     g:SetFrameStrata("FULLSCREEN") -- вище за тримачі сусідів: інакше кутик ловив не той елемент
-    g:SetFrameLevel(kind == "size" and 6 or 5)
+    g:SetFrameLevel(6)
     g:SetHitRectInsets(-3, -3, -3, -3)
     local t = A.Fill(g, "OVERLAY", C.brass, 0.9)
     t:SetAllPoints()
@@ -440,8 +424,7 @@ local function Handle(m, o, kind, Set)
         fx = (side == "LEFT" and -1 or 1) * ((point:find("LEFT") or point:find("RIGHT")) and 1 or 2)
         fy = (up == "BOTTOM" and -1 or 1) * ((point:find("TOP") or point:find("BOTTOM")) and 1 or 2)
         g:ClearAllPoints()
-        g:SetPoint("CENTER", o, kind == "cols" and side or kind == "rows" and up or up .. side)
-        if kind == "cols" then g:SetHeight(math.max(8, math.min(22, m:GetHeight() - 14))) elseif kind == "rows" then g:SetWidth(math.max(8, math.min(22, m:GetWidth() - 14))) end
+        g:SetPoint("CENTER", o, up .. side)
     end
     local function Stop() if g.sizing then g.sizing = nil; g:SetScript("OnUpdate", nil); o.Corner() end end
     g:SetScript("OnMouseDown", function(_, button)
@@ -449,7 +432,7 @@ local function Handle(m, o, kind, Set)
         CloseEdit()
         o.Corner()
         g.sizing = true
-        local k, w, h, x0, y0, wait, was = UIParent:GetEffectiveScale(), m:GetWidth(), m:GetHeight(), GetCursorPosition(), select(2, GetCursorPosition()), 0, A.Grid(m.key)
+        local k, w, h, x0, y0, wait = UIParent:GetEffectiveScale(), m:GetWidth(), m:GetHeight(), GetCursorPosition(), select(2, GetCursorPosition()), 0
         g:SetScript("OnUpdate", function(_, dt)
             wait = wait + dt
             if wait < 0.04 then return end
@@ -457,21 +440,53 @@ local function Handle(m, o, kind, Set)
             local x, y = GetCursorPosition()
             if x == x0 and y == y0 then return end
             A.Hold()
-            if Set(m, w + (x - x0) / k * fx, h + (y - y0) / k * fy, was) then A.stale = true; A.Relayout() end
+            if Set(m, w + (x - x0) / k * fx, h + (y - y0) / k * fy) then A.stale = true; A.Relayout() end
         end)
     end)
     g:SetScript("OnMouseUp", Stop); g:SetScript("OnHide", Stop)
-    g:SetScript("OnEnter", function() t:SetTexture(1, 1, 1, 1); Hint(m, kind == "size" and "тягни квадратик, щоб змінити розмір." or kind == "cols" and "тягни вбік, щоб змінити кількість стовпців." or "тягни вгору чи вниз, щоб змінити кількість рядів.") end)
+    g:SetScript("OnEnter", function() t:SetTexture(1, 1, 1, 1); Hint(m, "тягни квадратик, щоб змінити розмір.") end)
     g:SetScript("OnLeave", function() t:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.9); Hint() end)
     return g
 end
 
 local function Grip(m, o)
-    local list = {}
-    if SIZE[m.key] then list[1] = Handle(m, o, "size", SIZE[m.key])
-    elseif A.Grid(m.key) then list = { Handle(m, o, "size", BarSize), Handle(m, o, "cols", BarCols), Handle(m, o, "rows", BarRows) } end
-    o.Corner = function() for _, g in ipairs(list) do g.Place() end end
+    local g = SIZE[m.key] and Handle(m, o, SIZE[m.key])
+    o.Corner = function() if g then g.Place() end end
     o.Corner()
+end
+
+-- Стрілки зсувають обраний елемент на піксель, з Shift - на десять.
+local keys, chosen = CreateFrame("Frame", "AmdirInterfaceNudge", UIParent), nil
+local function Nudge(dx, dy)
+    if not chosen or not A.unlocked or InCombatLockdown() then return end
+    local m = Owner(chosen)
+    local px = A.Px()
+    local x, y = m:GetLeft() + dx * px, m:GetBottom() + dy * px
+    x = math.max(0, math.min(UIParent:GetWidth() - m:GetWidth(), x))
+    y = math.max(m.key == "chat" and A.InfoStuck() and Under() or 0, math.min(UIParent:GetHeight() - m:GetHeight(), y))
+    m:ClearAllPoints()
+    m:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    Save(m)
+    if m.overlay then m.overlay.Corner() end
+end
+for key, d in pairs({ UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }) do
+    for _, far in ipairs({ 1, 10 }) do
+        local b = CreateFrame("Button", "AmdirInterfaceNudge" .. key .. far, keys)
+        b:RegisterForClicks("AnyDown")
+        b:SetScript("OnClick", function() Nudge(d[1] * far, d[2] * far) end)
+    end
+end
+local function Choose(m)
+    if InCombatLockdown() then return end
+    if chosen and chosen.overlay then chosen.overlay:SetEdge(C.brass, 0.9) end
+    chosen = m
+    ClearOverrideBindings(keys)
+    if not m then return end
+    m.overlay:SetEdge(C.text, 1)
+    for _, key in ipairs({ "UP", "DOWN", "LEFT", "RIGHT" }) do
+        SetOverrideBindingClick(keys, true, key, "AmdirInterfaceNudge" .. key .. 1)
+        SetOverrideBindingClick(keys, true, "SHIFT-" .. key, "AmdirInterfaceNudge" .. key .. 10)
+    end
 end
 
 local function Overlay(m)
@@ -491,16 +506,30 @@ local function Overlay(m)
     m:SetMovable(true)
     m:SetClampedToScreen(true)
     o:EnableMouse(true)
-    o:RegisterForDrag("LeftButton")
-    o:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:SetScript("OnUpdate", Drag(Owner(m))) end end)
+    -- Тягнемо самі: OnDragStart чекає помітного зсуву миші, і малий рух не виходив.
+    local moved
     local function Drop(self)
         if not self:GetScript("OnUpdate") then return end
         self:SetScript("OnUpdate", nil)
         Guide(true); Guide(false)
-        if not InCombatLockdown() then Save(Owner(m)); o.Corner() end
+        if moved and not InCombatLockdown() then Save(Owner(m)); o.Corner() end
     end
-    o:SetScript("OnDragStop", Drop); o:SetScript("OnHide", Drop)
-    o:SetScript("OnMouseUp", function(_, button)
+    o:SetScript("OnHide", Drop)
+    o:SetScript("OnMouseDown", function(self, button)
+        if InCombatLockdown() then return end
+        Choose(m)
+        if button ~= "LeftButton" then return end
+        moved = nil
+        local step, x0, y0 = Drag(Owner(m)), GetCursorPosition()
+        self:SetScript("OnUpdate", function()
+            local x, y = GetCursorPosition()
+            if not moved and math.abs(x - x0) < 2 and math.abs(y - y0) < 2 then return end
+            moved = true
+            step()
+        end)
+    end)
+    o:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" then Drop(self) end
         if button == "RightButton" and not InCombatLockdown() then OpenEdit(m) end
     end)
     o:EnableMouseWheel(true)
@@ -513,7 +542,7 @@ local function Overlay(m)
         p[i] = p[i] + d
         A:PlaceMover(m)
     end)
-    o:SetScript("OnEnter", function() Hint(m, "тягни мишкою, правий клік - розміри. Коліщатко - на крок угору чи вниз, з Shift - убік.") end)
+    o:SetScript("OnEnter", function() Hint(m, "тягни мишкою, правий клік - розміри, стрілки - точно (Shift - по 10).") end)
     o:SetScript("OnLeave", function() Hint() end)
     Grip(m, o)
     return o
@@ -581,6 +610,7 @@ function A:Unlock(on)
     if self.aiCell then self.aiCell:SetFrameStrata(on and "FULLSCREEN" or self.aiCell:GetParent():GetFrameStrata()) end
     if not on then
         CloseEdit()
+        Choose()
         -- приклад рейду лишався на екрані й після розставлення
         if A.RaidShown() then A.RaidExample(0) end
     end
