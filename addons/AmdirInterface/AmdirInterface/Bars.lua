@@ -168,6 +168,13 @@ local function Grid(drag)
     end
 end
 
+-- Панель видно, якщо вона ввімкнена кількістю і гравець її не сховав. Клавіші сховані панелі слухають далі.
+local function Showing(bar)
+    local want = bar.off and "hide" or bar.visible
+    if not bar.off and A.Gone("bar_" .. bar.key) then want = bar.key == "main" and "[bonusbar:5] show; hide" or "hide" end -- у транспорті перша панель потрібна
+    if bar.want ~= want then bar.want = want; RegisterStateDriver(bar, "visibility", want) end
+end
+
 local function Bar(key, name, prefix, n, size, columns, visible, page, own, most)
     local w, h = columns * (size + 3) - 3, math.ceil(n / columns) * (size + 3) - 3
     local bar = CreateFrame("Frame", "AmdirInterfaceBar_" .. key, UIParent, "SecureHandlerStateTemplate")
@@ -200,7 +207,7 @@ local function Bar(key, name, prefix, n, size, columns, visible, page, own, most
         slots[#slots + 1] = bar
     end
     bar.visible = visible
-    RegisterStateDriver(bar, "visibility", visible)
+    Showing(bar)
     bars[#bars + 1] = bar
     return bar
 end
@@ -371,7 +378,7 @@ A:Module("bars", {
     rivals = { "Bartender4", "Dominos", "Macaroon", "RazerNaga" },
     options = {
         { key = "low", type = "slider", text = "Відступ від низу", min = 0, max = 60, step = 1, default = 4, apply = "Relayout", tip = "0 - панелі, чат і меню лежать на самому краю екрана." },
-        { key = "microw", default = 0 }, { key = "microv", type = "switch", text = "Меню стовпчиком", default = false, apply = "TurnMicro", tip = "Мікроменю стоїть вертикально. Стовпці, ряди й розмір кнопок - правим кліком у режимі редагування." }, { key = "microcols", default = 0 }, { key = "micros", default = 24 }, { key = "bagcols", default = 5 }, { key = "bagsize", default = 27 }, { key = "count", type = "slider", text = "Скільки панелей", min = 1, max = #A.BARS, step = 1, default = 5, apply = "CountChanged", tip = "Найбільше від 6 до 10, залежно від класу: частину комірок займають подоби або стійки." }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
+        { key = "microw", default = 0 }, { key = "microv", type = "switch", text = "Меню стовпчиком", default = false, apply = "TurnMicro", tip = "Мікроменю стоїть вертикально. Стовпці, ряди й розмір кнопок - правим кліком у режимі редагування." }, { key = "microcols", default = 0 }, { key = "micros", default = 24 }, { key = "bagcols", default = 5 }, { key = "bagsize", default = 27 }, { key = "count", type = "slider", text = "Скільки панелей", min = 1, max = #A.BARS, step = 1, default = 5, apply = "CountChanged", tip = "Найбільше від 6 до 10, залежно від класу: частину комірок займають подоби або стійки." }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} }, { key = "gone", default = {} },
         { key = "fade", type = "switch", text = "Стовпчики праворуч лише під мишкою", default = false, reload = true },
         { key = "empty", type = "switch", text = "Порожні комірки", default = true, reload = true, tip = "Показувати комірки, в які ще нічого не покладено. Нижній ряд видно завжди." },
         { key = "keys", type = "switch", text = "Підписи клавіш", default = true, reload = true },
@@ -488,6 +495,11 @@ A:Module("bars", {
         hooksecurefunc(HelpMicroButton, "Show", LayoutMicro)
         hooksecurefunc("CharacterMicroButton_SetPushed", LayoutMicro)
         hooksecurefunc("CharacterMicroButton_SetNormal", LayoutMicro)
+        local function Extra()
+            if A.Gone("micro") then micro:Hide() else micro:Show() end
+            if A.byKey.totems and MultiCastActionBarFrame then MultiCastActionBarFrame:SetParent(A.Gone("totems") and A.Hidden or UIParent) end
+        end
+        Extra()
         A.OnPlan(function()
             -- додали або прибрали панель
             local have, new = {}, false
@@ -497,13 +509,13 @@ A:Module("bars", {
                 if bar and (bar.off or false) ~= off then
                     bar.off = off
                     A.HoldMover("bar_" .. def.key, off)
-                    RegisterStateDriver(bar, "visibility", off and "hide" or bar.visible)
                 elseif not bar and not off then Make(i); A.HoldMover("bar_" .. def.key, false); new = true end
             end
             if new then Rebind() end
             if A.BarsUse then A.BarsUse() end
             if A.CLASS ~= "SHAMAN" and A.CLASS ~= "MAGE" then A.HoldMover("bar_stance", GetNumShapeshiftForms() == 0) end
             for _, bar in ipairs(bars) do
+                Showing(bar)
                 local r = A.plan["bar_" .. bar.key]
                 if r and r.cols then Shape(bar, r.n, r.size, r.cols); Fade(bar, r.fade)
                 elseif r then local _, _, cols, size, n = A.SmallBar(bar.key); Shape(bar, n, size, cols) end
@@ -511,6 +523,7 @@ A:Module("bars", {
             Grid()
             micro:SetWidth(A.plan.micro.w); micro:SetHeight(A.plan.micro.h)
             LayoutMicro()
+            Extra()
         end)
         for _, wait in ipairs({ 1, 3, 7 }) do A.After("micro" .. wait, wait, LayoutMicro) end
 
@@ -524,6 +537,7 @@ A:Module("bars", {
                 local w, h, cols, size = A.BagBox()
                 m:SetWidth(w); m:SetHeight(h)
                 for i, b in ipairs(list) do
+                    b:SetParent(A.Gone("bagbar") and A.Hidden or UIParent)
                     b:ClearAllPoints()
                     b:SetWidth(size); b:SetHeight(size); A.FitName(b)
                     b:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -((i - 1) % cols) * (size + 3), math.floor((i - 1) / cols) * (size + 3))

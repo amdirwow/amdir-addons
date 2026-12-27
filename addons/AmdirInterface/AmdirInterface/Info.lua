@@ -27,6 +27,7 @@ function A.MainMenu(owner)
     local bars = #A.bars > 0
     local items = { { A.unlocked and "Завершити редагування" or "Редагувати панелі", function() A:Unlock() end } }
     if bars then items[#items + 1] = { "Призначити клавіші", function() A:Unlock(false); A:Keys(true) end } end
+    if bars and next(A.db.bars.gone) then items[#items + 1] = { "Показати сховані панелі", function() wipe(A.db.bars.gone); A.SetGone("", false) end } end
     if A.FoldMeter then items[#items + 1] = { A.db.meter.folded and "Розгорнути лічильник" or "Згорнути лічильник", function() A.FoldMeter(not A.db.meter.folded) end } end
     if AmdirTaunt then items[#items + 1] = { "Перехоплення агро", AmdirTaunt.Toggle } end
     items[#items + 1] = { "Меню чату", function() A.ChatMenu(owner) end }

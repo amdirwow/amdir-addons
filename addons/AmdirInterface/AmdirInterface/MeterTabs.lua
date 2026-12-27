@@ -168,8 +168,8 @@ function A.MeterTabs(win, m)
         h:SetScript("OnEnter", function(self) self.over = true; f.Paint(); A.Tip(self, "На місце", "Вікно стане туди, звідки його забрали, такого ж розміру, як було.") end)
         if A.MeterDrag then
             f:EnableMouse(true)
-            for _, b in ipairs(f.cells) do A.MeterDrag(b) end
-            for _, b in ipairs({ s, z, k, f }) do A.MeterDrag(b) end
+            for _, b in ipairs(f.cells) do A.MeterDrag(b, "TOP") end
+            for _, b in ipairs({ s, z, k, f }) do A.MeterDrag(b, "TOP") end
         end
         function f.Paint()
             for _, b in ipairs({ k, h }) do if b.over then b.fill:Show() else b.fill:Hide() end b.pic:SetAlpha(b.over and 1 or 0.7) end

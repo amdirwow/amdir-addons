@@ -242,24 +242,13 @@ function A:Defaults()
     end
 end
 
-local function Copy(t)
-    local c = {}
-    for k, v in pairs(t) do c[k] = type(v) == "table" and Copy(v) or v end
-    return c
-end
-function A:SetOwn(on)
-    AmdirInterfaceCharDB.own = on and Copy(self.db) or nil
-end
-function A:Reset()
-    if AmdirInterfaceCharDB.own then AmdirInterfaceCharDB.own = {} else AmdirInterfaceDB = {} end
-    ReloadUI()
-end
+function A:Reset() A.ResetProfile() end
 
 A:On("ADDON_LOADED", function(_, name)
     if name ~= ADDON then return end
     AmdirInterfaceDB = AmdirInterfaceDB or {}
     AmdirInterfaceCharDB = AmdirInterfaceCharDB or {}
-    A.db = AmdirInterfaceCharDB.own or AmdirInterfaceDB
+    A.db = A.LoadProfile()
     A:Defaults()
     A.PickFonts()
     if A.db.on.fonts and not IsAddOnLoaded("ElvUI") then A.LoadFonts() end -- до того, як решта аддонів створить свої написи

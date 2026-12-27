@@ -109,10 +109,19 @@ local function MainPage()
     Note(-96, "Розставити елементи: кожен можна перетягнути мишкою")
     A.Button(p, 239, 26, "Рухати елементи", function() win:Hide(); A:Unlock(true) end):SetPoint("TOPLEFT", 0, -116)
     A.Button(p, 239, 26, "Усе на місця", A.ResetPlaces):SetPoint("TOPLEFT", 245, -116)
-    A.Switch(p, WIDE, "Окремі налаштування для цього персонажа", function() return AmdirInterfaceCharDB.own ~= nil end, function(v) A:SetOwn(v); dirty = true; A:DrawOptions() end,
-        "Копіює нинішні налаштування. Вимкнеш - повернуться спільні."):SetPoint("TOPLEFT", 0, -164)
+    A.Button(p, 239, 26, "Профілі персонажів", function() A:OpenPage("profiles") end, "Профілі", "Окремі налаштування для персонажа або взяті з іншого."):SetPoint("TOPLEFT", 0, -164)
     A.Button(p, 239, 26, "Скинути все", function() StaticPopup_Show("AMDIRINTERFACE_RESET") end, "Скинути все", "Повертає налаштування й місця, як після встановлення."):SetPoint("TOPLEFT", 0, -206)
     Note(-252, "Команди: /ai - це вікно, /ai рухати - перетягування, /kb або Ctrl+K - призначення клавіш наведенням.")
+    return p
+end
+
+local function ProfilesPage()
+    local p = CreateFrame("Frame", nil, win)
+    p:SetPoint("TOPLEFT", 196, -54); p:SetPoint("BOTTOMRIGHT", -20, 50)
+    local t = A.Text(p, 18, C.text, "LEFT", true)
+    t:SetPoint("TOPLEFT")
+    t:SetText("Профілі")
+    A.ProfilePage(p, WIDE)
     return p
 end
 
@@ -130,7 +139,7 @@ local function LayoutPage()
 end
 
 StaticPopupDialogs["AMDIRINTERFACE_RESET"] = {
-    text = "Скинути налаштування Amdir Interface і перезавантажити інтерфейс?", button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1, OnAccept = function() A:Reset() end,
+    text = "Скинути налаштування цього профілю Amdir Interface і перезавантажити інтерфейс?", button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1, OnAccept = function() A:Reset() end,
 }
 
 function A:DrawOptions()
@@ -144,7 +153,7 @@ function A:OpenPage(id)
     if not win then self:ToggleOptions() end
     page = id
     if id == "bars" and pages.bars then pages.bars:Hide(); pages.bars = nil end -- кількість панелей могла змінитися
-    if not pages[id] then pages[id] = id == "main" and MainPage() or id == "layout" and LayoutPage() or ModulePage(A.modules[id]) end
+    if not pages[id] then pages[id] = id == "main" and MainPage() or id == "layout" and LayoutPage() or id == "profiles" and ProfilesPage() or ModulePage(A.modules[id]) end
     if pages[id].redraw then pages[id].redraw() end
     self:DrawOptions()
 end
@@ -160,16 +169,17 @@ local function Create()
     tabs, pages, page = {}, {}, "main"
     local y = -58
     local function Tab(id, name, off)
-        local b = A.Button(win, 154, 21, (off and "|cff6f7889" or "") .. name, function()
+        local b = A.Button(win, 154, 20, (off and "|cff6f7889" or "") .. name, function()
             A:OpenPage(id)
         end):Kind("tab")
         b.label:SetJustifyH("LEFT"); b.label:SetPoint("LEFT", 10, 0)
         b:SetPoint("TOPLEFT", 18, y)
-        y = y - 22
+        y = y - 21
         tabs[id] = b
     end
     Tab("main", "Загальне")
     Tab("layout", "Розставлення")
+    Tab("profiles", "Профілі")
     for _, m in ipairs(A.order) do Tab(m.id, m.name, not A.db.on[m.id] or m.rival) end
     win.reload = A.Button(win, 170, 28, "Перезавантажити", function() ReloadUI() end):Kind("gold")
     win.reload:SetPoint("BOTTOMRIGHT", -20, 16)

@@ -106,6 +106,9 @@ function A.TotemBox()
     if o.up then return 38 * k, 230 * k, k, true end
     return 230 * k, 38 * k, k
 end
+-- Панель, яку гравець сховав: ключ тримача
+function A.Gone(key) return A.db.bars.gone and A.db.bars.gone[key] or false end
+function A.SetGone(key, on) A.db.bars.gone[key] = on and true or nil; A.stale = true; A.Safe("gone", A.Relayout) end
 function A.BarOwn(i) return A.db.bars.own and A.db.bars.own[i] or {} end
 local ROW = { "bar_main", "bar_low1", "bar_low2", "bar_side1", "bar_side2", "bar_stance", "bar_pet", "totems", "chat", "info", "chatbar", "meter", "micro", "raid", "tanks", "tooltip", "bags" }
 for i = 1, #A.BARS - 5 do ROW[#ROW + 1] = "bar_more" .. i end

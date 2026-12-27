@@ -121,6 +121,7 @@ function A.BarsPage(p, y, w, Changed)
         A.Slider(box, half, "Кнопок у ряду", 1, 12, 1, function() return A.Plan()["bar_" .. A.BARS[pick].key].cols end, function(v) Set("cols", v) end):SetPoint("TOPLEFT", half + 24, 0)
         A.Slider(box, half, "Розмір", 20, 60, 1, function() return A.Plan()["bar_" .. A.BARS[pick].key].size end, function(v) Set("size", v) end):SetPoint("TOPLEFT", 0, -48)
         A.Switch(box, half, "Лише під мишкою", function() return A.BarOwn(pick).fade end, function(v) Set("fade", v) end):SetPoint("TOPLEFT", half + 24, -52)
+        A.Switch(box, half, "Сховати цю панель", function() return A.Gone("bar_" .. A.BARS[pick].key) end, function(v) A.SetGone("bar_" .. A.BARS[pick].key, v) end, "Клавіші на ній працюють і далі."):SetPoint("TOPLEFT", half + 24, -98)
         A.Button(box, half, 24, "Як у решти", function() own[pick] = nil; if A.db.hold then A.db.hold.bars[pick] = nil end A.Relayout(); Draw() end):SetPoint("TOPLEFT", 0, -98)
     end
     local bw = (w - 9 * 4) / 10

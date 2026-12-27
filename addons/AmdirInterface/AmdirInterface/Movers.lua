@@ -138,7 +138,7 @@ function A.Relayout()
         if m.Fit then m:Fit() end
         if p then m.default = { p.point, p.x, p.y }; if not m.measured then m:SetWidth(p.w); m:SetHeight(p.h) end end
         A:PlaceMover(m)
-        if m.overlay and m.overlay:IsShown() then m.overlay.Corner() end
+        if m.overlay and m.overlay:IsShown() then m.overlay.Corner(); m.overlay.Label() end
     end
     for _, f in ipairs(plans) do f() end
 end
@@ -249,6 +249,7 @@ local function Rows(m, Redraw)
     local function Add(kind, text, get, set, min, max, tip)
         list[#list + 1] = { kind = kind, text = text, get = get, min = min, max = max, tip = tip, set = function(v) A.Hold(); set(v); A.stale = true; A.Relayout(); Redraw() end }
     end
+    local function Gone() Add("switch", "Сховати", function() return A.Gone(key) end, function(v) A.SetGone(key, v) end, nil, nil, "Панель зникне з екрана. Повернути: режим редагування, правий клік по її місцю, або правий клік по «AI».") end
     local g = key ~= "buttons" and A.Grid(key)
     if g then
         local function Now() return A.Grid(key) end
@@ -259,6 +260,7 @@ local function Rows(m, Redraw)
         Add("slider", "Розмір кнопки", function() return math.floor(Now().size + 0.5) end, function(v) Set("size", v) end, 16, 60)
         local i = BarIndex(key)
         if i then Add("switch", "Лише під мишкою", function() return A.BarOwn(i).fade end, function(v) Set("fade", v) end) end
+        Gone()
         list.turn = function() local q = Now(); Set("cols", math.ceil(q.n / q.cols)); A.stale = true; A.Relayout(); Redraw() end
         return list, "bars"
     end
@@ -266,6 +268,7 @@ local function Rows(m, Redraw)
         local own = A.db.bars.own
         Add("switch", "Стовпчиком", function() return A.BarOwn("totems").up end, function(v) own.totems = own.totems or {}; own.totems.up = v end)
         Add("slider", "Розмір кнопки", function() return A.BarOwn("totems").size or 30 end, function(v) own.totems = own.totems or {}; own.totems.size = v end, 18, 60)
+        Gone()
         return list, "bars"
     end
     if key == "info" then
@@ -290,6 +293,7 @@ local function Rows(m, Redraw)
         end end
     end
     if key == "meter" and A.FoldMeter then Add("switch", "Згорнути", function() return db.folded end, A.FoldMeter) end
+    if key == "buttons" then Gone() end
     if key == "raid" or key == "tanks" then Add("switch", "Показати приклад", function() return A.RaidShown and A.RaidShown() end, function(v) A.RaidExample(v and 25 or 0) end) end
     return list, e[1]
 end
@@ -465,11 +469,14 @@ local function Overlay(m)
     local o = CreateFrame("Frame", nil, m)
     o:SetAllPoints()
     o:SetFrameStrata("DIALOG")
-    A.Fill(o, "BACKGROUND", C.brass, 0.22):SetAllPoints()
+    local fill = A.Fill(o, "BACKGROUND", C.brass, 0.22); fill:SetAllPoints()
     A.Edge(o, C.brass, 0.9)
     local t = A.Text(o, 12, C.text, "CENTER")
     t:SetPoint("CENTER")
-    local function Label() t:SetText(m:GetWidth() < 60 and m.name:match("%d+") or m.name) end -- на вузькій панелі лише номер
+    local function Label() t:SetText(m:GetWidth() < 60 and m.name:match("%d+") or m.name .. (A.Gone(m.key) and " (сховано)" or ""))
+        if A.Gone(m.key) then fill:SetTexture(0.6, 0.12, 0.10, 0.45) else fill:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.22) end
+    end
+    o.Label = Label -- на вузькій панелі лише номер
     o:SetScript("OnShow", function() Label(); o.Corner() end)
     Label()
     m:SetMovable(true)

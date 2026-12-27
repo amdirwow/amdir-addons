@@ -17,7 +17,7 @@ A:Module("meter", {
         { key = "details", type = "switch", text = "Подробиці у «Усе»", default = true, apply = "MeterDetails", tip = "Закляття й цілі кожного гравця не лише за один бій, а й за всі разом. Збираються з наступного бою. Займає більше пам'яті." },
         { key = "folded", default = false },
         { key = "copyrows", default = 10 }, { key = "copy_damage", default = true }, { key = "copy_boss", default = true }, { key = "copy_heal", default = true },
-        { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Навіть тоді вікно можна відтягнути за заголовок чи вкладки й розтягнути за край, а потім повернути кнопкою зі стрілкою." },
+        { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Навіть тоді вікно можна відтягнути за заголовок і розтягнути за вкладки, край чи кут, а потім повернути кнопкою зі стрілкою." },
         { key = "tabs", type = "switch", text = "Вкладки над вікном", default = true, reload = true, tip = "Шкода, лікування, бос, смерті й решта в одному вікні. Наведи на вкладку - побачиш перші рядки, не перемикаючи." },
         { key = "same", type = "switch", text = "Розмір як у чату", default = true, reload = true },
         { key = "pair", type = "switch", text = "Друге вікно поруч", default = false, reload = true, tip = "Якщо в лічильнику є друге вікно, обидва поділять місце навпіл. Створити його можна в меню лічильника." },
@@ -47,7 +47,7 @@ A:Module("meter", {
             A.meterMover = m
         end
 
-        -- Вільне вікно: тягнеш за заголовок чи вкладки, краї розтягують. Тримач m лишається на місці, тож сусіди не рухаються.
+        -- Вільне вікно: заголовок рухає, рядок вкладок, краї й кути розтягують. Тримач m лишається на місці, тож сусіди не рухаються.
         local free
         if m then
             free = CreateFrame("Frame", "AmdirInterfaceMeterFree", UIParent)
@@ -82,9 +82,9 @@ A:Module("meter", {
                 if side then free:StartSizing(side) else free:StartMoving() end
             end
             free:SetScript("OnSizeChanged", function() if busy then A.After("meterfree", 0.03, A.RefreshMeter) end end)
-            function A.MeterDrag(f)
+            function A.MeterDrag(f, side)
                 f:RegisterForDrag("LeftButton")
-                f:SetScript("OnDragStart", function() Start() end)
+                f:SetScript("OnDragStart", function() Start(not db.folded and side or nil) end) -- згорнуте лише рухаємо
                 f:SetScript("OnDragStop", Stop)
                 f:HookScript("OnHide", Stop)
             end
@@ -98,14 +98,15 @@ A:Module("meter", {
                         local up = side == "TOP" and top or 0
                         b:SetPoint(e[2], g, e[2], e[3], (e[2]:find("TOP") and (side == "TOP" and up + 2 or top) or side == "BOTTOM" and -2 or 0))
                         b:SetPoint(e[4], g, e[4], e[5], (e[4]:find("TOP") and up + 2 or side == "BOTTOM" and -2 or 0))
-                        if side == "LEFT" or side == "RIGHT" then b:SetWidth(5) else b:SetHeight(5) end
+                        if side == "LEFT" or side == "RIGHT" then b:SetWidth(7) else b:SetHeight(7) end
                         t:SetAllPoints()
                     else
-                        b:SetWidth(12); b:SetHeight(12); b:SetPoint(side, g, side, 2, side == "TOPRIGHT" and top + 2 or -2)
+                        b:SetWidth(16); b:SetHeight(16); b:SetPoint(side, g, side, 2, side == "TOPRIGHT" and top + 2 or -2)
                         t:SetPoint(side); t:SetWidth(8); t:SetHeight(8)
                     end
-                    t:SetAlpha(0)
-                    b:SetScript("OnEnter", function() t:SetAlpha(1) end); b:SetScript("OnLeave", function() t:SetAlpha(0) end)
+                    local calm = e[2] and 0 or 0.45 -- кути видно завжди: за них і тягнуть
+                    t:SetAlpha(calm)
+                    b:SetScript("OnEnter", function() t:SetAlpha(1) end); b:SetScript("OnLeave", function() t:SetAlpha(calm) end)
                     b:SetScript("OnMouseDown", function(_, button) if button == "LeftButton" then Start(side) end end)
                     b:SetScript("OnMouseUp", Stop); b:SetScript("OnHide", Stop)
                 end
