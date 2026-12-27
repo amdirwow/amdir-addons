@@ -1,4 +1,5 @@
--- Amdir Interface: профілі. Спільний лежить у AmdirInterfaceDB, решта - у AmdirInterfaceProfiles.list; персонаж пам'ятає лише назву свого.
+-- Amdir Interface: профілі. Спільний - сама AmdirInterfaceDB, решта - в її розділі profiles; персонаж пам'ятає лише назву свого.
+-- Окремою збереженою змінною не робимо: після оновлення без перезапуску гри нову змінну вона не зберегла б.
 local _, A = ...
 local C = A.C
 local MARK = "AMDIRUI1:"
@@ -9,8 +10,11 @@ local function Copy(t)
     return c
 end
 local function Clean(t) -- що стосується рейду, а не вигляду, в чужий профіль не йде
-    t = Copy(t)
-    t.gold = nil
+    local keep = t.profiles
+    t.profiles = nil
+    local c = Copy(t)
+    t.profiles, t = keep, c
+    t.gold, t.profiles = nil, nil
     if t.tops then t.tops.owned, t.tops.kinds = nil, nil end
     return t
 end
@@ -18,9 +22,16 @@ local function Me() return UnitName("player") .. " - " .. GetRealmName() end
 
 -- Кличе Core, коли прочитано збережене
 function A.LoadProfile()
-    AmdirInterfaceProfiles = AmdirInterfaceProfiles or {}
-    local p, char = AmdirInterfaceProfiles, AmdirInterfaceCharDB
+    AmdirInterfaceDB.profiles = AmdirInterfaceDB.profiles or {}
+    local p, char = AmdirInterfaceDB.profiles, AmdirInterfaceCharDB
     p.list, p.who = p.list or {}, p.who or {}
+    local old = AmdirInterfaceProfiles -- 1.10 тримала їх окремо
+    if old then
+        for n, t in pairs(old.list or {}) do if not p.list[n] then p.list[n] = t end end
+        for n, t in pairs(old.who or {}) do if p.who[n] == nil then p.who[n] = t end end
+        AmdirInterfaceProfiles = nil
+    end
+    A.profiles = p
     if char.own then -- версії до 1.10: окремі налаштування лежали в самого персонажа
         local name = A.FreeName(UnitName("player"))
         p.list[name], char.profile, char.own = char.own, name, nil
@@ -31,25 +42,25 @@ function A.LoadProfile()
 end
 function A.FreeName(base)
     local name, n = base, 2
-    while AmdirInterfaceProfiles.list[name] do name = base .. " " .. n; n = n + 1 end
+    while A.profiles.list[name] do name = base .. " " .. n; n = n + 1 end
     return name
 end
-local function Table(name) return name and AmdirInterfaceProfiles.list[name] or not name and AmdirInterfaceDB or nil end
+local function Table(name) return name and A.profiles.list[name] or not name and AmdirInterfaceDB or nil end
 
 function A.UseProfile(name) AmdirInterfaceCharDB.profile = name or nil; ReloadUI() end
 function A.NewProfile(name, from)
     name = A.FreeName(name)
-    AmdirInterfaceProfiles.list[name] = Clean(from)
+    A.profiles.list[name] = Clean(from)
     A.UseProfile(name)
 end
 function A.ResetProfile()
     local name = AmdirInterfaceCharDB.profile
-    if name then AmdirInterfaceProfiles.list[name] = {} else AmdirInterfaceDB = {} end
+    if name then A.profiles.list[name] = {} else AmdirInterfaceDB = { profiles = A.profiles } end
     ReloadUI()
 end
 function A.DropProfile(name)
-    AmdirInterfaceProfiles.list[name] = nil
-    for who, p in pairs(AmdirInterfaceProfiles.who) do if p == name then AmdirInterfaceProfiles.who[who] = false end end
+    A.profiles.list[name] = nil
+    for who, p in pairs(A.profiles.who) do if p == name then A.profiles.who[who] = false end end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -151,14 +162,14 @@ function A.ProfilePage(p, w)
     local Draw
     local function List()
         local names = {}
-        for n in pairs(AmdirInterfaceProfiles.list) do names[#names + 1] = n end
+        for n in pairs(A.profiles.list) do names[#names + 1] = n end
         table.sort(names)
         tinsert(names, 1, false)
         return names
     end
     local function Users(name)
         local t = {}
-        for who, n in pairs(AmdirInterfaceProfiles.who) do if (n or false) == name then t[#t + 1] = who:match("^(.-) %- ") or who end end
+        for who, n in pairs(A.profiles.who) do if (n or false) == name then t[#t + 1] = who:match("^(.-) %- ") or who end end
         table.sort(t)
         return #t > 0 and table.concat(t, ", ") or "ніхто"
     end

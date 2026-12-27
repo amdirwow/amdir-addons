@@ -243,6 +243,8 @@ function P.Layout()
     local s = db.size
     wipe(shown)
     shown[1] = auto
+    if db.aura then shown[#shown + 1] = aura else aura:Hide() end
+    if db.seal then shown[#shown + 1] = seal else seal:Hide() end
     for class, b in ipairs(cells) do
         local any = false
         for _, u in ipairs(P.units[class]) do if P.For(P.me, class, u.name) > 0 then any = true break end end
@@ -250,8 +252,6 @@ function P.Layout()
         b.pop:Hide()
         b:SetAttribute("open", any and db.popup or nil)
     end
-    if db.aura then shown[#shown + 1] = aura else aura:Hide() end
-    if db.seal then shown[#shown + 1] = seal else seal:Hide() end
     local cols = math.max(1, db.columns)
     local w = math.min(cols, #shown) * (s + 2) - 2
     local rows = math.ceil(#shown / cols)

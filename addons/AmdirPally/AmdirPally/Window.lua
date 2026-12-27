@@ -5,6 +5,7 @@ local C, Fill, Text, Edge, Tip = P.C, P.Fill, P.Text, P.Edge, P.Tip
 local win, rows, heads, people = nil, {}, {}, {}
 local page, pick = "plan", nil
 local LEFT, CELL, MOSTP = 190, 38, 25
+local FIRST = LEFT + CELL + 10 -- аура зліва, далі класи
 local WIDE = LEFT + #P.CLASSES * CELL + 10 + CELL
 
 ---------------------------------------------------------------------------------------------------
@@ -17,10 +18,14 @@ local function Step(cur, step, most, ok)
     end
     return 0
 end
+function P.CycleAll(name, class, step)
+    if not P.Can(name) then P.Refuse() return end
+    P.SetAll(name, Step(P.Plan(name).class[class] or 0, step, 4, function(i) return P.Knows(name, i) end))
+end
 function P.CycleClass(name, class, step)
+    if IsShiftKeyDown() then P.CycleAll(name, class, step) return end
     if not P.Can(name) then P.Refuse() return end
     local cur = P.Plan(name).class[class] or 0
-    if IsShiftKeyDown() then P.SetAll(name, Step(cur, step, 4, function(i) return P.Knows(name, i) end)) return end
     -- зайняте іншим паладином і марне для класу пропускаємо
     P.SetClass(name, class, Step(cur, step, 4, function(i) return P.Knows(name, i) and P.Useful(class, i) and not P.Taken(class, i, name) end))
 end
@@ -70,7 +75,8 @@ local function Slot(parent, size, step, clear, tip)
     return b
 end
 local HOW = "Клік чи коліщатко: інше. Правий клік: прибрати."
-local function How(name) return P.Can(name) and HOW or "Призначає лише лідер рейду або помічник." end
+local How0 = "Призначає лише лідер рейду або помічник."
+local function How(name) return P.Can(name) and HOW or How0 end
 
 ---------------------------------------------------------------------------------------------------
 -- Таблиця
@@ -82,6 +88,14 @@ local function Row(i)
     if i % 2 == 1 then Fill(r, "BACKGROUND", C.panel, 0.7):SetAllPoints() end
     r.name = Text(r, 14); r.name:SetPoint("TOPLEFT", 8, -6); r.name:SetWidth(LEFT - 56); r.name:SetHeight(16)
     r.sym = Text(r, 11, C.mute, "RIGHT"); r.sym:SetPoint("TOPRIGHT", r, "TOPLEFT", LEFT - 8, -8)
+    -- над ім'ям коліщатко міняє весь ряд і без Shift: у декого система сама перехоплює Shift+коліщатко
+    local all = CreateFrame("Button", nil, r); all:SetPoint("TOPLEFT"); all:SetPoint("BOTTOMLEFT"); all:SetWidth(LEFT - 6)
+    all:EnableMouseWheel(true); all:RegisterForClicks("AnyUp")
+    all.lit = Fill(all, "BACKGROUND", C.brass, 0.14); all.lit:SetAllPoints(); all.lit:Hide()
+    all:SetScript("OnMouseWheel", function(_, d) P.CycleAll(r.who, 1, d < 0 and 1 or -1) end)
+    all:SetScript("OnClick", function(_, key) if key ~= "RightButton" then P.CycleAll(r.who, 1, 1) elseif P.Can(r.who) then P.SetAll(r.who, 0) else P.Refuse() end end)
+    all:SetScript("OnEnter", function() all.lit:Show(); Tip(all, r.who, P.Can(r.who) and "Клік чи коліщатко: одне благословення всім класам. Правий клік: прибрати всі." or How0) end)
+    all:SetScript("OnLeave", function() all.lit:Hide(); GameTooltip:Hide() end)
     r.skill = {}
     for id = 1, 4 do
         local t = r:CreateTexture(nil, "ARTWORK"); t:SetWidth(13); t:SetHeight(13); t:SetPoint("TOPLEFT", 8 + (id - 1) * 42, -26); t:SetTexCoord(0.08, 0.92, 0.08, 0.92); t:SetTexture(P.ICON[id])
@@ -96,12 +110,12 @@ local function Row(i)
                 local id = P.Plan(r.who).class[class] or 0
                 Tip(f, r.who .. " - " .. LOCALIZED_CLASS_NAMES_MALE[P.CLASSES[class]], id > 0 and P.GREATER[id] or "Нічого не призначено", How(r.who), P.Can(r.who) and "Із Shift: одразу всім класам." or nil)
             end)
-        b:SetPoint("LEFT", LEFT + (class - 1) * CELL, 0)
+        b:SetPoint("LEFT", FIRST + (class - 1) * CELL, 0)
         r.cell[class] = b
     end
     r.aura = Slot(r, CELL - 4, function(d) P.CycleAura(r.who, d) end, function() if P.Can(r.who) then P.SetAura(r.who, 0) else P.Refuse() end end,
         function(f) local id = P.Plan(r.who).aura or 0; Tip(f, r.who .. " - аура", id > 0 and P.AURA[id] or "Не призначено", How(r.who)) end)
-    r.aura:SetPoint("LEFT", LEFT + #P.CLASSES * CELL + 10, 0)
+    r.aura:SetPoint("LEFT", LEFT, 0)
     return r
 end
 local function Person(i)
@@ -201,7 +215,7 @@ local function BuildPlan()
     plan:SetWidth(WIDE)
     for class = 1, #P.CLASSES do
         local h = CreateFrame("Button", nil, plan)
-        h:SetWidth(CELL - 4); h:SetHeight(CELL - 4); h:SetPoint("TOPLEFT", LEFT + (class - 1) * CELL, -2)
+        h:SetWidth(CELL - 4); h:SetHeight(CELL - 4); h:SetPoint("TOPLEFT", FIRST + (class - 1) * CELL, -2)
         local t = h:CreateTexture(nil, "ARTWORK"); t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", -1, 1); P.ClassIcon(t, class)
         Edge(h, C.line, 1, 1, "OVERLAY")
         h.n = Text(h, 12, C.text, "RIGHT", "OUTLINE"); h.n:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -210,7 +224,7 @@ local function BuildPlan()
         h:SetScript("OnLeave", function() GameTooltip:Hide() end)
         heads[class] = h
     end
-    local a = Text(plan, 12, C.mute, "CENTER"); a:SetPoint("TOP", plan, "TOPLEFT", LEFT + #P.CLASSES * CELL + 10 + CELL / 2 - 2, -14); a:SetText("Аура")
+    local a = Text(plan, 12, C.mute, "CENTER"); a:SetPoint("TOP", plan, "TOPLEFT", LEFT + CELL / 2 - 2, -14); a:SetText("Аура")
     plan.none = Text(plan, 13, C.mute); plan.none:SetPoint("TOPLEFT", 8, -58); plan.none:SetText("Паладинів з аддоном у групі поки немає.")
     plan.note = Text(plan, 12, C.mute); plan.note:SetPoint("RIGHT"); plan.note:SetHeight(28); plan.note:SetJustifyV("TOP")
     plan.each = CreateFrame("Frame", nil, plan); plan.each:SetWidth(100); plan.each:SetHeight(20)
@@ -227,7 +241,7 @@ end
 -- Налаштування
 
 local parts = {}
-local function Refresh() P.Roster(); P.Changed() end
+local function Refresh() P.Roster(); P.Changed(); P.Mini() end
 local function Switch(x, y, text, key, tip)
     local b = Button(sets, 296, 26, text, function() P.db[key] = not P.db[key]; Refresh() end, tip and text, tip)
     b:SetPoint("TOPLEFT", x, y)
@@ -265,6 +279,7 @@ end
 local function BuildSets()
     sets = CreateFrame("Frame", nil, win)
     sets:SetPoint("TOPLEFT", 14, -48); sets:SetPoint("BOTTOMRIGHT", -14, 14)
+    Switch(306, P.paladin and -230 or -40, "Кнопка біля мінікарти", "mini")
     if not P.paladin then
         local t = Text(sets, 13, C.mute); t:SetPoint("TOPLEFT"); t:SetWidth(590); t:SetText("Панель бафів є лише в паладинів. Тобі доступна таблиця призначень.")
         return
@@ -316,7 +331,7 @@ function P.DrawWindow()
     if not win or not win:IsShown() then return end
     win.tab1:On(page == "plan"); win.tab2:On(page == "sets")
     if page == "plan" then sets:Hide(); plan:Show(); DrawPlan()
-    else plan:Hide(); sets:Show(); win:SetHeight(P.paladin and 324 or 110); for _, f in ipairs(parts) do f() end end
+    else plan:Hide(); sets:Show(); win:SetHeight(P.paladin and 324 or 130); for _, f in ipairs(parts) do f() end end
 end
 function P.Toggle(to)
     if type(to) == "string" and to ~= "" then page = to end
@@ -326,5 +341,33 @@ function P.Toggle(to)
     Place(win, 14, -48)
     P.Roster(); win:Show(); P.DrawWindow()
 end
+---------------------------------------------------------------------------------------------------
+-- Кнопка біля мінікарти. З Amdir Interface типово вимкнена: там є пункт у меню «AI».
+
+local mini
+function P.Mini()
+    if P.db.mini == nil then P.db.mini = not IsAddOnLoaded("AmdirInterface") end
+    if not P.db.mini then if mini then mini:Hide() end return end
+    if not mini then
+        mini = CreateFrame("Button", "AmdirPallyMinimapButton", Minimap)
+        mini:SetWidth(31); mini:SetHeight(31); mini:SetFrameStrata("MEDIUM"); mini:SetFrameLevel(8)
+        local i = mini:CreateTexture(nil, "ARTWORK"); i:SetTexture("Interface\\Icons\\Spell_Holy_GreaterBlessingofKings"); i:SetTexCoord(0.08, 0.92, 0.08, 0.92); i:SetWidth(18); i:SetHeight(18); i:SetPoint("TOPLEFT", 7, -6)
+        local o = mini:CreateTexture(nil, "OVERLAY"); o:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder"); o:SetWidth(53); o:SetHeight(53); o:SetPoint("TOPLEFT")
+        mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+        local function Put() local a = math.rad(P.db.angle or 200); mini:ClearAllPoints(); mini:SetPoint("CENTER", Minimap, "CENTER", 80 * math.cos(a), 80 * math.sin(a)) end
+        Put()
+        mini:RegisterForDrag("LeftButton")
+        mini:SetScript("OnDragStart", function() mini:SetScript("OnUpdate", function()
+            local x, y = GetCursorPosition(); local k, mx, my = Minimap:GetEffectiveScale(), Minimap:GetCenter()
+            P.db.angle = math.deg(math.atan2(y / k - my, x / k - mx)); Put()
+        end) end)
+        mini:SetScript("OnDragStop", function() mini:SetScript("OnUpdate", nil) end)
+        mini:SetScript("OnClick", function() P.Toggle() end)
+        mini:SetScript("OnEnter", function() Tip(mini, "Amdir PallyPower", "Клік: хто кого бафає.") end)
+        mini:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    mini:Show()
+end
+
 SLASH_AMDIRPALLY1, SLASH_AMDIRPALLY2 = "/pp", "/amdirpally"
 SlashCmdList.AMDIRPALLY = function() P.Toggle() end

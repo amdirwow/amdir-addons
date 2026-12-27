@@ -2,7 +2,7 @@
 ## Title: Amdir PallyPower
 ## Notes: Благословення й аури паладинів: призначає лідер рейду або помічник, бафає одна кнопка. Команда: /pp
 ## Author: Amdir
-## Version: 1.0.0
+## Version: 1.0.1
 ## SavedVariables: AmdirPallyDB
 ## SavedVariablesPerCharacter: AmdirPallyCharDB
 

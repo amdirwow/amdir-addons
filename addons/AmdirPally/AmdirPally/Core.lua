@@ -283,6 +283,7 @@ function P.PLAYER_LOGIN()
     P.Learn(); P.Roster()
     grouped, wasRaid = P.InGroup(), P.InRaid()
     if P.BuildBar then P.BuildBar() end
+    P.Mini()
     for _, e in ipairs({ "CHAT_MSG_ADDON", "RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "PARTY_LEADER_CHANGED", "UNIT_PET", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "BAG_UPDATE" }) do ev:RegisterEvent(e) end
     P.Later("hello", 3, function() P.Hello() end)
     P.Changed()
