@@ -134,6 +134,7 @@ local function LayoutPage()
     -- вільне місце під мініатюрою
     A.Button(p, (WIDE - 6) / 2, 26, "Рухати мишкою", function() win:Hide(); A:Unlock(true) end, "Рухати мишкою", "Кожну панель, рамку, чат чи карту можна перетягнути будь-куди."):Kind("gold"):SetPoint("BOTTOMLEFT", 0, 0)
     A.Button(p, (WIDE - 6) / 2, 26, "Усе на місця", function() A.ResetPlaces(); if pages.layout then pages.layout.redraw() end end):SetPoint("BOTTOMRIGHT", 0, 0)
+    A.TrialChanged = function() if pages.layout and pages.layout.redraw and win:IsShown() then pages.layout.redraw() end end
     p.redraw = A.LayoutControls(p, -34, WIDE, function() dirty = true; A:DrawOptions() end)
     return p
 end
@@ -215,7 +216,7 @@ function A:Welcome()
     n:SetText("Закляття, клавіші й макроси лишились на своїх місцях. Склади екран, як тобі зручно. Усе можна змінити будь-коли: команда /ai або кнопка AI внизу.")
     local draw
     ScaleButtons(p, 0, -48, 156, function() if draw then draw() end end)
-    draw = A.LayoutControls(p, -90, WIDE, function() end)
+    draw = A.LayoutControls(p, -90, WIDE, function() end, true)
     A.Button(f, 239, 30, "Готово", function() A.db.welcomed = true; ReloadUI() end):Kind("gold"):SetPoint("BOTTOMLEFT", 18, 14)
     A.Button(f, 239, 30, "Повернути звичайний інтерфейс", function() DisableAddOn("AmdirInterface"); ReloadUI() end, "Вимкнути Amdir Interface", "Увімкнути знову можна в меню Esc, Аддони."):SetPoint("BOTTOMRIGHT", -18, 14)
     f:SetScript("OnHide", function() A.db.welcomed = true end)
@@ -225,7 +226,10 @@ end
 SLASH_AMDIRINTERFACE1, SLASH_AMDIRINTERFACE2 = "/ai", "/amdirinterface"
 SlashCmdList["AMDIRINTERFACE"] = function(text)
     text = A.Lower(text or "")
-    if text:find("рух", 1, true) or text:find("редаг", 1, true) or text == "move" then A:Unlock() elseif text:find("клав", 1, true) or text == "keys" then A:Keys(true) else A:ToggleOptions() end
+    if text:find("назад", 1, true) or text == "undo" then
+        A.Unstash()
+        if pages.layout then pages.layout.redraw() end
+    elseif text:find("рух", 1, true) or text:find("редаг", 1, true) or text == "move" then A:Unlock() elseif text:find("клав", 1, true) or text == "keys" then A:Keys(true) else A:ToggleOptions() end
 end
 SLASH_AMDIRINTERFACEKEYS1 = "/kb"
 SlashCmdList["AMDIRINTERFACEKEYS"] = function() A:Keys(true) end

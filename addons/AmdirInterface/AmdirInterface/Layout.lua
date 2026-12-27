@@ -79,10 +79,110 @@ function A.Pos(key, d)
     if key == "watch" then return { p[1], p[2], d and d[3] or p[3] } end -- завдання під картою, хоч яка вона
     return { p[1], p[2], p[3] + (p[1]:find("BOTTOM") and db.bars.low - h.low or 0) }
 end
+-- Розставлене руками не губимо: застосоване нове відкладає старе разом з розмірами. Пам'ятаємо п'ять останніх.
+local SIZES = { chat = { "w", "h" }, meter = { "same", "w", "h" }, raid = { "w", "h", "compact" } }
+local function Clone(t)
+    if type(t) ~= "table" then return t end
+    local c = {}
+    for k, v in pairs(t) do c[k] = Clone(v) end
+    return c
+end
+-- таблиці налаштувань тримають у руках модулі, тому міняємо вміст, а не саму таблицю
+local function Into(to, from)
+    for k in pairs(to) do if from[k] == nil then to[k] = nil end end
+    for k, v in pairs(from) do
+        if type(v) == "table" and type(to[k]) == "table" then Into(to[k], v) else to[k] = Clone(v) end
+    end
+end
+local function Same(a, b)
+    for k, v in pairs(a) do local o = b[k]; if not o or o[1] ~= v[1] or o[2] ~= v[2] or o[3] ~= v[3] then return end end
+    for k in pairs(b) do if not a[k] then return end end
+    return true
+end
+local function Snap()
+    local db = A.db
+    local s = { pos = Clone(db.pos), hold = Clone(db.hold), rowOld = Clone(db.rowOld), chatAt = db.chatAt, layout = db.layout, bars = Clone(db.bars), sizes = {} }
+    for id, keys in pairs(SIZES) do s.sizes[id] = {}; for _, k in ipairs(keys) do s.sizes[id][k] = db[id][k] end end
+    -- db.auto - місця, які лишив сам варіант "Усе в ряд": їх руками не ставили
+    s.hand = (db.hold or next(db.pos) and not Same(db.pos, db.auto or {})) and true or nil
+    return s
+end
+local function Restore(s)
+    local db = A.db
+    if s.bars then
+        db.rowOld, db.chatAt, db.layout = s.rowOld, s.chatAt, s.layout
+        Into(db.bars, s.bars)
+        for id, keys in pairs(s.sizes) do for _, k in ipairs(SIZES[id]) do db[id][k] = keys[k] end end
+    elseif s.hold and s.hold.old and s.hold.now then db.meter.same, db.meter.w, db.meter.h = unpack(s.hold.now) end
+    db.pos, db.hold = s.pos, s.hold
+    A.stale = true
+    A.Safe("place", A.Relayout)
+end
+
+-- Примірка: зміни видно одразу, а лишаються вони тільки після "Застосувати". Пам'ятаємо її і після перезавантаження.
+local bar
+local function Shown()
+    if bar then if A.db.trial then bar:Show() else bar:Hide() end end
+    if A.TrialChanged then A.TrialChanged() end
+end
+local function Keep()
+    local db = A.db
+    local s = db.trial
+    if not s then return end
+    db.trial = nil
+    if s.hand then
+        db.saved = db.saved or {}
+        tinsert(db.saved, 1, s)
+        db.saved[6] = nil
+        A.Print("нове розставлення застосовано. Попереднє збережено, повернути його: /ai назад.")
+    end
+    Shown()
+end
+local function Drop()
+    if InCombatLockdown() then A.Print("у бою елементи не рухаються.") return end
+    local s = A.db.trial
+    if not s then return end
+    A.db.trial = nil
+    Restore(s)
+    Shown()
+end
+function A.ShowTrial()
+    if not A.db.trial then return end
+    if not bar then
+        bar = CreateFrame("Frame", "AmdirInterfaceTrial", UIParent)
+        bar:SetFrameStrata("FULLSCREEN_DIALOG")
+        bar:SetWidth(440); bar:SetHeight(66); bar:SetPoint("TOP", 0, -36)
+        bar:EnableMouse(true)
+        A.Panel(bar, 0.97); A.Shadow(bar, 8)
+        local t = A.Text(bar, 13, C.text, "CENTER")
+        t:SetPoint("TOP", 0, -9); t:SetText("Приміряєш розставлення. Лишити його?")
+        A.Button(bar, 200, 26, "Застосувати", Keep):Kind("gold"):SetPoint("BOTTOMLEFT", 14, 9)
+        A.Button(bar, 200, 26, "Відмінити", Drop, "Відмінити", "Усе повернеться, як було до примірки: місця, розміри, стовпці."):SetPoint("BOTTOMRIGHT", -14, 9)
+    end
+    Shown()
+end
+function A.Try()
+    if not A.db.trial then A.db.trial = Snap() end
+    A.ShowTrial()
+end
+A.After("trial", 3, function() if A.db then A.ShowTrial() end end)
+
+function A.CanUnstash() return not A.db.trial and A.db.saved and A.db.saved[1] and true or false end
+function A.Unstash()
+    if A.db.trial then Drop() return end
+    if InCombatLockdown() then A.Print("у бою елементи не рухаються.") return end
+    local s = A.db.saved and tremove(A.db.saved, 1)
+    if not s then A.Print("збереженого розставлення немає.") return end
+    Restore(s)
+    A.Print("розставлення повернуто.")
+end
 function A.ResetPlaces()
+    if InCombatLockdown() then A.Print("у бою елементи не рухаються.") return end
+    A.Try()
     A.db.pos = {}
     A.Release()
     A.Safe("place", A.Relayout)
+    Shown()
 end
 
 local function Find(list, id) for _, v in ipairs(list) do if v[1] == id then return v end end return list[1] end
@@ -145,6 +245,7 @@ local function RowOn(pos)
     bars.own.stance, bars.own.pet = { cols = 5 }, nil
     db.pos = Copy(pos)
     for _, k in ipairs(ROW) do db.pos[k] = nil end
+    db.auto = Clone(db.pos)
 end
 function A.BarCount() return math.min(A.db.bars.count, #A.BARS) end
 
@@ -512,19 +613,22 @@ function A.Preview(parent, w)
 end
 
 -- Готові варіанти з мініатюрою. Changed() кличемо після кожного вибору.
-function A.LayoutControls(parent, y, w, Changed)
+-- instant - без примірки: у вікні першого входу ще нема чого втрачати
+function A.LayoutControls(parent, y, w, Changed, instant)
     local db, view, undo, note, all = A.db, A.Preview(parent, w), nil, nil, {}
     local function Redraw()
         for _, f in ipairs(all) do f() end
         view:Draw()
-        if A.db.oldPos then undo:Show() else undo:Hide() end
+        if A.CanUnstash() then undo:Show() else undo:Hide() end
         note:SetText((db.chatAt == "row" and "" or Find(A.STYLES, db.bars.style)[3] .. " ") .. Find(A.LAYOUTS, db.layout)[3] .. " " .. Find(A.CHATS, db.chatAt)[3] .. (db.bars.fade and " |cffd6a13dСтовпчики праворуч видно лише під мишкою.|r" or ""))
     end
     -- розставлене руками не губимо: його можна повернути
     local function Fresh()
-        if next(db.pos) or db.hold then db.oldPos, db.oldHold, db.pos = db.pos, db.hold, {} end
+        if not instant then A.Try() end
+        db.pos = {}
         A.Release()
     end
+    local function Try() if not instant then A.Try() end end
     local function Set() Changed(); A.Relayout(); Redraw() end
     local function Live() A.Relayout(); Redraw() end
     local function Row(list, at, get, set)
@@ -541,11 +645,12 @@ function A.LayoutControls(parent, y, w, Changed)
         end
     end
     local half = (w - 48) / 3
-    A.Slider(parent, half, "Відступ від низу", 0, 60, 1, function() return db.bars.low end, function(v) db.bars.low = v; Live() end,
+    A.Slider(parent, half, "Відступ від низу", 0, 60, 1, function() return db.bars.low end, function(v) Try(); db.bars.low = v; Live() end,
         "0 - панелі, чат і меню лежать на самому краю екрана."):SetPoint("TOPLEFT", 2 * (half + 24), y)
-    A.Slider(parent, half, "Скільки панелей", 1, #A.BARS, 1, function() return A.BarCount() end, function(v) A.SetBarCount(v); Redraw() end,
+    A.Slider(parent, half, "Скільки панелей", 1, #A.BARS, 1, function() return A.BarCount() end, function(v) Try(); A.SetBarCount(v); Redraw() end,
         "У грі 120 комірок на персонажа. Частину займають подоби або стійки, тому в різних класів вільних панелей від 6 до 10."):SetPoint("TOPLEFT", 0, y)
     A.Slider(parent, half, "Розмір кнопок", 24, 48, 1, function() return db.bars.size end, function(v)
+        Try()
         db.bars.size = v
         for _, b in pairs(db.hold and db.hold.bars or {}) do b.size = nil end
         Live()
@@ -565,13 +670,12 @@ function A.LayoutControls(parent, y, w, Changed)
     note = A.Text(parent, 11, C.mute)
     note:SetPoint("TOPLEFT", 0, y - 138); note:SetWidth(w)
     view:SetPoint("TOPLEFT", 0, y - 168)
-    undo = A.Button(view, 190, 22, "Повернути моє розставлення", function() local at = db.rowOld and db.rowOld.at
-        if at then RowOff(); db.chatAt = at end
-        db.pos, db.hold, db.oldPos, db.oldHold = db.oldPos, db.oldHold, nil, nil
-        local h = db.hold
-        if h and h.old and h.now then db.meter.same, db.meter.w, db.meter.h = unpack(h.now) end
-        if at and not InCombatLockdown() then Live() else Set() end
-    end)
+    undo = A.Button(view, 210, 26, "Повернути моє розставлення", function()
+        local style, layout = db.bars.style, db.layout
+        A.Unstash()
+        if db.bars.style ~= style or db.layout ~= layout then Changed() end
+        Redraw()
+    end):Kind("gold")
     undo:SetPoint("CENTER", 0, 34)
     Redraw()
     return Redraw

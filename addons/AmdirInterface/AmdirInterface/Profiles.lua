@@ -14,7 +14,7 @@ local function Clean(t) -- що стосується рейду, а не виг�
     t.profiles = nil
     local c = Copy(t)
     t.profiles, t = keep, c
-    t.gold, t.profiles = nil, nil
+    t.gold, t.profiles, t.saved, t.trial = nil, nil, nil, nil
     if t.tops then t.tops.owned, t.tops.kinds = nil, nil end
     return t
 end

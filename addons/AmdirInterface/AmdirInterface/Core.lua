@@ -233,6 +233,12 @@ end
 function A:Defaults()
     local db = self.db
     db.on, db.pos = db.on or {}, db.pos or {}
+    -- до 1.10.11 пам'ятали лише одне розставлення й самі місця
+    if db.oldPos then
+        db.saved = db.saved or {}
+        tinsert(db.saved, { pos = db.oldPos, hold = db.oldHold })
+        db.oldPos, db.oldHold = nil, nil
+    end
     -- налаштування версії 1.0
     local b = db.bars
     if b and b.rows then b.count, b.rows, b.right, b.empty = b.rows + b.right, nil, nil, true end
