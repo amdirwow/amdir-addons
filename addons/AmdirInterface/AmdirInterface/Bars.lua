@@ -45,7 +45,10 @@ local function Skin(b)
     end
     if count then count:SetFont(A.TEXT, 12, "OUTLINE"); count:ClearAllPoints(); count:SetPoint("BOTTOMRIGHT", 0, 1) end
     if macro then
-        macro:SetFont(A.TEXT, 9, "OUTLINE"); macro:ClearAllPoints(); macro:SetPoint("BOTTOM", 0, 1); macro:SetWidth(b:GetWidth() + 2); macro:SetHeight(10)
+        macro:SetFont(A.TEXT, 9, "OUTLINE"); macro:ClearAllPoints(); macro:SetPoint("BOTTOM", 0, 1); macro:SetHeight(10)
+        macro.full = macro:GetText()
+        hooksecurefunc(macro, "SetText", function(t, s) if not t.fitting then t.full = s; A.FitName(b) end end)
+        A.FitName(b)
         if not db.macros then macro:SetAlpha(0) end
     end
     if border then
@@ -57,6 +60,28 @@ local function Skin(b)
     if auto then auto:ClearAllPoints(); auto:SetPoint("TOPLEFT", -12, 12); auto:SetPoint("BOTTOMRIGHT", 12, -12) end
 end
 A.SkinButton = Skin
+
+-- Назва макроса не ширша за кнопку: зменшуємо, а далі прибираємо зайві літери.
+local function FitName(b)
+    local t = _G[b:GetName() .. "Name"]
+    if not t or t.fitting then return end
+    t.fitting = true
+    local room, s = b:GetWidth() + 3, t.full or t:GetText()
+    t:SetWidth(0)
+    if s and s ~= "" then
+        t:SetText(s)
+        for size = 9, 7, -1 do -- спершу менший шрифт: "dbm40" і "dbm10" мають різнитись
+            t:SetFont(A.TEXT, size, "OUTLINE")
+            if t:GetStringWidth() <= room then break end
+        end
+        for n = strlenutf8(s) - 1, 1, -1 do
+            if t:GetStringWidth() <= room then break end
+            t:SetText(A.Cut(s, n))
+        end
+    end
+    t.fitting = nil
+end
+A.FitName = FitName
 
 -- "Shift-Мышь 4" на кнопці не вміщується.
 local MODS = { SHIFT = "S", CTRL = "C", ALT = "A" }
@@ -100,7 +125,7 @@ end
 
 local function Arrange(bar, size, columns)
     for i, b in ipairs(bar.buttons) do
-        b:SetWidth(size); b:SetHeight(size)
+        b:SetWidth(size); b:SetHeight(size); A.FitName(b)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", bar, "TOPLEFT", ((i - 1) % columns) * (size + 3), -math.floor((i - 1) / columns) * (size + 3))
     end
@@ -243,7 +268,7 @@ local function LayoutMicro()
             if b:GetParent() ~= micro then b:SetParent(micro) end
             if name == "AmdirCollectionsMicroButton" then b.__AmdirPosition = LayoutMicro end
             b:ClearAllPoints()
-            b:SetWidth(size); b:SetHeight(size)
+            b:SetWidth(size); b:SetHeight(size); A.FitName(b)
             b:SetHitRectInsets(0, 0, 0, 0)
             if cols then b:SetPoint("TOPLEFT", ((i - 1) % cols) * (size + 3), -math.floor((i - 1) / cols) * (size + 3))
             elseif up then b:SetPoint("TOP", 0, -(i - 1) * step) else b:SetPoint("LEFT", (i - 1) * step, 0) end
@@ -500,7 +525,7 @@ A:Module("bars", {
                 m:SetWidth(w); m:SetHeight(h)
                 for i, b in ipairs(list) do
                     b:ClearAllPoints()
-                    b:SetWidth(size); b:SetHeight(size)
+                    b:SetWidth(size); b:SetHeight(size); A.FitName(b)
                     b:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -((i - 1) % cols) * (size + 3), math.floor((i - 1) / cols) * (size + 3))
                 end
             end

@@ -1,0 +1,12 @@
+## Interface: 30300
+## Title: Amdir Taunt
+## Notes: Перехоплення агро: рамка рейду світиться, коли моб б'є не танка, клік або клавіша над нею застосовує провокацію. Команда: /at
+## Author: Amdir
+## Version: 1.0.0
+## SavedVariables: AmdirTauntDB
+## SavedVariablesPerCharacter: AmdirTauntCharDB
+
+Core.lua
+Cast.lua
+Show.lua
+UI.lua

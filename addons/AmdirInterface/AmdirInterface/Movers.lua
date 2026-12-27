@@ -2,6 +2,7 @@
 local _, A = ...
 local C = A.C
 local movers, grid = {}, nil
+A.byKey = {}
 
 -- Тримач на місці за замовчуванням або там, де його лишив гравець.
 function A:Mover(key, name, w, h, point, x, y)
@@ -12,13 +13,26 @@ function A:Mover(key, name, w, h, point, x, y)
     m:SetHeight(h)
     m.key, m.name, m.default = key, name, { point, x, y }
     movers[#movers + 1] = m
+    A.byKey[key] = m
     self:PlaceMover(m)
+    if key == "chat" and A.byKey.info then self:PlaceMover(A.byKey.info) end
     return m
 end
+
+-- Рядок відомостей приклеєний до низу чату: одна ширина, рухаються разом.
+function A.InfoStuck() return A.db.info.stick and A.db.on.info and A.byKey.info and A.byKey.chat and true or false end
+local function Under() return A.plan and A.plan.under or 23 end
+-- Кого насправді тягнуть за тримач m
+local function Owner(m) return m.key == "info" and A.InfoStuck() and A.byKey.chat or m end
 
 function A:PlaceMover(m)
     local p = A.Pos(m.key, m.default)
     m:ClearAllPoints()
+    if m.key == "info" and A.InfoStuck() then
+        m:SetPoint("TOPLEFT", A.byKey.chat, "BOTTOMLEFT", 0, 20 - Under())
+        return
+    end
+    if m.key == "chat" and A.InfoStuck() and p[1]:find("BOTTOM") and p[3] < Under() then p = { p[1], p[2], Under() } end -- лишаємо місце під рядок
     if m.follow and not self.db.pos[m.key] then m:SetPoint(unpack(m.follow)) else m:SetPoint(p[1], UIParent, p[1], p[2], p[3]) end
     if m.OnPlace then m:OnPlace() end
 end
@@ -88,13 +102,13 @@ local function Drag(m)
     local k, W, H = UIParent:GetEffectiveScale(), UIParent:GetWidth(), UIParent:GetHeight()
     local w, h, cx, cy = m:GetWidth(), m:GetHeight(), GetCursorPosition()
     local dx, dy = m:GetLeft() - cx / k, m:GetBottom() - cy / k
-    local others = {}
+    local others, floor = {}, m.key == "chat" and A.InfoStuck() and Under() or 0
     for _, o in ipairs(movers) do
-        if o ~= m and not o.off and o:GetLeft() and not (o.follow and o.follow[2] == m and not A.db.pos[o.key]) then others[#others + 1] = { o:GetLeft(), o:GetRight(), o:GetBottom(), o:GetTop() } end
+        if o ~= m and not o.off and o:GetLeft() and not (o.follow and o.follow[2] == m and not A.db.pos[o.key]) and Owner(o) ~= m then others[#others + 1] = { o:GetLeft(), o:GetRight(), o:GetBottom(), o:GetTop() } end
     end
     return function()
         local px, py = GetCursorPosition()
-        local x, y = math.max(0, math.min(W - w, px / k + dx)), math.max(0, math.min(H - h, py / k + dy))
+        local x, y = math.max(0, math.min(W - w, px / k + dx)), math.max(floor, math.min(H - h, py / k + dy))
         local lx, ly
         if not A.db.nosnap and not IsShiftKeyDown() then
             local xs, ys, low = {}, {}, A.db.bars.low
@@ -104,6 +118,7 @@ local function Drag(m)
             end
             x, lx = Snap(x, w, W, xs, low); y, ly = Snap(y, h, H, ys, low)
         end
+        y = math.max(floor, y)
         Guide(true, lx); Guide(false, ly)
         m:ClearAllPoints()
         m:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
@@ -201,12 +216,17 @@ function A.Grid(key)
             cols, size = d.microv and 1 or n, math.max(16, math.min(A.plan.micro.w, A.plan.micro.h))
         end
         return { cols = cols, size = size, n = n, most = n }
-    elseif key == "bagbar" then return { cols = d.bagcols, size = d.bagsize, n = 5, most = 5 } end
+    elseif key == "bagbar" then return { cols = d.bagcols, size = d.bagsize, n = 5, most = 5 }
+    elseif key == "buttons" then
+        local b, total = A.db.buttons, math.max(1, A.buttonsTotal or 1)
+        return { cols = math.min(b.columns, total), size = b.size, n = total, most = math.min(12, total), low = 18, high = 40 }
+    end
 end
 function A.SetGrid(key, k, v)
     local d, g = A.db.bars, A.Grid(key)
     if key == "micro" then d.microcols, d.micros = k == "cols" and v or g.cols, k == "size" and v or g.size
     elseif key == "bagbar" then d["bag" .. k] = v
+    elseif key == "buttons" then A.db.buttons[k == "cols" and "columns" or "size"] = v; A.RefreshButtons()
     else
         local i = BarIndex(key) or key:sub(5)
         local o = d.own[i] or {}
@@ -229,7 +249,7 @@ local function Rows(m, Redraw)
     local function Add(kind, text, get, set, min, max, tip)
         list[#list + 1] = { kind = kind, text = text, get = get, min = min, max = max, tip = tip, set = function(v) A.Hold(); set(v); A.stale = true; A.Relayout(); Redraw() end }
     end
-    local g = A.Grid(key)
+    local g = key ~= "buttons" and A.Grid(key)
     if g then
         local function Now() return A.Grid(key) end
         local function Set(k, v) A.SetGrid(key, k, v) end
@@ -249,8 +269,8 @@ local function Rows(m, Redraw)
         return list, "bars"
     end
     if key == "info" then
-        Add("slider", "Ширина", function() return math.floor(m:GetWidth() + 0.5) end, function(v) A.db.info.w = v end, 160, 900)
-        Add("switch", "Ширина як у чату", function() return A.db.info.w == 0 end, function(v) A.db.info.w = v and 0 or math.floor(m:GetWidth() + 0.5) end)
+        Add("switch", "Приклеїти до чату", function() return A.InfoStuck() end, function(v) A.db.info.stick = v; A.db.pos.info = nil end, nil, nil, "Стоїть рівно під чатом і завжди такої самої ширини. Рухаються вони разом.")
+        Add("slider", "Ширина", function() return math.floor(m:GetWidth() + 0.5) end, function(v) if A.InfoStuck() then A.db.chat.w = Clamp(v, 200, 640) else A.db.info.w = v end end, 160, 900)
         return list, "info"
     end
     local e = EDIT[key]
@@ -277,6 +297,12 @@ end
 -- Маленьке вікно біля мишки: розміри елемента, повернути на місце, усі налаштування.
 local edit
 local function CloseEdit() if edit then edit:Hide() end end
+-- Підказка в смузі зверху: біля мишки вона закривала те, що рухаєш.
+local HELP = "Тягни мишкою. Правий клік - стовпці, ряди, розмір. Квадратик міняє розмір, риски - форму."
+local function Hint(m, text)
+    if not grid or not grid.hint then return end
+    grid.hint:SetText(m and A.Hex(unpack(C.brass)) .. m.name .. ":|r " .. text or HELP)
+end
 local function OpenEdit(m)
     CloseEdit()
     GameTooltip:Hide()
@@ -286,6 +312,14 @@ local function OpenEdit(m)
         f:SetWidth(250)
         f:SetClampedToScreen(true)
         f:EnableMouse(true)
+        f:SetMovable(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", function()
+            f:StopMovingOrSizing()
+            f:SetUserPlaced(false)
+            A.editAt = { f:GetLeft(), f:GetTop() } -- наступні вікна відкриваємо там само
+        end)
         A.Panel(f, 0.98); A.Shadow(f, 8)
         local t = A.Text(f, 14, C.brass, "LEFT", true)
         t:SetPoint("TOPLEFT", 12, -10); t:SetText(m.name)
@@ -303,7 +337,7 @@ local function OpenEdit(m)
             A.Button(f, 226, 24, "Повернути: ряд / стовпчик", function() if not InCombatLockdown() then A.Hold(); list.turn() end end):SetPoint("TOPLEFT", 12, y)
             y = y - 30
         end
-        A.Button(f, 110, 24, "На місце", function() if not InCombatLockdown() then A.db.pos[m.key] = nil; if A.db.hold then A.db.hold.at[m.key] = nil end A.Relayout() end end, "На місце", "Повертає туди, де елемент стоїть типово. Розміри лишаються."):SetPoint("TOPLEFT", 12, y)
+        A.Button(f, 110, 24, "На місце", function() if not InCombatLockdown() then A.db.pos[m.key] = nil; if A.db.hold then A.db.hold.at[m.key] = nil end if m.key == "info" then A.db.info.stick = true end A.Relayout() end end, "На місце", "Повертає туди, де елемент стоїть типово. Розміри лишаються."):SetPoint("TOPLEFT", 12, y)
         if module then A.Button(f, 110, 24, "Докладніше", function() A:Unlock(false); if not (AmdirInterfaceOptions and AmdirInterfaceOptions:IsShown()) then A:ToggleOptions() end; A:OpenPage(module) end):SetPoint("TOPRIGHT", -12, y) end
         f:SetHeight(-y + 36)
         f.Draw = function() for _, w in ipairs(parts) do w:Draw() end end
@@ -311,20 +345,39 @@ local function OpenEdit(m)
     end)()
     edit = m.edit
     edit:Draw()
-    local x, y = GetCursorPosition()
-    local k = UIParent:GetEffectiveScale()
     edit:ClearAllPoints()
-    edit:SetPoint(y / k > UIParent:GetHeight() / 2 and "TOPLEFT" or "BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / k + 14, y / k)
+    if A.editAt then edit:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", A.editAt[1], A.editAt[2])
+    else
+        -- поруч з елементом, а не поверх нього
+        local W, H, w, h = UIParent:GetWidth(), UIParent:GetHeight(), edit:GetWidth(), edit:GetHeight()
+        local l, r, b, t = m:GetLeft(), m:GetRight(), m:GetBottom(), m:GetTop()
+        local x = r + 16 + w < W and r + 16 or l - 16 - w > 0 and l - 16 - w
+        local y = math.max(h + 4, math.min(H - 4, (t + b) / 2 + h / 2))
+        if not x then
+            x = math.max(4, math.min(W - w - 4, (l + r) / 2 - w / 2))
+            y = t + 24 + h < H and t + 24 + h or math.max(h + 4, b - 16)
+        end
+        edit:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    end
     edit:Show()
 end
 
 -- Куток: тягнеш, і елемент росте. У панелей міняється кількість стовпців, у рейду розмір однієї рамки.
-local function BarCols(m, w)
-    local g = A.Grid(m.key)
-    local v = Clamp((w + 3) / (g.size + 3), 1, g.n)
-    if v == g.cols then return end
-    A.SetGrid(m.key, "cols", v)
+local function Same(m, g, k, v)
+    if v == A.Grid(m.key)[k] then return end
+    A.SetGrid(m.key, k, v)
     return true
+end
+-- квадратик: росте вся панель; риски збоку й зверху: стовпці й ряди. g - якою панель була на початку
+local function BarSize(m, w, h, g)
+    local rows = math.ceil(g.n / g.cols)
+    local byW, byH = (w + 3) / g.cols - 3, (h + 3) / rows - 3
+    return Same(m, g, "size", Clamp(math.abs(byW - g.size) * g.cols > math.abs(byH - g.size) * rows and byW or byH, g.low or 16, g.high or 60))
+end
+local function BarCols(m, w, _, g) return Same(m, g, "cols", Clamp((w + 3) / (g.size + 3), 1, math.min(g.n, g.most))) end
+local function BarRows(m, _, h, g)
+    local rows = Clamp((h + 3) / (g.size + 3), 1, g.n)
+    return Same(m, g, "cols", math.min(g.most, math.ceil(g.n / rows)))
 end
 local function Put(db, k, v) if db[k] == v then return end db[k] = v; return true end
 local function Both(a, b) return a or b end
@@ -336,43 +389,52 @@ local SIZE = {
         if a or b then A.db.hold.old = nil end
         return Both(a, b)
     end,
-    micro = BarCols, bagbar = BarCols, info = function(_, w) return Put(A.db.info, "w", Clamp(w, 160, 900)) end,
+    info = function(_, w) if A.InfoStuck() then return Put(A.db.chat, "w", Clamp(w, 200, 640)) end return Put(A.db.info, "w", Clamp(w, 160, 900)) end,
+    tanks = function(_, w, h)
+        local d = A.db.raid
+        local a, b = Put(d, "w", Clamp(d.tankcol and w or (w - 3) / 2, 34, 140)), Put(d, "h", Clamp(d.tankcol and (h - 3) / 2 or h, 20, 80))
+        return Both(a, b)
+    end,
+    totems = function(_, w, h)
+        local own = A.db.bars.own
+        own.totems = own.totems or {}
+        return Put(own.totems, "size", Clamp((own.totems.up and h or w) / 230 * 30, 18, 60))
+    end,
     raid = function(_, w, h) local d = A.db.raid; local a, b = Put(d, "w", Clamp((w - 12) / 5, 34, 140)), Put(d, "h", Clamp((h - 12) / 5, 20, 80)); return Both(a, b) end,
     player = function(_, w, h) local d = A.db.units; local a, b = Put(d, "width", Clamp(w, 120, 300)), Put(d, "height", Clamp(h, 24, 60)); return Both(a, b) end,
     minimap = function(_, w, h) return Put(A.db.minimap, "size", Clamp((w + h) / 2, 130, 240)) end,
-    buttons = function(_, w) local d = A.db.buttons; if Put(d, "columns", Clamp((w + 3) / (d.size + 3), 1, 12)) then A.RefreshButtons(); return true end end,
 }
 SIZE.target = SIZE.player
 for key, base in pairs({ targettarget = 126, pet = 110, focus = 170, boss = 180 }) do SIZE[key] = function(_, w) return Put(A.db.units, "small", Clamp(w / base * 100, 60, 120)) end end
 
-local function Grip(m, o)
-    local Set = SIZE[m.key] or m.key:find("^bar_") and BarCols
-    o.Corner = A.Dummy
-    if not Set then return end
+local function Handle(m, o, kind, Set)
     local g = CreateFrame("Button", nil, o)
-    g:SetWidth(14); g:SetHeight(14)
-    g:SetFrameLevel(o:GetFrameLevel() + 3)
+    g:SetWidth(kind == "rows" and 22 or kind == "cols" and 8 or 14); g:SetHeight(kind == "cols" and 22 or kind == "rows" and 8 or 14)
+    g:SetFrameStrata("FULLSCREEN") -- вище за тримачі сусідів: інакше кутик ловив не той елемент
+    g:SetFrameLevel(kind == "size" and 6 or 5)
+    g:SetHitRectInsets(-3, -3, -3, -3)
     local t = A.Fill(g, "OVERLAY", C.brass, 0.9)
     t:SetAllPoints()
     A.Edge(g, C.black, 1)
     local fx, fy
-    -- куток навпроти того краю, за який елемент тримається: він і рухається
-    o.Corner = function()
+    -- край навпроти того, за який елемент тримається: він і рухається
+    function g.Place()
         if g.sizing then return end
-        local point = m:GetPoint() or "CENTER"
+        local point = Owner(m):GetPoint() or "CENTER"
         local side, up = point:find("RIGHT") and "LEFT" or "RIGHT", point:find("TOP") and "BOTTOM" or "TOP"
         fx = (side == "LEFT" and -1 or 1) * ((point:find("LEFT") or point:find("RIGHT")) and 1 or 2)
         fy = (up == "BOTTOM" and -1 or 1) * ((point:find("TOP") or point:find("BOTTOM")) and 1 or 2)
         g:ClearAllPoints()
-        g:SetPoint(up .. side)
+        g:SetPoint("CENTER", o, kind == "cols" and side or kind == "rows" and up or up .. side)
+        if kind == "cols" then g:SetHeight(math.max(8, math.min(22, m:GetHeight() - 14))) elseif kind == "rows" then g:SetWidth(math.max(8, math.min(22, m:GetWidth() - 14))) end
     end
     local function Stop() if g.sizing then g.sizing = nil; g:SetScript("OnUpdate", nil); o.Corner() end end
     g:SetScript("OnMouseDown", function(_, button)
         if button ~= "LeftButton" or InCombatLockdown() then return end
-        CloseEdit(); GameTooltip:Hide()
+        CloseEdit()
         o.Corner()
         g.sizing = true
-        local k, w, h, x0, y0, wait = UIParent:GetEffectiveScale(), m:GetWidth(), m:GetHeight(), GetCursorPosition(), select(2, GetCursorPosition()), 0
+        local k, w, h, x0, y0, wait, was = UIParent:GetEffectiveScale(), m:GetWidth(), m:GetHeight(), GetCursorPosition(), select(2, GetCursorPosition()), 0, A.Grid(m.key)
         g:SetScript("OnUpdate", function(_, dt)
             wait = wait + dt
             if wait < 0.04 then return end
@@ -380,12 +442,20 @@ local function Grip(m, o)
             local x, y = GetCursorPosition()
             if x == x0 and y == y0 then return end
             A.Hold()
-            if Set(m, w + (x - x0) / k * fx, h + (y - y0) / k * fy) then A.stale = true; A.Relayout() end
+            if Set(m, w + (x - x0) / k * fx, h + (y - y0) / k * fy, was) then A.stale = true; A.Relayout() end
         end)
     end)
     g:SetScript("OnMouseUp", Stop); g:SetScript("OnHide", Stop)
-    g:SetScript("OnEnter", function(self) t:SetTexture(1, 1, 1, 1); A.Tip(self, m.name, "Тягни, щоб змінити розмір.") end)
-    g:SetScript("OnLeave", function() t:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.9); GameTooltip:Hide() end)
+    g:SetScript("OnEnter", function() t:SetTexture(1, 1, 1, 1); Hint(m, kind == "size" and "тягни квадратик, щоб змінити розмір." or kind == "cols" and "тягни вбік, щоб змінити кількість стовпців." or "тягни вгору чи вниз, щоб змінити кількість рядів.") end)
+    g:SetScript("OnLeave", function() t:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.9); Hint() end)
+    return g
+end
+
+local function Grip(m, o)
+    local list = {}
+    if SIZE[m.key] then list[1] = Handle(m, o, "size", SIZE[m.key])
+    elseif A.Grid(m.key) then list = { Handle(m, o, "size", BarSize), Handle(m, o, "cols", BarCols), Handle(m, o, "rows", BarRows) } end
+    o.Corner = function() for _, g in ipairs(list) do g.Place() end end
     o.Corner()
 end
 
@@ -404,12 +474,12 @@ local function Overlay(m)
     m:SetClampedToScreen(true)
     o:EnableMouse(true)
     o:RegisterForDrag("LeftButton")
-    o:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:SetScript("OnUpdate", Drag(m)) end end)
+    o:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:SetScript("OnUpdate", Drag(Owner(m))) end end)
     local function Drop(self)
         if not self:GetScript("OnUpdate") then return end
         self:SetScript("OnUpdate", nil)
         Guide(true); Guide(false)
-        if not InCombatLockdown() then Save(m); o.Corner() end
+        if not InCombatLockdown() then Save(Owner(m)); o.Corner() end
     end
     o:SetScript("OnDragStop", Drop); o:SetScript("OnHide", Drop)
     o:SetScript("OnMouseUp", function(_, button)
@@ -418,14 +488,15 @@ local function Overlay(m)
     o:EnableMouseWheel(true)
     o:SetScript("OnMouseWheel", function(_, d)
         if InCombatLockdown() then return end
+        local m = Owner(m)
         Save(m)
         local p = A.db.pos[m.key]
         local i = IsShiftKeyDown() and 2 or 3
         p[i] = p[i] + d
         A:PlaceMover(m)
     end)
-    o:SetScript("OnEnter", function(self) A.Tip(self, m.name, "Тягни мишкою. Правий клік - розміри й повернення на місце. Куток змінює розмір. Коліщатко - на крок угору чи вниз, з Shift - убік.") end)
-    o:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    o:SetScript("OnEnter", function() Hint(m, "тягни мишкою, правий клік - розміри. Коліщатко - на крок угору чи вниз, з Shift - убік.") end)
+    o:SetScript("OnLeave", function() Hint() end)
     Grip(m, o)
     return o
 end
@@ -450,26 +521,32 @@ local function Grid()
     end
     local bar = CreateFrame("Frame", nil, grid)
     bar:SetFrameStrata("FULLSCREEN_DIALOG")
-    bar:SetWidth(560); bar:SetHeight(94)
+    bar:SetWidth(720); bar:SetHeight(94)
     bar:SetPoint("TOP", 0, -120)
     A.Panel(bar, 0.97)
+    bar:EnableMouse(true); bar:SetMovable(true); bar:SetClampedToScreen(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", bar.StartMoving)
+    bar:SetScript("OnDragStop", function() bar:StopMovingOrSizing(); bar:SetUserPlaced(false) end)
     local t = A.Text(bar, 13, C.text, "CENTER")
     t:SetPoint("TOP", 0, -10)
-    t:SetText("Тягни мишкою. Правий клік - стовпці, ряди, розмір. За куток теж змінюється форма.")
-    local done = A.Button(bar, 168, 24, "Готово", function() A:Unlock(false) end):Kind("gold")
+    t:SetWidth(700)
+    grid.hint = t
+    Hint()
+    local done = A.Button(bar, 210, 24, "Готово", function() A:Unlock(false) end):Kind("gold")
     done:SetPoint("BOTTOMLEFT", 16, 9)
     local stick
-    stick = A.Button(bar, 168, 24, "Прилипання", function() A.db.nosnap = not A.db.nosnap or nil; stick:On(not A.db.nosnap) end, "Прилипання", "Краї й середини підганяються до сусідів. Тримай Shift, щоб рухати вільно.")
+    stick = A.Button(bar, 210, 24, "Прилипання", function() A.db.nosnap = not A.db.nosnap or nil; stick:On(not A.db.nosnap) end, "Прилипання", "Краї й середини підганяються до сусідів. Тримай Shift, щоб рухати вільно.")
     stick:SetPoint("BOTTOM", 0, 9)
     stick:On(not A.db.nosnap)
-    A.Button(bar, 168, 24, "Усе на місця", A.ResetPlaces):SetPoint("BOTTOMRIGHT", -16, 9)
+    A.Button(bar, 210, 24, "Усе на місця", A.ResetPlaces):SetPoint("BOTTOMRIGHT", -16, 9)
     if A.modules.bars.running then
         local less, more, many
         local function Draw() local n = A.BarCount(); many:SetText("Панелей дій: " .. n); less:Use(n > 1); more:Use(n < #A.BARS) end
         local function Step(d) A.Hold(); A.SetBarCount(A.BarCount() + d); Draw() end
-        less = A.Button(bar, 168, 24, "- панель", function() Step(-1) end, "Прибрати останню панель", "Закляття на ній лишаються: повернеш панель, і вони на місці.")
+        less = A.Button(bar, 210, 24, "- панель", function() Step(-1) end, "Прибрати останню панель", "Закляття на ній лишаються: повернеш панель, і вони на місці.")
         less:SetPoint("BOTTOMLEFT", 16, 38)
-        more = A.Button(bar, 168, 24, "+ панель", function() Step(1) end, "Додати панель", "Найбільше від 6 до 10, залежно від класу.")
+        more = A.Button(bar, 210, 24, "+ панель", function() Step(1) end, "Додати панель", "Найбільше від 6 до 10, залежно від класу.")
         more:SetPoint("BOTTOMRIGHT", -16, 38)
         many = A.Text(bar, 13, C.brass, "CENTER")
         many:SetPoint("BOTTOM", 0, 43)

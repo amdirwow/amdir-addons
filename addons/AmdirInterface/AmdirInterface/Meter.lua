@@ -102,6 +102,14 @@ A:Module("meter", {
                 local w = pair and (m:GetWidth() - 3) / 2 or m:GetWidth()
                 g:SetScale(1)
                 g:Lock() -- рухає його наш тримач
+                if not g.amdirStick then
+                    -- клік по заголовку закріпленого вікна Skada вважає розтягуванням, а після нього ставить вікно на власне місце
+                    g.amdirStick = true
+                    g.StartSizing, g.StartMoving = A.Dummy, A.Dummy
+                    local function Back() if not g.amdirPut then A.After("meterstick", 0, A.RefreshMeter) end end
+                    hooksecurefunc(g, "SetPoint", Back); hooksecurefunc(g, "StopMovingOrSizing", Back)
+                end
+                g.amdirPut = true
                 -- кнопки розміру й розтягування лягали на вкладки
                 for _, f in ipairs({ "SetDisableResize", "SetDisableStretch" }) do if g[f] then g[f](g, true) end end
                 if g.SetEnableStretch then g:SetEnableStretch(false) end
@@ -126,6 +134,7 @@ A:Module("meter", {
                         end
                     elseif g.amdirTabs then g.amdirTabs:Hide() end
                 elseif db.tabs then A.MeterTabs(win, w) elseif g.amdirTabs then g.amdirTabs:Hide() end
+                g.amdirPut = nil
             end
             if g.GuessMaxBars and g.SortBars then local n = g:GuessMaxBars(); if n then g:SetMaxBars(n) end; g:SortBars() end
         end

@@ -28,6 +28,7 @@ function A.MainMenu(owner)
     local items = { { A.unlocked and "Завершити редагування" or "Редагувати панелі", function() A:Unlock() end } }
     if bars then items[#items + 1] = { "Призначити клавіші", function() A:Unlock(false); A:Keys(true) end } end
     if A.FoldMeter then items[#items + 1] = { A.db.meter.folded and "Розгорнути лічильник" or "Згорнути лічильник", function() A.FoldMeter(not A.db.meter.folded) end } end
+    if AmdirTaunt then items[#items + 1] = { "Перехоплення агро", AmdirTaunt.Toggle } end
     items[#items + 1] = { "Меню чату", function() A.ChatMenu(owner) end }
     items[#items + 1] = { "Усі налаштування", function() A:ToggleOptions() end }
     A.Menu(owner, "Amdir Interface", items)
@@ -38,6 +39,7 @@ A:Module("info", {
     options = {
         { key = "xp", type = "switch", text = "Смуга досвіду або репутації", default = true, reload = true },
         { key = "w", default = 0 }, -- 0 - як у чату
+        { key = "stick", type = "switch", text = "Приклеїти до чату", default = true, apply = "RefreshInfo", tip = "Стоїть рівно під чатом і завжди такої самої ширини. Рухаються вони разом." },
         { key = "server", type = "switch", text = "Серверний час", default = true },
     },
     Enable = function(_, db)
@@ -140,6 +142,7 @@ A:Module("info", {
         end
         Fit()
         A.OnPlan(Fit)
+        function A.RefreshInfo() A.Safe("info", A.Relayout) end
         local wait = 1
         f:SetScript("OnUpdate", function(_, dt)
             wait = wait + dt

@@ -444,7 +444,7 @@ function A.Plan()
     local hold = db.hold
     if hold and hold.chat and hold.chat.w and hold.chat.want ~= db.chat.w then hold.chat.w = nil end
     if db.pos.chat or hold then plan.chat.w = not db.pos.chat and hold.chat and hold.chat.w or db.chat.w end
-    plan.info.w = db.info.w > 0 and db.info.w or plan.chat.w
+    plan.info.w = db.info.w > 0 and not (db.info.stick and db.on.chat) and db.info.w or plan.chat.w
     if hold and plan.meter then plan.meter.w, plan.meter.h = db.meter.w, db.meter.h end
     if hold and plan.micro and hold.micro and not mw and hold.micro.want == tostring(d.microv) .. d.microw then plan.micro.w, plan.micro.h = hold.micro.w, hold.micro.h end
     if plan.totems then plan.totems.w, plan.totems.h = A.TotemBox() end

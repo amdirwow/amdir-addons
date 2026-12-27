@@ -89,6 +89,14 @@ A:Module("buttons", {
         back:SetFrameLevel(math.max(0, panel:GetFrameLevel() - 1))
         A.Panel(back, 0.85)
 
+        -- у нього є власне «Тло» в меню: це той самий перемикач, що й наш
+        if own.backgroundShown == false then db.back = false end
+        hooksecurefunc(panel, "SetBackdropColor", function(_, _, _, _, a)
+            db.back = (a or 1) > 0
+            A.RefreshButtons()
+            panel:EnableMouse(true)
+        end)
+
         local function Look()
             local n = 0
             for _, slot in ipairs({ panel:GetChildren() }) do
@@ -97,7 +105,8 @@ A:Module("buttons", {
                     n = n + 1
                     if not slot.amdirSkin then
                         slot.amdirSkin = true
-                        A.Fill(slot, "BACKGROUND", C.raised):SetAllPoints()
+                        slot.amdirBack = A.Fill(slot, "BACKGROUND", C.raised)
+                        slot.amdirBack:SetAllPoints()
                         Square(b)
                         if not b:IsProtected() then A.Grab(b, m) end
                         -- лінія поверх іконки, а не під нею
@@ -109,7 +118,8 @@ A:Module("buttons", {
                     end
                 end
             end
-            total = n
+            for _, slot in ipairs({ panel:GetChildren() }) do if slot.amdirBack then slot.amdirBack:SetAlpha(db.back and 1 or 0) end end
+            total, A.buttonsTotal = n, n
             if m.pulled then return end
             db.rows = panel:IsShown() and math.max(1, math.ceil(n / db.columns)) or 0
             panel:ClearAllPoints()
@@ -117,7 +127,7 @@ A:Module("buttons", {
             m:SetWidth(math.max(24, panel:GetWidth() - 14)); m:SetHeight(math.max(24, panel:GetHeight() - 10))
         end
         function A.RefreshButtons()
-            own.columns, own.buttonSize = db.columns, db.size
+            own.columns, own.buttonSize, own.backgroundShown = db.columns, db.size, db.back
             if db.back then back:Show() else back:Hide() end
             A.After("buttons", 0.4, Look) -- він перекладає кнопки чотири рази на секунду
         end
