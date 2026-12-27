@@ -233,7 +233,7 @@ local I = "Interface\\Icons\\"
 local MICRO = {
     { "CharacterMicroButton" }, { "SpellbookMicroButton", I .. "INV_Misc_Book_09" }, { "TalentMicroButton", I .. "Ability_Marksmanship" }, { "AchievementMicroButton", I .. "Achievement_Level_80" },
     { "QuestLogMicroButton", I .. "INV_Scroll_03" }, { "SocialsMicroButton", I .. "INV_Letter_15" }, { "PVPMicroButton" }, { "LFDMicroButton", I .. "INV_Misc_GroupNeedMore" },
-    { "AmdirCollectionsMicroButton", I .. "Ability_Mount_RidingHorse" }, { "MainMenuMicroButton", I .. "INV_Gizmo_02" }, { "HelpMicroButton", I .. "INV_Misc_QuestionMark" },
+    { "AmdirCollectionsMicroButton", "Interface\\AddOns\\AmdirCollections\\Assets\\Interface\\Icons\\AmdirCollectionsIcon", 0.17 }, { "MainMenuMicroButton", I .. "INV_Gizmo_02" }, { "HelpMicroButton", I .. "INV_Misc_QuestionMark" },
 }
 local micro
 local function PaintMicro(b)
@@ -311,7 +311,8 @@ local function LayoutMicro()
                 b.amdirEnter = b:GetScript("OnEnter")
             end
             b.amdirIcon:ClearAllPoints(); b.amdirIcon:SetAllPoints(b)
-            b.amdirIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            local cut = v[3] or 0.08 -- у рідної іконки колекцій ширша оздоба по краю
+            b.amdirIcon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
             PaintMicro(b)
         end
     end
