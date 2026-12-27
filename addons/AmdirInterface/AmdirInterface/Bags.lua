@@ -63,6 +63,10 @@ local function Layout()
     if not frame:IsShown() then return end
     local size, cols, n = db.size, db.cols, 0
     for _, b in ipairs(cells) do b:Hide() end
+    -- великі сумки не влазили по висоті, і заголовок виїжджав за екран: додаємо стовпців, скільки треба
+    local all, high = 0, math.max(1, math.floor((UIParent:GetHeight() - 120) / (size + 4)))
+    for bag = 0, 4 do all = all + GetContainerNumSlots(bag) end
+    cols = math.max(cols, math.ceil(all / high))
     for bag = 0, 4 do
         local _, kind = GetContainerNumFreeSlots(bag)
         for slot = 1, GetContainerNumSlots(bag) do
@@ -178,6 +182,7 @@ local function Create()
     frame:Hide()
     A.Panel(frame, 0.96)
     tinsert(UISpecialFrames, "AmdirInterfaceBags")
+    frame:SetClampedToScreen(true)
     local head = A.Fill(frame, "BORDER", C.raised, 0.6)
     head:SetPoint("TOPLEFT"); head:SetPoint("TOPRIGHT"); head:SetHeight(30)
     local title = A.Text(frame, 16, C.brass, "LEFT", true)
@@ -185,6 +190,18 @@ local function Create()
     title:SetText("Сумка")
     frame.space = A.Text(frame, 12, C.text)
     frame.space:SetPoint("LEFT", title, "RIGHT", 10, -1)
+    -- Тягнемо за заголовок. Тримач спершу стає туди, де вікно насправді: край екрана міг його відсунути.
+    local mover, grip = A.byKey.bags, CreateFrame("Frame", nil, frame)
+    local function Meet()
+        local x, y = frame:GetRight(), frame:GetBottom()
+        mover:ClearAllPoints()
+        mover:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
+    end
+    grip:SetPoint("TOPLEFT"); grip:SetPoint("TOPRIGHT"); grip:SetHeight(30)
+    A.Grab(grip, mover)
+    local start, stop = grip:GetScript("OnDragStart"), grip:GetScript("OnDragStop")
+    grip:SetScript("OnDragStart", function() Meet(); start() end)
+    grip:SetScript("OnDragStop", function() if mover.pulled then mover:StopMovingOrSizing(); Meet(); stop() end end)
     local close = A.Button(frame, 22, 22, "x", function() frame:Hide() end)
     close:SetPoint("TOPRIGHT", -4, -4)
     frame.sort = A.Button(frame, 106, 22, "Впорядкувати", Sort, "Впорядкувати", "Складає неповні стоси й розставляє речі за видом та якістю. Сірий мотлох іде в кінець.")
@@ -235,7 +252,11 @@ local function Create()
         b:SetPoint("LEFT", 8 + i * 36, 0)
         A.SkinItem(b)
     end
-    slots:SetScript("OnClick", function() if strip:IsShown() then strip:Hide() else strip:Show() end end)
+    slots:SetScript("OnClick", function() if strip:IsShown() then strip:Hide() return end
+        strip:ClearAllPoints()
+        if frame:GetTop() + 54 > UIParent:GetHeight() then strip:SetPoint("TOPRIGHT", frame, "TOPLEFT", -6, 0) else strip:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, 6) end
+        strip:Show()
+    end)
 
     bags, cells, search = {}, {}, ""
     for bag = 0, 4 do
