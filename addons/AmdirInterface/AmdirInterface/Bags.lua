@@ -96,6 +96,7 @@ end
 -- Ходимо кроками: доки сервер не відпустив попередню пару, комірки замкнені.
 
 local sorter, steps = CreateFrame("Frame"), 0
+local held, tried, solo, seen, same = 0, {}, {}, nil, 0
 sorter:Hide()
 local CLASS_ORDER = {}
 local function Weight(link, count)
@@ -106,35 +107,51 @@ local function Weight(link, count)
     return ("%d%02d%s%d%04d%s%04d%s"):format(q == 0 and 8 or 1, CLASS_ORDER[kind] or 50, sub or "", 9 - q, 9999 - (ilvl or 0), name, 9999 - count, link)
 end
 local function Step()
-    local list, spots = {}, {}
+    local list, spots, shut = {}, {}, nil
     for bag = 0, 4 do
         local _, kind = GetContainerNumFreeSlots(bag)
         if kind == 0 or bag == 0 then
             for slot = 1, GetContainerNumSlots(bag) do
                 local _, count, locked = GetContainerItemInfo(bag, slot)
-                if locked then return true end
                 local link = GetContainerItemLink(bag, slot)
                 local s = { bag = bag, slot = slot }
+                -- замкнене чекаємо секунду з гаком; якщо не відпускає (обмін, пошта) - обходимо
+                if locked then shut = true; if held < 12 then held = held + 1; return true end end
+                if not locked then
                 if link then
                     s.key = Weight(link, count)
                     s.id, s.count, s.max = link:match("item:%d+"), count, select(8, GetItemInfo(link)) or 1
                     list[#list + 1] = s.key
                 end
                 spots[#spots + 1] = s
+                end
             end
         end
     end
-    local partial = {}
+    if not shut then held = 0 end
+    local partial, sum = {}, {}
+    for _, s in ipairs(spots) do if s.id and s.count < s.max then sum[s.id] = sum[s.id] or {}; table.insert(sum[s.id], s.count) end end
     for _, s in ipairs(spots) do
-        if s.id and s.count < s.max then
+        if s.id and s.count < s.max and not solo[s.id] then
             local p = partial[s.id]
             if p then
+                -- сервер не склав їх минулого разу: такі стоси лишаються окремо
+                table.sort(sum[s.id])
+                local now = table.concat(sum[s.id], ",")
+                if tried[s.id] == now then solo[s.id] = true; return true end
+                tried[s.id] = now
                 PickupContainerItem(s.bag, s.slot); PickupContainerItem(p.bag, p.slot)
                 return true
             end
             partial[s.id] = s
         end
     end
+    -- нічого не змінилось після кількох спроб - сервер не дає, досить
+    local face = {}
+    for i, s in ipairs(spots) do face[i] = s.key or "" end
+    face = table.concat(face, "|")
+    same = face == seen and same + 1 or 0; seen = face
+    if same >= 5 then return false end
     table.sort(list)
     local moved, used = 0, {}
     for i, key in ipairs(list) do
@@ -165,8 +182,10 @@ sorter:SetScript("OnUpdate", function(self, dt)
     if steps > 400 or InCombatLockdown() or not Step() then self:Hide(); frame.sort:Use(true); Update() end
 end)
 local function Sort()
-    if InCombatLockdown() or CursorHasItem() then return end
-    steps, wait = 0, 0
+    if InCombatLockdown() then A.Print("сумку можна впорядкувати після бою") return end
+    if CursorHasItem() then ClearCursor() end
+    steps, wait, held, seen, same = 0, 0, 0, nil, 0
+    wipe(tried); wipe(solo)
     frame.sort:Use(false)
     sorter:Show()
 end
@@ -197,7 +216,7 @@ local function Create()
         mover:ClearAllPoints()
         mover:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
     end
-    grip:SetPoint("TOPLEFT"); grip:SetPoint("TOPRIGHT"); grip:SetHeight(30)
+    grip:SetPoint("TOPLEFT"); grip:SetPoint("TOPRIGHT", -140, 0); grip:SetHeight(30) -- не далі кнопок: інакше забирає їхні кліки
     A.Grab(grip, mover)
     local start, stop = grip:GetScript("OnDragStart"), grip:GetScript("OnDragStop")
     grip:SetScript("OnDragStart", function() Meet(); start() end)
