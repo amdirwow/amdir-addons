@@ -215,20 +215,27 @@ local function PaintMicro(b)
     end
     b.amdirRim:SetEdge(live and C.brass or C.black)
 end
+-- "Колекції" з клієнта Амдіру з'являються трохи згодом: місце для них тримаємо одразу
+local function MicroList()
+    local late, list = IsAddOnLoaded("AmdirCollectionsLauncher"), {}
+    for _, v in ipairs(MICRO) do if _G[v[1]] or late and v[1] == "AmdirCollectionsMicroButton" then list[#list + 1] = v end end
+    return list
+end
+function A.MicroCount() return #MicroList() end
 local laying
 local function LayoutMicro()
     if laying then return end
     laying = true
-    -- "Колекції" з клієнта Амдіру з'являються трохи згодом: місце для них тримаємо одразу
-    local late = IsAddOnLoaded("AmdirCollectionsLauncher")
-    local list = {}
-    for _, v in ipairs(MICRO) do if _G[v[1]] or late and v[1] == "AmdirCollectionsMicroButton" then list[#list + 1] = v end end
+    local list = MicroList()
+    if MainMenuBarPerformanceBar then MainMenuBarPerformanceBar:SetAlpha(0) end -- зелена смужка затримки, що звисала з-під меню
     local w, h = micro:GetWidth(), micro:GetHeight()
     -- кнопки квадратні, вільне місце ділимо між ними порівну
     local up = h > w -- стовпчиком
     if up then w, h = h, w end
     local size = math.min(h, (w - (#list - 1) * 2) / #list)
     local step = (w - size) / (#list - 1)
+    local _, _, cols, own = A.MicroBox()
+    if cols then size = own end
     for i, v in ipairs(list) do
         local name = v[1]
         local b = _G[name]
@@ -238,7 +245,8 @@ local function LayoutMicro()
             b:ClearAllPoints()
             b:SetWidth(size); b:SetHeight(size)
             b:SetHitRectInsets(0, 0, 0, 0)
-            if up then b:SetPoint("TOP", 0, -(i - 1) * step) else b:SetPoint("LEFT", (i - 1) * step, 0) end
+            if cols then b:SetPoint("TOPLEFT", ((i - 1) % cols) * (size + 3), -math.floor((i - 1) / cols) * (size + 3))
+            elseif up then b:SetPoint("TOP", 0, -(i - 1) * step) else b:SetPoint("LEFT", (i - 1) * step, 0) end
             b:Show()
             for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
                 local t = b[get](b)
@@ -280,12 +288,65 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
+function A.TurnMicro() A.db.bars.microcols, A.db.bars.microw = 0, 0; A.Relayout() end
+function A.CountChanged() -- повзунок уже записав нове число
+    local n = A.db.bars.count
+    local have = 0
+    for _, bar in ipairs(bars) do for i, def in ipairs(A.BARS) do if def.key == bar.key and not bar.off then have = math.max(have, i) end end end
+    A.db.bars.count = have
+    A.SetBarCount(n)
+end
+
+-- Тотеми: гра сама ставить кнопки в ряд, стовпчик складаємо вслід за нею.
+function A.Totems()
+    local function Slots(prefix, first)
+        local up = A.BarOwn("totems").up
+        for i = first + 1, first + 3 do
+            local b, prev = _G[prefix .. i], _G[prefix .. (i - 1)]
+            b:ClearAllPoints()
+            if up then b:SetPoint("BOTTOM", prev, "TOP", 0, 8) else b:SetPoint("LEFT", prev, "RIGHT", 8, 0) end
+        end
+    end
+    local function Place()
+        local _, _, scale, up = A.TotemBox()
+        MultiCastActionBarFrame:SetScale(scale)
+        MultiCastActionBarFrame:SetWidth(up and 38 or 230); MultiCastActionBarFrame:SetHeight(up and 230 or 38)
+        local at = MultiCastSummonSpellButton:IsShown() and 41 or 3
+        for i = 1, 3 do
+            _G["MultiCastActionPage" .. i]:SetPoint("BOTTOMLEFT", MultiCastActionBarFrame, "BOTTOMLEFT", up and 3 or at, up and at or 3)
+            Slots("MultiCastActionButton", (i - 1) * 4 + 1)
+        end
+        MultiCastSlotButton1:SetPoint("BOTTOMLEFT", MultiCastActionBarFrame, "BOTTOMLEFT", up and 3 or at, up and at or 3)
+        Slots("MultiCastSlotButton", 1)
+        local last = _G["MultiCastSlotButton" .. (MultiCastActionBarFrame.numActiveSlots or 0)]
+        if last then
+            MultiCastRecallSpellButton:ClearAllPoints()
+            if up then MultiCastRecallSpellButton:SetPoint("BOTTOM", last, "TOP", 0, 8) else MultiCastRecallSpellButton:SetPoint("LEFT", last, "RIGHT", 8, 0) end
+        end
+    end
+    local function Later() A.Safe("totems", Place) end
+    hooksecurefunc("MultiCastSummonSpellButton_Update", Later)
+    hooksecurefunc("MultiCastRecallSpellButton_Update", Later)
+    -- у стовпчику вибір тотема відкривається вбік, а не поверх сусідніх кнопок
+    local function Side(f)
+        if not f.parent then return end
+        f:ClearAllPoints()
+        if not A.BarOwn("totems").up then f:SetPoint("BOTTOM", f.parent, "TOP")
+        elseif (f.parent:GetCenter() or 0) * f.parent:GetEffectiveScale() < UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2 then f:SetPoint("BOTTOMLEFT", f.parent, "BOTTOMRIGHT")
+        else f:SetPoint("BOTTOMRIGHT", f.parent, "BOTTOMLEFT") end
+    end
+    hooksecurefunc("MultiCastFlyoutFrame_ToggleFlyout", Side)
+    hooksecurefunc("MultiCastFlyoutFrameOpenButton_Show", Side)
+    A.OnPlan(Later)
+    Later()
+end
+
 A:Module("bars", {
     name = "Панелі дій", tip = "До десяти панелей, улюбленець, стійки, мікроменю. Твої закляття й клавіші лишаються на місцях.",
     rivals = { "Bartender4", "Dominos", "Macaroon", "RazerNaga" },
     options = {
-        { key = "low", type = "slider", text = "Відступ від низу", min = 0, max = 60, step = 1, default = 4, reload = true, tip = "0 - панелі, чат і меню лежать на самому краю екрана." },
-        { key = "microw", default = 0 }, { key = "microv", type = "switch", text = "Меню стовпчиком", default = false, apply = "Relayout", tip = "Мікроменю стоїть вертикально. Довжину й розмір міняєш за куток у \"Рухати елементи\"." }, { key = "count", type = "slider", text = "Скільки панелей", min = 1, max = #A.BARS, step = 1, default = 5, apply = "Relayout", tip = "Найбільше від 6 до 10, залежно від класу: частину комірок займають подоби або стійки." }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
+        { key = "low", type = "slider", text = "Відступ від низу", min = 0, max = 60, step = 1, default = 4, apply = "Relayout", tip = "0 - панелі, чат і меню лежать на самому краю екрана." },
+        { key = "microw", default = 0 }, { key = "microv", type = "switch", text = "Меню стовпчиком", default = false, apply = "TurnMicro", tip = "Мікроменю стоїть вертикально. Стовпці, ряди й розмір кнопок - правим кліком у режимі редагування." }, { key = "microcols", default = 0 }, { key = "micros", default = 24 }, { key = "bagcols", default = 5 }, { key = "bagsize", default = 27 }, { key = "count", type = "slider", text = "Скільки панелей", min = 1, max = #A.BARS, step = 1, default = 5, apply = "CountChanged", tip = "Найбільше від 6 до 10, залежно від класу: частину комірок займають подоби або стійки." }, { key = "size", default = 34 }, { key = "style", default = "classic" }, { key = "own", default = {} },
         { key = "fade", type = "switch", text = "Стовпчики праворуч лише під мишкою", default = false, reload = true },
         { key = "empty", type = "switch", text = "Порожні комірки", default = true, reload = true, tip = "Показувати комірки, в які ще нічого не покладено. Нижній ряд видно завжди." },
         { key = "keys", type = "switch", text = "Підписи клавіш", default = true, reload = true },
@@ -329,10 +390,17 @@ A:Module("bars", {
         A:On("ACTIONBAR_HIDEGRID ACTIONBAR_SLOT_CHANGED PLAYER_ENTERING_WORLD", function() A.After("grid", 0.1, function() A.Safe("grid", function() Grid(GetCursorInfo() ~= nil) end) end) end)
 
         local function Small(key, name, prefix, visible)
-            local _, _, cols, size = A.SmallBar(key)
-            return Bar(key, name, prefix, 10, size, cols, visible)
+            local _, _, cols, size, n = A.SmallBar(key)
+            return Bar(key, name, prefix, n, size, cols, visible, nil, nil, 10)
         end
-        if A.CLASS ~= "SHAMAN" and A.CLASS ~= "MAGE" then Small("stance", "Стійки", "ShapeshiftButton", "[bonusbar:5] hide; show") end
+        if A.CLASS ~= "SHAMAN" and A.CLASS ~= "MAGE" then
+            Small("stance", "Стійки", "ShapeshiftButton", "[bonusbar:5] hide; show")
+            -- нова стійка чи подоба: панель росте разом із ними
+            local forms = GetNumShapeshiftForms()
+            A:On("UPDATE_SHAPESHIFT_FORMS PLAYER_ENTERING_WORLD", function() A.After("forms", 0.5, function() A.Safe("forms", function()
+                if GetNumShapeshiftForms() ~= forms then forms = GetNumShapeshiftForms(); A.Relayout() end
+            end) end) end)
+        end
         Small("pet", "Панель улюбленця", "PetActionButton", "[bonusbar:5] hide; [target=pet,exists] show; hide")
         PetActionBarFrame.showgrid = 1
 
@@ -343,6 +411,7 @@ A:Module("bars", {
             MultiCastActionBarFrame:SetScript("OnUpdate", nil)
             MultiCastActionBarFrame:ClearAllPoints()
             MultiCastActionBarFrame:SetPoint("BOTTOMLEFT", m)
+            A.Totems()
         end
         -- Контроль над чужою істотою
         PossessBarFrame:SetParent(UIParent)
@@ -408,10 +477,11 @@ A:Module("bars", {
             end
             if new then Rebind() end
             if A.BarsUse then A.BarsUse() end
+            if A.CLASS ~= "SHAMAN" and A.CLASS ~= "MAGE" then A.HoldMover("bar_stance", GetNumShapeshiftForms() == 0) end
             for _, bar in ipairs(bars) do
                 local r = A.plan["bar_" .. bar.key]
                 if r and r.cols then Shape(bar, r.n, r.size, r.cols); Fade(bar, r.fade)
-                elseif r then local _, _, cols, size = A.SmallBar(bar.key); Shape(bar, #bar.all, size, cols) end
+                elseif r then local _, _, cols, size, n = A.SmallBar(bar.key); Shape(bar, n, size, cols) end
             end
             Grid()
             micro:SetWidth(A.plan.micro.w); micro:SetHeight(A.plan.micro.h)
@@ -421,15 +491,26 @@ A:Module("bars", {
 
         -- Комірки сумок, якщо власної сумки немає
         if not A.db.on.bags or A:Rival(A.modules.bags) then
-            local m = A:Mover("bagbar", "Сумки", 5 * 30, 28, "BOTTOMRIGHT", -14, (A.plan.micro.y or 0) + 26)
+            local w, h = A.BagBox()
+            local m = A:Mover("bagbar", "Сумки", w, h, "BOTTOMRIGHT", -14, (A.plan.micro.y or 0) + 26)
+            local list = {}
+            -- рюкзак у правому нижньому кутку, решта ліворуч і вгору від нього
+            m.Fit = function()
+                local w, h, cols, size = A.BagBox()
+                m:SetWidth(w); m:SetHeight(h)
+                for i, b in ipairs(list) do
+                    b:ClearAllPoints()
+                    b:SetWidth(size); b:SetHeight(size)
+                    b:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -((i - 1) % cols) * (size + 3), math.floor((i - 1) / cols) * (size + 3))
+                end
+            end
             for i, name in ipairs({ "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot" }) do
                 local b = _G[name]
                 b:SetParent(UIParent)
-                b:ClearAllPoints()
-                b:SetWidth(27); b:SetHeight(27)
-                b:SetPoint("RIGHT", m, "RIGHT", -(i - 1) * 30, 0)
+                list[i] = b
                 A.SkinItem(b)
             end
+            m:Fit()
         end
     end,
 })

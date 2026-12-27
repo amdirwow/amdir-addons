@@ -15,6 +15,7 @@ A:Module("meter", {
     name = "Лічильник", tip = "Шкода, зцілення, бос, смерті й решта вкладками в одному вікні. Усередині - Skada, її меню під шестернею.", rivals = { "Skada" },
     options = {
         { key = "details", type = "switch", text = "Подробиці у «Усе»", default = true, apply = "MeterDetails", tip = "Закляття й цілі кожного гравця не лише за один бій, а й за всі разом. Збираються з наступного бою. Займає більше пам'яті." },
+        { key = "folded", default = false },
         { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Вимкни, щоб поставити вікно самому." },
         { key = "tabs", type = "switch", text = "Вкладки над вікном", default = true, reload = true, tip = "Шкода, лікування, бос, смерті й решта в одному вікні. Наведи на вкладку - побачиш перші рядки, не перемикаючи." },
         { key = "same", type = "switch", text = "Розмір як у чату", default = true, reload = true },
@@ -92,6 +93,10 @@ A:Module("meter", {
             g.button:SetHeight(22)
             local title = g.TitleFont or _G["TitleFont" .. win.db.name]
             if title then title:SetFont(A.TEXT, 12); title:SetTextColor(1, 0.86, 0.52); title:SetShadowOffset(1, -1); title:SetShadowColor(0, 0, 0, 0.9) end
+            if g.amdirAway and not (m and db.folded) then
+                g:SetParent(UIParent); g:SetFrameStrata(g.amdirAway); g.amdirAway = nil
+                if g.amdirTabs then g.amdirTabs:SetParent(g) end
+            end
             local pair = db.pair and #Skada:GetWindows() > 1
             if m and (index == 1 or pair and index == 2) then
                 local w = pair and (m:GetWidth() - 3) / 2 or m:GetWidth()
@@ -104,13 +109,30 @@ A:Module("meter", {
                 g:SetWidth(w); g:SetHeight(m:GetHeight() - tabs); g:SetLength(w)
                 g:ClearAllPoints()
                 g:SetPoint(index == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT", m)
-                if db.tabs then A.MeterTabs(win, w) elseif g.amdirTabs then g.amdirTabs:Hide() end
+                if db.folded then
+                    -- згорнуто: вікно ховаємо разом із батьком, хоч би що робила Skada, лишається рядок вкладок
+                    g.amdirAway = g.amdirAway or g:GetFrameStrata()
+                    g:SetParent(A.Hidden)
+                    if index == 1 then
+                        A.MeterTabs(win, m:GetWidth())
+                        local f, _, y = g.amdirTabs, m:GetCenter()
+                        local side = (y or 0) > UIParent:GetHeight() / 2 and "TOP" or "BOTTOM"
+                        f:SetParent(UIParent); f:SetFrameStrata(g.amdirAway)
+                        f:ClearAllPoints(); f:SetPoint(side .. "LEFT", m); f:SetPoint(side .. "RIGHT", m)
+                        if not g:IsShown() then f:Hide() end
+                        if not g.amdirFold then
+                            g.amdirFold = true
+                            for _, how in ipairs({ "Show", "Hide" }) do hooksecurefunc(g, how, function() if g.amdirAway and g.amdirTabs then g.amdirTabs[how](g.amdirTabs) end end) end
+                        end
+                    elseif g.amdirTabs then g.amdirTabs:Hide() end
+                elseif db.tabs then A.MeterTabs(win, w) elseif g.amdirTabs then g.amdirTabs:Hide() end
             end
             if g.GuessMaxBars and g.SortBars then local n = g:GuessMaxBars(); if n then g:SetMaxBars(n) end; g:SortBars() end
         end
         hooksecurefunc(display, "ApplySettings", function(_, win) if win then Skin(win) end end)
         function A.RefreshMeter() for _, win in ipairs(Skada:GetWindows()) do Skin(win) end end
         A.OnPlan(A.RefreshMeter)
+        if m then function A.FoldMeter(on) db.folded = on and true or false; A.RefreshMeter() end end
         A.RefreshMeter()
         A.After("meter", 1, A.RefreshMeter) -- Skada домальовує вікна трохи пізніше
     end,

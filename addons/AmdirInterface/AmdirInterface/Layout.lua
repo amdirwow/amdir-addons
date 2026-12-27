@@ -31,13 +31,80 @@ A.CHATS = {
     { "row", "Усе в ряд", "Для широкого екрана: панелі, чат, лічильник і рейд рівним рядом, меню стовпчиком праворуч." },
     { "over", "Чат над панелями", "Чат посередині над панелями, гравець і ціль обабіч нього." },
 }
+
+---------------------------------------------------------------------------------------------------
+-- Щойно гравець змінює щось руками, решта елементів завмирає там, де стоїть: план розставляє їх гуртом,
+-- і одна панель тягнула б за собою всі. Місце, поставлене руками, лежить у db.pos, завмерле - у db.hold.at.
+
+local FREE_AT = { buttons = true, auras = true } -- ці двоє завжди тримаються мінікарти
+function A.Hold()
+    local db, plan = A.db, A.plan
+    if not plan then return end
+    local h = db.hold or { at = {}, bars = {}, low = db.bars.low }
+    db.hold = h
+    for _, r in ipairs(plan.list) do
+        if not h.at[r.key] and not FREE_AT[r.key] then h.at[r.key] = { r.point, r.x, r.y - (r.point:find("BOTTOM") and db.bars.low - h.low or 0) } end
+    end
+    for i, def in ipairs(A.BARS) do
+        local r = plan["bar_" .. def.key]
+        if r then
+            local b = h.bars[i] or {}
+            h.bars[i] = b
+            b.cols, b.size = b.cols or r.cols, b.size or r.size
+        end
+    end
+    if plan.chat and not h.chat then h.chat = { want = db.chat.w, w = plan.chat.w } end
+    if plan.meter and not h.meter then
+        h.meter = true
+        h.old = { db.meter.same, db.meter.w, db.meter.h }
+        db.meter.same, db.meter.w, db.meter.h = false, plan.meter.w, plan.meter.h
+    end
+    if plan.micro and not h.micro then h.micro = { want = tostring(db.bars.microv) .. db.bars.microw, w = plan.micro.w, h = plan.micro.h } end
+end
+function A.Release()
+    local h, d = A.db.hold, A.db.meter
+    if h and h.old then
+        h.now = { d.same, d.w, d.h }
+        d.same, d.w, d.h = unpack(h.old)
+    end
+    A.db.hold = nil
+end
+-- Де елемент стоїть: руками, завмерлий або за планом (d).
+function A.Pos(key, d)
+    local db = A.db
+    if db.pos[key] then return db.pos[key] end
+    local h = db.hold
+    local p = h and h.at[key]
+    if not p then return d end
+    if key == "watch" then return { p[1], p[2], d and d[3] or p[3] } end -- завдання під картою, хоч яка вона
+    return { p[1], p[2], p[3] + (p[1]:find("BOTTOM") and db.bars.low - h.low or 0) }
+end
+function A.ResetPlaces()
+    A.db.pos = {}
+    A.Release()
+    A.Safe("place", A.Relayout)
+end
+
 local function Find(list, id) for _, v in ipairs(list) do if v[1] == id then return v end end return list[1] end
 
--- Панелі стійок і улюбленця: own.stance, own.pet.
+local function Box(cols, size, n) return cols * (size + 3) - 3, math.ceil(n / cols) * (size + 3) - 3, cols, size, n end
+-- Панелі стійок і улюбленця: own.stance, own.pet. Стійок стільки, скільки їх є в персонажа.
 function A.SmallBar(key)
     local o = A.BarOwn(key)
-    local cols, size = o.cols or 10, o.size or 27
-    return cols * (size + 3) - 3, math.ceil(10 / cols) * (size + 3) - 3, cols, size
+    local n = o.n or key == "stance" and math.max(1, math.min(10, GetNumShapeshiftForms())) or 10
+    return Box(math.min(o.cols or n, n), o.size or 27, n)
+end
+-- Мікроменю, коли гравець сам склав його в стовпці й ряди.
+function A.MicroBox()
+    local d, n = A.db.bars, A.MicroCount()
+    if d.microcols > 0 then return Box(math.min(d.microcols, n), d.micros, n) end
+end
+function A.BagBox() local d = A.db.bars; return Box(d.bagcols, d.bagsize, 5) end
+function A.TotemBox()
+    local o = A.BarOwn("totems")
+    local k = (o.size or 30) / 30
+    if o.up then return 38 * k, 230 * k, k, true end
+    return 230 * k, 38 * k, k
 end
 function A.BarOwn(i) return A.db.bars.own and A.db.bars.own[i] or {} end
 local ROW = { "bar_main", "bar_low1", "bar_low2", "bar_side1", "bar_side2", "bar_stance", "bar_pet", "totems", "chat", "info", "chatbar", "meter", "micro", "raid", "tanks", "tooltip", "bags" }
@@ -54,14 +121,14 @@ local function RowOff()
     if not o then return end
     db.rowOld = nil
     db.chat.h, db.meter.same, db.meter.w, db.meter.h, db.raid.w, db.raid.h = o.ch, o.same, o.mw, o.mh, o.rw, o.rh
-    db.bars.microv, db.bars.microw, db.bars.own = o.microv, o.microw, o.own
+    db.bars.microv, db.bars.microw, db.bars.microcols, db.bars.own = o.microv, o.microw, o.microcols or 0, o.own
 end
 local function RowOn(pos)
     local db = A.db
     local chat, meter, raid, bars = db.chat, db.meter, db.raid, db.bars
     local was = db.rowOld and db.rowOld.at or db.chatAt
     RowOff()
-    db.rowOld = { at = was, ch = chat.h, same = meter.same, mw = meter.w, mh = meter.h, rw = raid.w, rh = raid.h, microv = bars.microv, microw = bars.microw, own = Copy(bars.own) }
+    db.rowOld = { at = was, ch = chat.h, same = meter.same, mw = meter.w, mh = meter.h, rw = raid.w, rh = raid.h, microv = bars.microv, microw = bars.microw, microcols = bars.microcols, own = Copy(bars.own) }
     db.chatAt = "row"
     -- верх чату, лічильника й рейду на одній лінії
     local under = db.on.info and A.Plan().under or 0
@@ -70,7 +137,7 @@ local function RowOn(pos)
     chat.h = h - under
     if meter.same then meter.same, meter.w = false, 240 end
     meter.h = h
-    bars.microv, bars.microw = true, 0
+    bars.microv, bars.microw, bars.microcols = true, 0, 0
     for i = 1, #A.BARS do if bars.own[i] then bars.own[i].cols, bars.own[i].size = nil, nil end end
     bars.own.stance, bars.own.pet = { cols = 5 }, nil
     db.pos = Copy(pos)
@@ -103,6 +170,8 @@ function A.Plan()
     -- Рядок відомостей завжди лежить під чатом, мікроменю такою самою стрічкою під лічильником
     local strip = 20
     local xp = db.info.xp and (UnitLevel("player") < MAX_PLAYER_LEVEL or GetWatchedFactionInfo())
+    local mw, mh = A.MicroBox()
+    local band = not d.microv and mh or strip -- висота мікроменю
     local under = db.on.info and strip + (xp and 11 or gap) or 0
     plan.under = under
     local chatTop = db.chat.h + (db.on.chatbar and not A:Rival(A.modules.chatbar) and db.chatbar.size + 8 or 2)
@@ -111,7 +180,7 @@ function A.Plan()
     local meterW, meterH = db.chat.w, db.chat.h
     if not db.meter.same then meterW, meterH = db.meter.w, db.meter.h end
     if not meter then meterW, meterH = 300, 0 end
-    local dock = (bars and strip + gap or 0) + meterH -- висота правого стосу
+    local dock = (bars and band + gap or 0) + meterH -- висота правого стосу
 
     -- Панелі
     local s, style = d.size, Find(A.STYLES, d.style)
@@ -120,9 +189,9 @@ function A.Plan()
     local late, stacked = {}, true
     local function Dim(i, cols, size)
         local o = A.BarOwn(i)
+        local b = db.hold and db.hold.bars[i] or {}
         local n = o.n or 12
-        cols, size = math.min(o.cols or cols, n), o.size or size
-        return cols * (size + 3) - 3, math.ceil(n / cols) * (size + 3) - 3, cols, size, n
+        return Box(math.min(o.cols or b.cols or cols, n), o.size or b.size or size, n)
     end
     local function Bar(i, point, x, by, w, h, cols, size, n)
         local r = Put("bar_" .. A.BARS[i].key, "bar", w, h, point, x, by)
@@ -132,6 +201,8 @@ function A.Plan()
     -- Меню стовпчиком: довжина задає й розмір кнопок
     local microL = d.microw > 0 and d.microw or 12 * (s + 3) - 3
     local microT = math.max(16, math.min(s, math.floor((microL + 3) / 11 - 3)))
+    if mw then microT, microL = mw, mh end
+    local stanceW, petW = A.SmallBar("stance"), A.SmallBar("pet")
     local line -- "Усе в ряд": де починаються чат, лічильник і рейд
     if row then
         local w, h, cols, size, n
@@ -150,6 +221,7 @@ function A.Plan()
         -- закляття: два ряди на дванадцять, над ними блок на шість і стійки поруч
         local block = 0
         for i = 1, math.min(3, A.BarCount()) do w = Dim(i, i == 3 and 6 or 12, s); block = math.max(block, w) end
+        if A.CLASS == "SHAMAN" and A.BarCount() > 2 and not (db.pos and db.pos.totems) then block = math.max(block, Dim(3, 6, s) + 11 + (A.TotemBox())) end -- тотеми поруч довші за стійки
         local rw, tw = db.raid.w * 5 + 12, db.raid.tanks and db.raid.tankcol and db.raid.w + 6 or 0
         local total, room = block + 8 + chatW + (meter and 8 + meterW or 0), W - 2 * g - colX - 8
         if total > room then chatW = math.max(230, chatW - (total - room)); total = block + 8 + chatW + (meter and 8 + meterW or 0) end
@@ -228,7 +300,7 @@ function A.Plan()
     else
         dockY = blockTop + 6
         dockW = math.max(200, math.min(meterW, W / 2 - g - (u + 135)))
-        if petRight and W / 2 - g - dockW < edge.right and chatAt == "middle" and W / 2 - g - dockW < chatW / 2 + 8 + 297 then dockY = dockY + 30 end
+        if petRight and W / 2 - g - dockW < edge.right and chatAt == "middle" and W / 2 - g - dockW < chatW / 2 + 8 + petW then dockY = dockY + 30 end
     end
     if row then stacked = false
     elseif bars then
@@ -250,16 +322,16 @@ function A.Plan()
         end
         if chatAt == "middle" then
             local x, by = chatW / 2 + 8, blockTop + 6
-            PutSmall("stance", "BOTTOM", -x - 148.5, by)
+            PutSmall("stance", "BOTTOM", -x - stanceW / 2, by)
             Put("totems", "small", 230, 38, "BOTTOM", -x - 115, by)
-            PutSmall("pet", "BOTTOM", petRight and x + 148.5 or -x - 148.5, by)
+            PutSmall("pet", "BOTTOM", petRight and x + petW / 2 or -x - petW / 2, by)
             topY = math.max(g + under + chatTop, by + (A.CLASS == "SHAMAN" and 38 or 27))
         else
             local narrow = wide < 600
             y = y + gap
-            PutSmall("stance", "BOTTOM", narrow and 0 or -wide / 2 + 148.5, y)
+            PutSmall("stance", "BOTTOM", narrow and 0 or -wide / 2 + stanceW / 2, y)
             Put("totems", "small", 230, 38, "BOTTOM", narrow and 0 or -wide / 2 + 115, y)
-            PutSmall("pet", "BOTTOM", narrow and 0 or wide / 2 - 148.5, narrow and y + 30 or y)
+            PutSmall("pet", "BOTTOM", narrow and 0 or wide / 2 - petW / 2, narrow and y + 30 or y)
             topY = math.max(y + (narrow and 57 or 27) + (A.CLASS == "SHAMAN" and 11 or 0), blockTop + 6)
         end
     else topY = 169 end
@@ -267,16 +339,16 @@ function A.Plan()
     local dockX = -g - (stacked and 0 or colX + 5)
     if row then
         dockX, dockY = -g - colX - 5, topY + 8 - meterH -- підказка й сумка - над рейдом
-        local lift = d.microv and 0 or strip + gap
-        if not d.microv then Put("micro", "micro", d.microw > 0 and d.microw or meter and meterW or 240, strip, meter and "BOTTOMLEFT" or "BOTTOMRIGHT", meter and line.meter or dockX, g) end
+        local lift = d.microv and 0 or band + gap
+        if not d.microv then Put("micro", "micro", mw or d.microw > 0 and d.microw or meter and meterW or 240, band, meter and "BOTTOMLEFT" or "BOTTOMRIGHT", meter and line.meter or dockX, g) end
         if meter then Put("meter", "chat", meterW, meterH - lift, "BOTTOMLEFT", line.meter, g + lift) end
         dock = meterH
     elseif bars and d.microv then
         dock = meterH
         if edge.right + 8 + microT + gap + dockW + g <= W / 2 or dockY > g then Put("micro", "micro", microT, microL, "BOTTOMRIGHT", dockX - (meter and dockW + gap or 0), dockY)
         else Put("micro", "micro", microT, microL, "BOTTOMRIGHT", -g - colX, dockY + dock + 8) end
-    elseif bars then Put("micro", "micro", d.microw > 0 and d.microw or dockW, strip, "BOTTOMRIGHT", dockX, dockY) end
-    if meter and not row then Put("meter", "chat", dockW, meterH, "BOTTOMRIGHT", dockX, dockY + (bars and not d.microv and strip + gap or 0)) end
+    elseif bars then Put("micro", "micro", mw or d.microw > 0 and d.microw or dockW, band, "BOTTOMRIGHT", dockX, dockY) end
+    if meter and not row then Put("meter", "chat", dockW, meterH, "BOTTOMRIGHT", dockX, dockY + (bars and not d.microv and band + gap or 0)) end
     plan.right = colX
 
     -- Рамки
@@ -367,6 +439,15 @@ function A.Plan()
     Put("watch", "small", 210, 30, "TOPRIGHT", -m - 2 - colX, -(below + 14))
     Put("tooltip", "small", 160, 30, "BOTTOMRIGHT", -14 - colX, dockY + dock + 8)
     Put("bags", "small", 200, 60, "BOTTOMRIGHT", dockX, row and topY + 8 or dockY + (bars and strip + gap or 0))
+
+    -- Розміри, які гравець уже бачить на екрані, план більше не підганяє під сусідів
+    local hold = db.hold
+    if hold and hold.chat and hold.chat.w and hold.chat.want ~= db.chat.w then hold.chat.w = nil end
+    if db.pos.chat or hold then plan.chat.w = not db.pos.chat and hold.chat and hold.chat.w or db.chat.w end
+    plan.info.w = db.info.w > 0 and db.info.w or plan.chat.w
+    if hold and plan.meter then plan.meter.w, plan.meter.h = db.meter.w, db.meter.h end
+    if hold and plan.micro and hold.micro and not mw and hold.micro.want == tostring(d.microv) .. d.microw then plan.micro.w, plan.micro.h = hold.micro.w, hold.micro.h end
+    if plan.totems then plan.totems.w, plan.totems.h = A.TotemBox() end
     return plan
 end
 
@@ -396,7 +477,7 @@ function A.Preview(parent, w)
             t:Show()
         end
         for _, r in ipairs(plan.list) do
-            local c, p = COLOR[r.kind], A.db.pos[r.key]
+            local c, p = COLOR[r.kind], A.Pos(r.key)
             if c then
                 local point, x, y = r.point, r.x, r.y
                 if p then point, x, y = p[1], p[2], p[3] end
@@ -437,8 +518,11 @@ function A.LayoutControls(parent, y, w, Changed)
         note:SetText((db.chatAt == "row" and "" or Find(A.STYLES, db.bars.style)[3] .. " ") .. Find(A.LAYOUTS, db.layout)[3] .. " " .. Find(A.CHATS, db.chatAt)[3] .. (db.bars.fade and " |cffd6a13dСтовпчики праворуч видно лише під мишкою.|r" or ""))
     end
     -- розставлене руками не губимо: його можна повернути
-    local function Fresh() if next(db.pos) then db.oldPos = db.pos; db.pos = {} end end
-    local function Set() Changed(); Redraw() end
+    local function Fresh()
+        if next(db.pos) or db.hold then db.oldPos, db.oldHold, db.pos = db.pos, db.hold, {} end
+        A.Release()
+    end
+    local function Set() Changed(); A.Relayout(); Redraw() end
     local function Live() A.Relayout(); Redraw() end
     local function Row(list, at, get, set)
         local bw = (w - (#list - 1) * 6) / #list
@@ -456,9 +540,13 @@ function A.LayoutControls(parent, y, w, Changed)
     local half = (w - 48) / 3
     A.Slider(parent, half, "Відступ від низу", 0, 60, 1, function() return db.bars.low end, function(v) db.bars.low = v; Live() end,
         "0 - панелі, чат і меню лежать на самому краю екрана."):SetPoint("TOPLEFT", 2 * (half + 24), y)
-    A.Slider(parent, half, "Скільки панелей", 1, #A.BARS, 1, function() return A.BarCount() end, function(v) db.bars.count = v; Live() end,
+    A.Slider(parent, half, "Скільки панелей", 1, #A.BARS, 1, function() return A.BarCount() end, function(v) A.SetBarCount(v); Redraw() end,
         "У грі 120 комірок на персонажа. Частину займають подоби або стійки, тому в різних класів вільних панелей від 6 до 10."):SetPoint("TOPLEFT", 0, y)
-    A.Slider(parent, half, "Розмір кнопок", 24, 48, 1, function() return db.bars.size end, function(v) db.bars.size = v; Live() end):SetPoint("TOPLEFT", half + 24, y)
+    A.Slider(parent, half, "Розмір кнопок", 24, 48, 1, function() return db.bars.size end, function(v)
+        db.bars.size = v
+        for _, b in pairs(db.hold and db.hold.bars or {}) do b.size = nil end
+        Live()
+    end):SetPoint("TOPLEFT", half + 24, y)
     Row(A.STYLES, y - 48, function() return db.bars.style end, function(v)
         -- "Чиста" вмикає той самий перемикач, що й на сторінці панелей: його видно й можна вимкнути
         if (v == "min") ~= (db.bars.style == "min") then db.bars.fade = v == "min" end
@@ -476,7 +564,9 @@ function A.LayoutControls(parent, y, w, Changed)
     view:SetPoint("TOPLEFT", 0, y - 168)
     undo = A.Button(view, 190, 22, "Повернути моє розставлення", function() local at = db.rowOld and db.rowOld.at
         if at then RowOff(); db.chatAt = at end
-        db.pos, db.oldPos = db.oldPos, nil
+        db.pos, db.hold, db.oldPos, db.oldHold = db.oldPos, db.oldHold, nil, nil
+        local h = db.hold
+        if h and h.old and h.now then db.meter.same, db.meter.w, db.meter.h = unpack(h.now) end
         if at and not InCombatLockdown() then Live() else Set() end
     end)
     undo:SetPoint("CENTER", 0, 34)

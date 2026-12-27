@@ -38,7 +38,7 @@ A:Module("chat", {
         local m = A:Mover("chat", "Чат", db.w, db.h, "BOTTOMLEFT", 14, 10)
         A.chatMover = m
         -- на вузькому екрані чат не лізе під панелі дій, поки його не пересунули
-        local function Width() return A.db.pos.chat and db.w or A.Plan().chat.w end
+        local function Width() return A.Plan().chat.w end
         local panel = CreateFrame("Frame", "AmdirInterfaceChatPanel", UIParent)
         panel:SetFrameStrata("BACKGROUND")
         panel:SetFrameLevel(1)
@@ -47,7 +47,7 @@ A:Module("chat", {
         local head = A.Fill(panel, "BORDER", C.raised, 0.55)
         head:SetPoint("TOPLEFT"); head:SetPoint("TOPRIGHT"); head:SetHeight(22)
 
-        for _, name in ipairs({ "FriendsMicroButton", "ChatFrameMenuButton" }) do if _G[name] then A.Kill(_G[name]) end end
+        for _, name in ipairs({ "FriendsMicroButton", "ChatFrameMenuButton" }) do if _G[name] then A.Kill(_G[name]) end end -- замість другої - кнопка "Меню" в чат-барі
         CHAT_FRAME_TAB_SELECTED_NOMOUSE_ALPHA, CHAT_FRAME_TAB_NORMAL_NOMOUSE_ALPHA, CHAT_FRAME_TAB_NORMAL_MOUSEOVER_ALPHA = 1, 0.55, 0.9
 
         local function Tab(tab, selected)

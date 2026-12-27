@@ -22,10 +22,22 @@ local function Durability()
 end
 local start
 
+-- Меню під правою кнопкою на AI
+function A.MainMenu(owner)
+    local bars = #A.bars > 0
+    local items = { { A.unlocked and "Завершити редагування" or "Редагувати панелі", function() A:Unlock() end } }
+    if bars then items[#items + 1] = { "Призначити клавіші", function() A:Unlock(false); A:Keys(true) end } end
+    if A.FoldMeter then items[#items + 1] = { A.db.meter.folded and "Розгорнути лічильник" or "Згорнути лічильник", function() A.FoldMeter(not A.db.meter.folded) end } end
+    items[#items + 1] = { "Меню чату", function() A.ChatMenu(owner) end }
+    items[#items + 1] = { "Усі налаштування", function() A:ToggleOptions() end }
+    A.Menu(owner, "Amdir Interface", items)
+end
+
 A:Module("info", {
     name = "Рядок відомостей", tip = "Кадри й затримка, міцність, золото, друзі, гільдія, час. Кожне натискається.",
     options = {
         { key = "xp", type = "switch", text = "Смуга досвіду або репутації", default = true, reload = true },
+        { key = "w", default = 0 }, -- 0 - як у чату
         { key = "server", type = "switch", text = "Серверний час", default = true },
     },
     Enable = function(_, db)
@@ -114,7 +126,7 @@ A:Module("info", {
             t:AddLine("Натисни - календар, правою - годинник", 0.56, 0.60, 0.68)
         end, function(_, button) if button == "RightButton" then ToggleTimeManager() else ToggleCalendar() end end)
 
-        Cell(0.06, function() return A.Hex(unpack(C.brass)) .. "AI|r" end, function(t) t:AddLine("Amdir Interface", 1, 1, 1); t:AddLine("Лівий клік - налаштування, правий - рухати панелі", 0.75, 0.78, 0.84) end, function(_, button) if button == "RightButton" then A:Unlock() else A:ToggleOptions() end end)
+        Cell(0.06, function() return A.Hex(unpack(C.brass)) .. "AI|r" end, function(t) t:AddLine("Amdir Interface", 1, 1, 1); t:AddLine("Лівий клік - налаштування, правий - меню", 0.75, 0.78, 0.84) end, function(b, button) if button == "RightButton" then A.MainMenu(b) else A:ToggleOptions() end end)
         A.aiCell = cells[#cells]
 
         if tiny then for i, b in ipairs(cells) do if i == 4 or i == 5 then b.share = 0; b:Hide() end end end
@@ -123,6 +135,7 @@ A:Module("info", {
         for _, b in ipairs(cells) do b.share = b.share / sum end
         local function Fit()
             local w, x = m:GetWidth(), 0
+            tight = w < 420
             for _, b in ipairs(cells) do b:SetWidth(math.max(1, w * b.share)); b:SetPoint("LEFT", x, 0); x = x + w * b.share end
         end
         Fit()

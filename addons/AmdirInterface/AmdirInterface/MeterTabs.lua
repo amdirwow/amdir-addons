@@ -131,6 +131,7 @@ function A.MeterTabs(win, m)
             b.pic:SetTexture("Interface\\Icons\\" .. t.icon)
             b:SetScript("OnClick", function(self, button)
                 if button == "RightButton" then win:RightClick() else A.MeterTab(win, t.id) end
+                if db.folded then A.FoldMeter(false) end
                 f.Paint(); Peek(win, t, self)
             end)
             b:SetScript("OnEnter", function(self) self.over = true; f.Paint(); Peek(win, t, self) end)
@@ -147,6 +148,11 @@ function A.MeterTabs(win, m)
             GameTooltip:AddLine("Клік: цей бій або все разом. Коліщатко: попередні бої.", 0.93, 0.91, 0.85, true)
             GameTooltip:Show()
         end)
+        local z = Cell()
+        z.pic:Hide(); z.mark:Hide()
+        f.fold = z
+        z:SetScript("OnClick", function() A.FoldMeter(not db.folded); GameTooltip:Hide() end)
+        z:SetScript("OnEnter", function(self) self.over = true; f.Paint(); A.Tip(self, db.folded and "Розгорнути" or "Згорнути", db.folded and "Клік по вкладці теж розгортає." or "Лишиться тільки цей рядок.") end)
         function f.Paint()
             local now = Current(win)
             for _, b in ipairs(f.cells) do
@@ -155,6 +161,8 @@ function A.MeterTabs(win, m)
                 if on or b.over then b.text:SetTextColor(1, 0.86, 0.52) else b.text:SetTextColor(unpack(C.mute)) end
                 b.pic:SetAlpha((on or b.over) and 1 or 0.6)
             end
+            if z.over then z.fill:Show() else z.fill:Hide() end
+            z.text:SetText(db.folded and "+" or "-"); z.text:SetTextColor(unpack(z.over and { 1, 0.86, 0.52 } or C.text))
             s.mark:Hide(); if s.over then s.fill:Show() else s.fill:Hide() end
             s.text:SetText(SetName(win)); s.text:SetTextColor(unpack(s.over and { 1, 0.86, 0.52 } or C.text))
         end
@@ -173,7 +181,7 @@ function A.MeterTabs(win, m)
     f.bg:SetAlpha(a); f.shadow:SetAlpha(a); f:SetEdge(C.line, db.back > 0 and 1 or 0)
 
     -- ширина за написом: повні слова, далі скорочені, а як і так тісно - іконки
-    local list, room = {}, m - 4 - 54
+    local list, room = {}, m - 4 - 54 - 18
     for _, b in ipairs(f.cells) do if db["tab_" .. b.tab.id] and Mode(b.tab.mode) then list[#list + 1] = b else b:Hide() end end
     local function Total(short)
         local sum = 0
@@ -190,7 +198,8 @@ function A.MeterTabs(win, m)
         b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("LEFT", x, 0); b:Show()
         x = x + w
     end
-    f.set:SetWidth(54); f.set:ClearAllPoints(); f.set:SetPoint("RIGHT", -2, 0)
+    f.set:SetWidth(54); f.set:ClearAllPoints(); f.set:SetPoint("RIGHT", -20, 0)
+    f.fold:SetWidth(18); f.fold:ClearAllPoints(); f.fold:SetPoint("RIGHT", -2, 0)
     f:Show(); f.Paint()
     -- нове вікно Skada відкриває списком режимів: одразу показуємо першу вкладку
     if not win.amdirSeen then

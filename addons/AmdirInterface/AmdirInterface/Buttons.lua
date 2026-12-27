@@ -43,6 +43,7 @@ A:Module("buttons", {
         local panel, own = BTCollectorPanel, BTCollectorDB
         if not IsAddOnLoaded("BTCollector") or not panel or not own then return end
         local m = A:Mover("buttons", "Кнопки аддонів", 170, 30, "TOPRIGHT", -14, -200)
+        m.measured = true -- розмір знає лише він сам: скільки кнопок зібрав
         if not A.modules.minimap.running then m.follow = { "TOP", Minimap, "BOTTOM", 0, -26 }; A:PlaceMover(m) end
         -- свої числа він читає щоразу, тож наші підставляємо лише на час гри
         local was = { columns = own.columns, buttonSize = own.buttonSize }

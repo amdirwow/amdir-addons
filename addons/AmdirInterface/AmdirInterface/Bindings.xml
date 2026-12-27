@@ -5,4 +5,7 @@
     <Binding name="AMDIRINTERFACE_OPTIONS">
         AmdirInterface:ToggleOptions()
     </Binding>
+    <Binding name="AMDIRINTERFACE_METER">
+        if AmdirInterface.FoldMeter then AmdirInterface.FoldMeter(not AmdirInterface.db.meter.folded) end
+    </Binding>
 </Bindings>

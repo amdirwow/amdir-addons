@@ -2,7 +2,7 @@
 ## Title: Raid Manager Plus
 ## Notes: Керування рейдом: ролі, групи, перевірка готовності, автоприйом, збір рейду, зміна спеку, відновлення й закляття рейду, роздача зілля. Команда: /rrm
 ## Author: Amdir
-## Version: 2.1.1
+## Version: 2.2.0
 ## SavedVariables: RaidManagerPlusDB
 
 Core.lua

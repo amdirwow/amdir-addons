@@ -51,8 +51,12 @@ local function Create()
     catcher:SetScript("OnMouseWheel", function(_, d) Press(d > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
     catcher:SetScript("OnLeave", function(self) self:Hide(); target = nil; GameTooltip:Hide() end)
     catcher:Hide()
+end
+-- Панелі додаються й міняють кількість кнопок на ходу, тому дивимось щоразу.
+local function Watch()
     for _, bar in ipairs(A.bars) do
-        for i, b in ipairs(bar.buttons) do
+        for i, b in ipairs(bar.all) do if not b.amdirKeys then
+            b.amdirKeys = true
             local command, name = A.Command(bar, i), "Кнопка " .. i
             b:HookScript("OnEnter", function(self)
                 if not panel:IsShown() then return end
@@ -62,20 +66,21 @@ local function Create()
                 catcher:Show()
                 Tip()
             end)
-        end
+        end end
     end
 end
 
 function A:Keys(on)
     if #self.bars == 0 then self.Print("панелями зараз керує інший аддон, клавіші призначай там.") return end
     if on and InCombatLockdown() then self.Print("у бою клавіші не змінюються.") return end
-    if on and not panel then Create() end
+    if on then if not panel then Create() end Watch() end
     if panel then if on then panel:Show() else catcher:Hide(); panel:Hide() end end
 end
 -- Клавіша з меню "Призначення клавіш": перше натискання відкриває, друге зберігає й закриває.
 BINDING_HEADER_AMDIRINTERFACE = "Amdir Interface"
 BINDING_NAME_AMDIRINTERFACE_KEYS = "Призначити клавіші наведенням"
 BINDING_NAME_AMDIRINTERFACE_OPTIONS = "Відкрити налаштування"
+BINDING_NAME_AMDIRINTERFACE_METER = "Згорнути чи розгорнути лічильник"
 function A:ToggleKeys()
     if panel and panel:IsShown() then SaveBindings(GetCurrentBindingSet()); self:Keys(false) else self:Keys(true) end
 end
@@ -111,12 +116,12 @@ function A.BarsPage(p, y, w, Changed)
         box:SetPoint("TOPLEFT", 0, y - 96); box:SetWidth(w); box:SetHeight(140)
         local r = A.Plan()["bar_" .. A.BARS[pick].key]
         if not r then return end
-        local function Set(k, v) own[pick] = own[pick] or {}; own[pick][k] = v; A.Relayout() end
+        local function Set(k, v) A.Hold(); A.SetGrid("bar_" .. A.BARS[pick].key, k, v); A.Relayout() end
         A.Slider(box, half, "Скільки кнопок", 1, 12, 1, function() return A.BarOwn(pick).n or 12 end, function(v) Set("n", v) end):SetPoint("TOPLEFT")
-        A.Slider(box, half, "Кнопок у ряду", 1, 12, 1, function() return A.BarOwn(pick).cols or r.cols end, function(v) Set("cols", v) end):SetPoint("TOPLEFT", half + 24, 0)
-        A.Slider(box, half, "Розмір", 20, 60, 1, function() return A.BarOwn(pick).size or r.size end, function(v) Set("size", v) end):SetPoint("TOPLEFT", 0, -48)
+        A.Slider(box, half, "Кнопок у ряду", 1, 12, 1, function() return A.Plan()["bar_" .. A.BARS[pick].key].cols end, function(v) Set("cols", v) end):SetPoint("TOPLEFT", half + 24, 0)
+        A.Slider(box, half, "Розмір", 20, 60, 1, function() return A.Plan()["bar_" .. A.BARS[pick].key].size end, function(v) Set("size", v) end):SetPoint("TOPLEFT", 0, -48)
         A.Switch(box, half, "Лише під мишкою", function() return A.BarOwn(pick).fade end, function(v) Set("fade", v) end):SetPoint("TOPLEFT", half + 24, -52)
-        A.Button(box, half, 24, "Як у решти", function() own[pick] = nil; A.Relayout(); Draw() end):SetPoint("TOPLEFT", 0, -98)
+        A.Button(box, half, 24, "Як у решти", function() own[pick] = nil; if A.db.hold then A.db.hold.bars[pick] = nil end A.Relayout(); Draw() end):SetPoint("TOPLEFT", 0, -98)
     end
     local bw = (w - 9 * 4) / 10
     for i = 1, #A.BARS do

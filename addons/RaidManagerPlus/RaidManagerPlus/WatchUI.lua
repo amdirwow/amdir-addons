@@ -23,8 +23,9 @@ local function SpellButton(parent, s, size, click, isOn)
     return b
 end
 
--- Повзунок 0-100%: тягнути, клацати по смузі або крутити коліщатко.
-local function Slider(parent, w, text, get, set)
+-- Повзунок: тягнути, клацати по смузі або крутити коліщатко. Без меж - це 0-100%.
+local function Slider(parent, w, text, get, set, min, max, step, show)
+    min, max, step = min or 0, max or 1, step or 0.05
     local f = CreateFrame("Frame", nil, parent)
     Size(f, w, 24)
     local label, num = Text(f, 12), Text(f, 12, C.mute, "RIGHT")
@@ -42,20 +43,20 @@ local function Slider(parent, w, text, get, set)
     Size(knob, 8, 16)
     function f:Draw()
         local v = get()
-        local x = v * (track:GetWidth() - 8)
+        local x = (v - min) / (max - min) * (track:GetWidth() - 8)
         knob:SetPoint("LEFT", x, 0)
         full:SetWidth(math.max(1, x))
-        num:SetText(math.floor(v * 100 + 0.5) .. "%")
+        num:SetText(show and show(v) or math.floor(v * 100 + 0.5) .. "%")
     end
-    local function Put(v) set(math.max(0, math.min(1, math.floor(v * 20 + 0.5) / 20))); f:Draw() end
+    local function Put(v) set(math.max(min, math.min(max, min + math.floor((v - min) / step + 0.5) * step))); f:Draw() end
     local function Follow(self)
         if not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil) return end
-        Put((GetCursorPosition() / self:GetEffectiveScale() - self:GetLeft() - 4) / (self:GetWidth() - 8))
+        Put(min + (max - min) * (GetCursorPosition() / self:GetEffectiveScale() - self:GetLeft() - 4) / (self:GetWidth() - 8))
     end
     track:SetScript("OnMouseDown", function(self) self:SetScript("OnUpdate", Follow) end)
     track:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
     track:EnableMouseWheel(true)
-    track:SetScript("OnMouseWheel", function(_, d) Put(get() + d * 0.05) end)
+    track:SetScript("OnMouseWheel", function(_, d) Put(get() + d * step) end)
     return f
 end
 
@@ -121,6 +122,10 @@ local function BuildBattle()
 
     p.back = Slider(p, 274, "Фон панелі", function() return w.back end, function(v) w.back = v; R:DrawPanel() end)
     p.back:SetPoint("TOPLEFT", 0, y - 108)
+    p.cols = Slider(p, 274, "Стовпців", function() return w.cols end, function(v) w.cols = v; R:DrawPanel() end, 0, 8, 1, function(v) return v == 0 and "авто" or tostring(v) end)
+    p.cols:SetPoint("TOPLEFT", 300, y - 108)
+    p.wide = Slider(p, 274, "Ширина стовпця", function() return w.wide end, function(v) w.wide = v; R:DrawPanel() end, 90, 220, 10, tostring)
+    p.wide:SetPoint("TOPLEFT", 300, y - 132)
 
     local X = LEFT + 22
     Head(p, "ЖУРНАЛ БОЮ", X, 0)
@@ -164,7 +169,7 @@ local function DrawBattle()
         for _, b in ipairs(row.icons) do b:Draw() end
     end
     for _, b in ipairs(p.panel) do b:Draw() end
-    p.lead:Draw(); p.combat:Draw(); p.show:Draw(); p.lock:Draw(); p.back:Draw()
+    p.lead:Draw(); p.combat:Draw(); p.show:Draw(); p.lock:Draw(); p.back:Draw(); p.cols:Draw(); p.wide:Draw()
     R:DrawLog()
     R:DrawPanel()
 end
@@ -266,13 +271,11 @@ table.insert(ui.TABS, 5, { "potions", "Зілля", DrawPotions, BuildPotions })
 ---------------------------------------------------------------------------------------------------
 -- Панель відновлень
 
-local ROW, COLUMN, MAX = 17, 15, 45
+local ROW, COLUMN, MAX = 17, 15, 90
 local panel, lines = nil, {}
 
 local function CreateLine(i)
     local b = CreateFrame("Button", nil, panel)
-    Size(b, 158, ROW - 1)
-    b:SetPoint("TOPLEFT", 1 + math.floor((i - 1) / COLUMN) * 160, -19 - ((i - 1) % COLUMN) * ROW)
     b.back = Fill(b, "BACKGROUND", C.ink)
     b.back:SetAllPoints()
     b.bar = Fill(b, "BORDER", C.raised)
@@ -304,8 +307,8 @@ local function CreatePanel()
     panel:SetMovable(true)
     panel:SetClampedToScreen(true)
     local head = CreateFrame("Button", nil, panel)
-    head:SetPoint("TOPLEFT")
-    Size(head, 160, 18)
+    head:SetPoint("TOPLEFT"); head:SetPoint("TOPRIGHT")
+    head:SetHeight(18)
     panel.back = Fill(head, "BACKGROUND", C.panel)
     panel.back:SetAllPoints()
     local t = Text(head, 11, C.brass)
@@ -321,6 +324,29 @@ local function CreatePanel()
     head:SetScript("OnClick", function() R:Open("battle", true) end)
     head:SetScript("OnEnter", function(self) Tip(self, "Відновлення рейду", w.lock and "Клік - налаштування." or "Перетягни, щоб пересунути. Клік - налаштування.") end)
     head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- куток: тягнеш убік - більше чи менше стовпців
+    local grip = CreateFrame("Button", nil, panel)
+    Size(grip, 12, 12)
+    grip:SetPoint("BOTTOMRIGHT")
+    grip:SetFrameLevel(panel:GetFrameLevel() + 5)
+    Fill(grip, "OVERLAY", C.brass):SetAllPoints()
+    grip:SetAlpha(0)
+    local function Stop() grip:SetScript("OnUpdate", nil) end
+    grip:SetScript("OnMouseDown", function()
+        if w.lock then return end
+        GameTooltip:Hide()
+        -- лівий верхній кут стоїть на місці
+        local x, y = panel:GetLeft(), panel:GetTop() - UIParent:GetHeight()
+        panel:ClearAllPoints(); panel:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+        w.at = { "TOPLEFT", x, y }
+        grip:SetScript("OnUpdate", function()
+            local v = math.max(1, math.min(8, math.floor((GetCursorPosition() / panel:GetEffectiveScale() - panel:GetLeft()) / w.wide + 0.5)))
+            if v ~= w.cols then w.cols = v; R:DrawPanel(); if battle and battle:IsVisible() then battle.cols:Draw() end end
+        end)
+    end)
+    grip:SetScript("OnMouseUp", Stop); grip:SetScript("OnHide", Stop)
+    grip:SetScript("OnEnter", function(self) if not w.lock then self:SetAlpha(1); Tip(self, "Стовпці", "Тягни вліво чи вправо, щоб розкласти відновлення в кілька стовпців.") end end)
+    grip:SetScript("OnLeave", function(self) self:SetAlpha(0); GameTooltip:Hide() end)
     local wait = 0
     panel:SetScript("OnUpdate", function(_, dt) wait = wait + dt; if wait > 0.25 then wait = 0; R:DrawPanel() end end)
 end
@@ -333,12 +359,18 @@ function R:DrawPanel()
     panel:Show()
     local back = self.db.watch.back
     panel.back:SetAlpha(0.85 * back)
-    local n = math.min(#rows, MAX)
+    local n, wide = math.min(#rows, MAX), self.db.watch.wide
+    local cols = self.db.watch.cols
+    cols = math.min(n, cols > 0 and cols or math.ceil(n / COLUMN))
+    local tall = math.ceil(n / cols) -- рядів у стовпці
+    cols = math.ceil(n / tall)
     for i = 1, math.max(n, #lines) do
         local r, b = rows[i], lines[i]
         if i <= n then
             b = b or CreateLine(i)
             b.row = r
+            Size(b, wide - 2, ROW - 1)
+            b:SetPoint("TOPLEFT", 1 + math.floor((i - 1) / tall) * wide, -19 - ((i - 1) % tall) * ROW)
             local cr, cg, cb = ui.ClassColor(r.class)
             b.icon:SetTexture(r.spell.icon)
             b.icon:SetDesaturated(r.left > 0 or r.state ~= nil)
@@ -346,7 +378,7 @@ function R:DrawPanel()
             b.name:SetTextColor(0.45 + cr * 0.55, 0.45 + cg * 0.55, 0.45 + cb * 0.55, r.state and 0.5 or 1)
             b.bar:SetTexture(cr, cg, cb, (r.left > 0 and 0.14 or 0.26) * back)
             b.back:SetAlpha(0.6 * back)
-            b.bar:SetWidth(math.max(1, (158 - ROW) * (1 - r.left / math.max(r.left, r.spell.cd))))
+            b.bar:SetWidth(math.max(1, (wide - 2 - ROW) * (1 - r.left / math.max(r.left, r.spell.cd))))
             local t, c = "готово", C.green
             if r.state == "off" then t, c = "оф", C.mute elseif r.state == "dead" then t, c = r.left > 0 and R.Clock(r.left) or "мертв.", C.red elseif r.left > 0 then t, c = R.Clock(r.left), C.text end
             b.time:SetText(t)
@@ -357,5 +389,5 @@ function R:DrawPanel()
             b:Hide()
         end
     end
-    Size(panel, math.ceil(n / COLUMN) * 160, 19 + math.min(n, COLUMN) * ROW)
+    Size(panel, cols * wide, 19 + tall * ROW)
 end

@@ -97,7 +97,7 @@ function R:LoadWatch()
     w.mute = w.mute or {}
     w.panel = w.panel or {}
     for _, s in ipairs(R.SPELLS) do if s.class and w.panel[s.id] == nil then w.panel[s.id] = s.panel or false end end
-    for k, v in pairs({ show = true, lock = false, onlyLead = true, onlyCombat = false, back = 1 }) do if w[k] == nil then w[k] = v end end
+    for k, v in pairs({ show = true, lock = false, onlyLead = true, onlyCombat = false, back = 1, cols = 0, wide = 160 }) do if w[k] == nil then w[k] = v end end
 end
 
 ---------------------------------------------------------------------------------------------------

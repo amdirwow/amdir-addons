@@ -15,6 +15,15 @@ local LIST = {
     { "WHISPER", "Ш", "Шепіт" }, { "EMOTE", "Е", "Емоція" },
 }
 
+-- Ігрове меню чату: емоції, мови, голосові команди, макроси. Його власну кнопку біля чату ми прибрали.
+function A.ChatMenu(owner)
+    if ChatMenu:IsShown() then ChatMenu:Hide() return end
+    ChatMenu.chatFrame = SELECTED_DOCK_FRAME or DEFAULT_CHAT_FRAME
+    ChatMenu:ClearAllPoints()
+    ChatMenu:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 4)
+    ChatMenu:Show()
+end
+
 A:Module("chatbar", {
     name = "Чат-бар", tip = "Рядок кнопок каналів над чатом. Права кнопка мишки відкриває меню каналу.", rivals = { "ChatBar" },
     options = {
@@ -24,6 +33,7 @@ A:Module("chatbar", {
         { key = "flash", type = "switch", text = "Блимати, коли в каналі пишуть", default = true },
         { key = "channels", type = "switch", text = "Загальні й власні канали", default = true, apply = "RefreshChatBar" },
         { key = "roll", type = "switch", text = "Кнопка /roll", default = true, apply = "RefreshChatBar" },
+        { key = "menu", type = "switch", text = "Кнопка меню чату", default = true, apply = "RefreshChatBar", tip = "Емоції, мови, голосові команди й макроси." },
         { key = "hidden", default = {} },
     },
     Page = function(p, y, w)
@@ -63,7 +73,7 @@ A:Module("chatbar", {
             elseif b.kind == "PARTY" or b.kind == "RAID" then
                 items[#items + 1] = { "Перевірити готовність", function() DoReadyCheck() end }
             end
-            if b.kind ~= "ROLL" then
+            if ChatTypeInfo[b.kind] then
                 items[#items + 1] = { sticky and "Не запам'ятовувати канал" or "Запам'ятовувати канал", function()
                     A.db.chatplus.sticky[b.kind] = not sticky
                     ChatTypeInfo[b.kind].sticky = sticky and 0 or 1
@@ -88,9 +98,9 @@ A:Module("chatbar", {
             b:SetScript("OnClick", function(self, button)
                 blink[self.number or self.id] = nil
                 self.glow:SetTexture(1, 1, 1, 0)
-                if button == "RightButton" then Menu(self) elseif self.kind == "ROLL" then RandomRoll(1, 100) else Open(self.kind, self.number) end
+                if button == "RightButton" then Menu(self) elseif self.kind == "MENU" then GameTooltip:Hide(); A.ChatMenu(self) elseif self.kind == "ROLL" then RandomRoll(1, 100) else Open(self.kind, self.number) end
             end)
-            b:SetScript("OnEnter", function(self) self.over = true; self.glow:SetTexture(self.r, self.g, self.b, 0.25); A.Tip(self, self.long, self.kind == "ROLL" and "Кинути 1-100. Права кнопка: меню" or "Писати сюди. Права кнопка: меню") end)
+            b:SetScript("OnEnter", function(self) self.over = true; self.glow:SetTexture(self.r, self.g, self.b, 0.25); A.Tip(self, self.long, self.kind == "MENU" and "Емоції, мови, голосові команди, макроси." or self.kind == "ROLL" and "Кинути 1-100. Права кнопка: меню" or "Писати сюди. Права кнопка: меню") end)
             b:SetScript("OnLeave", function(self) self.over = nil; self.glow:SetTexture(1, 1, 1, 0); GameTooltip:Hide() end)
             buttons[i] = b
             return b
@@ -114,6 +124,7 @@ A:Module("chatbar", {
                 else b:SetPoint("BOTTOMLEFT", x, 0); x = x + b:GetWidth() + 3 end
                 b:Show()
             end
+            if db.menu then Add("MENU", "MENU", "Меню", "Меню чату") end
             for _, k in ipairs(LIST) do if not k[4] or k[4]() then Add(k[1], k[1], k[2], k[3]) end end
             if db.channels then
                 local list = { GetChannelList() }

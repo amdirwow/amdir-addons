@@ -17,7 +17,7 @@ function A:Mover(key, name, w, h, point, x, y)
 end
 
 function A:PlaceMover(m)
-    local p = self.db.pos[m.key] or m.default
+    local p = A.Pos(m.key, m.default)
     m:ClearAllPoints()
     if m.follow and not self.db.pos[m.key] then m:SetPoint(unpack(m.follow)) else m:SetPoint(p[1], UIParent, p[1], p[2], p[3]) end
     if m.OnPlace then m:OnPlace() end
@@ -120,7 +120,8 @@ function A.Relayout()
     A.plan = A.Plan()
     for _, m in ipairs(movers) do
         local p = A.plan[m.key]
-        if p then m.default = { p.point, p.x, p.y }; m:SetWidth(p.w); m:SetHeight(p.h) end
+        if m.Fit then m:Fit() end
+        if p then m.default = { p.point, p.x, p.y }; if not m.measured then m:SetWidth(p.w); m:SetHeight(p.h) end end
         A:PlaceMover(m)
         if m.overlay and m.overlay:IsShown() then m.overlay.Corner() end
     end
@@ -135,8 +136,85 @@ function A.HoldMover(key, off)
     end end
 end
 
-local function BarIndex(key) for i, b in ipairs(A.BARS) do if "bar_" .. b.key == key then return i end end end
 local function Clamp(v, low, high) return math.max(low, math.min(high, math.floor(v + 0.5))) end
+
+-- Чи накриває елемент щось інше, і найближче вільне місце для нього.
+local LOOSE = { tooltip = true, bags = true, rolls = true, watch = true }
+local function FreeSpot(m)
+    local w, h, W, H = m:GetWidth(), m:GetHeight(), UIParent:GetWidth(), UIParent:GetHeight()
+    local x0, y0, rects = m:GetLeft(), m:GetBottom(), {}
+    for _, o in ipairs(movers) do
+        if o ~= m and not o.off and not LOOSE[o.key] and o:GetLeft() then rects[#rects + 1] = { o:GetLeft() - 2, o:GetRight() + 2, o:GetBottom() - 2, o:GetTop() + 2 } end
+    end
+    local function Clear(x, y)
+        for _, r in ipairs(rects) do if x < r[2] and x + w > r[1] and y < r[4] and y + h > r[3] then return end end
+        return true
+    end
+    if Clear(x0, y0) then return end
+    local bx, by, best
+    for y = 0, H - h, 10 do for x = 0, W - w, 10 do
+        local far = (x - x0) ^ 2 + (y - y0) ^ 2
+        if (not best or far < best) and Clear(x, y) then bx, by, best = x, y, far end
+    end end
+    return bx, by
+end
+-- Більше чи менше панелей. Коли елементи вже стоять по-своєму, нова стає на вільне місце й нікого не зсуває.
+function A.SetBarCount(n)
+    local old, new = A.BarCount(), {}
+    A.db.bars.count = Clamp(n, 1, #A.BARS)
+    A.stale = true
+    if InCombatLockdown() then return end
+    for i = old + 1, A.BarCount() do
+        local key = "bar_" .. A.BARS[i].key
+        if A.db.hold and not A.Pos(key) then new[key] = true end
+    end
+    A.Relayout()
+    for _, m in ipairs(movers) do if new[m.key] then
+        local x, y = FreeSpot(m)
+        if x then
+            m:ClearAllPoints()
+            m:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+            Save(m)
+        end
+        A.Hold()
+        if m.overlay and m.overlay:IsShown() then m.overlay.Corner() end
+    end end
+end
+
+local function BarIndex(key) for i, b in ipairs(A.BARS) do if "bar_" .. b.key == key then return i end end end
+
+-- Усе, що складається зі стовпців і рядів однакових кнопок: панелі, стійки, улюбленець, мікроменю, сумки.
+function A.Grid(key)
+    local d, i = A.db.bars, BarIndex(key)
+    if i then
+        local p = A.plan[key]
+        return p and { cols = p.cols, size = p.size, n = p.n, most = 12, count = true }
+    end
+    local _, cols, size, n
+    if key == "bar_pet" or key == "bar_stance" then
+        _, _, cols, size, n = A.SmallBar(key:sub(5))
+        return { cols = cols, size = size, n = n, most = 10, count = true }
+    elseif key == "micro" then
+        _, _, cols, size, n = A.MicroBox()
+        if not cols then
+            n = A.MicroCount()
+            cols, size = d.microv and 1 or n, math.max(16, math.min(A.plan.micro.w, A.plan.micro.h))
+        end
+        return { cols = cols, size = size, n = n, most = n }
+    elseif key == "bagbar" then return { cols = d.bagcols, size = d.bagsize, n = 5, most = 5 } end
+end
+function A.SetGrid(key, k, v)
+    local d, g = A.db.bars, A.Grid(key)
+    if key == "micro" then d.microcols, d.micros = k == "cols" and v or g.cols, k == "size" and v or g.size
+    elseif key == "bagbar" then d["bag" .. k] = v
+    else
+        local i = BarIndex(key) or key:sub(5)
+        local o = d.own[i] or {}
+        d.own[i] = o
+        if k == "n" and g.n > 1 and g.cols >= g.n then o.cols = g.most end -- ряд лишається рядом, хоч скільки в ньому кнопок
+        o[k] = v
+    end
+end
 
 -- Які налаштування модуля показати під правим кліком: елемент -> модуль і ключі
 local EDIT = {
@@ -144,36 +222,36 @@ local EDIT = {
     targettarget = { "units", "small" }, pet = { "units", "small" }, focus = { "units", "small" }, boss = { "units", "small" },
     raid = { "raid", "w", "h" }, tanks = { "raid", "w", "h" }, chat = { "chat", "w", "h", "font", "back" }, meter = { "meter", "w", "h", "row", "font", "back" },
     auras = { "auras", "size", "row", "time" }, minimap = { "minimap", "size" }, buttons = { "buttons", "size", "columns", "back" }, chatbar = { "chatbar", "size", "words", "vertical" },
-    castbar = { "units" }, party = { "raid" }, info = { "info" }, tooltip = { "tooltip" }, bags = { "bags" }, watch = { "minimap" }, eclipse = { "units" },
+    castbar = { "units" }, party = { "raid" }, tooltip = { "tooltip" }, bags = { "bags", "cols", "size" }, watch = { "minimap" }, eclipse = { "units" },
 }
 local function Rows(m, Redraw)
     local list, key = {}, m.key
     local function Add(kind, text, get, set, min, max, tip)
-        list[#list + 1] = { kind = kind, text = text, get = get, min = min, max = max, tip = tip, set = function(v) set(v); A.stale = true; A.Relayout(); Redraw() end }
+        list[#list + 1] = { kind = kind, text = text, get = get, min = min, max = max, tip = tip, set = function(v) A.Hold(); set(v); A.stale = true; A.Relayout(); Redraw() end }
     end
-    local i = BarIndex(key) or key == "bar_pet" and "pet" or key == "bar_stance" and "stance"
-    if i then
+    local g = A.Grid(key)
+    if g then
+        local function Now() return A.Grid(key) end
+        local function Set(k, v) A.SetGrid(key, k, v) end
+        Add("slider", "Стовпців", function() return Now().cols end, function(v) Set("cols", v) end, 1, g.most)
+        Add("slider", "Рядів", function() local q = Now(); return math.ceil(q.n / q.cols) end, function(v) Set("cols", math.ceil(Now().n / v)) end, 1, g.most)
+        if g.count then Add("slider", "Кнопок", function() return Now().n end, function(v) Set("n", v) end, 1, g.most) end
+        Add("slider", "Розмір кнопки", function() return math.floor(Now().size + 0.5) end, function(v) Set("size", v) end, 16, 60)
+        local i = BarIndex(key)
+        if i then Add("switch", "Лише під мишкою", function() return A.BarOwn(i).fade end, function(v) Set("fade", v) end) end
+        list.turn = function() local q = Now(); Set("cols", math.ceil(q.n / q.cols)); A.stale = true; A.Relayout(); Redraw() end
+        return list, "bars"
+    end
+    if key == "totems" then
         local own = A.db.bars.own
-        local function Set(k, v) own[i] = own[i] or {}; own[i][k] = v end
-        local function Now()
-            if type(i) == "string" then local _, _, cols, size = A.SmallBar(i); return cols, size, 10 end
-            local p = A.plan[key]
-            return p.cols, p.size, p.n
-        end
-        local most = type(i) == "string" and 10 or 12
-        Add("slider", "Стовпців", function() return (Now()) end, function(v) Set("cols", v) end, 1, most)
-        Add("slider", "Рядів", function() local cols, _, n = Now(); return math.ceil(n / cols) end, function(v) local _, _, n = Now(); Set("cols", math.ceil(n / v)) end, 1, most)
-        if type(i) == "number" then Add("slider", "Кнопок", function() return select(3, Now()) end, function(v) Set("n", v) end, 1, 12) end
-        Add("slider", "Розмір кнопки", function() return select(2, Now()) end, function(v) Set("size", v) end, 18, 60)
-        if type(i) == "number" then Add("switch", "Лише під мишкою", function() return A.BarOwn(i).fade end, function(v) Set("fade", v) end) end
+        Add("switch", "Стовпчиком", function() return A.BarOwn("totems").up end, function(v) own.totems = own.totems or {}; own.totems.up = v end)
+        Add("slider", "Розмір кнопки", function() return A.BarOwn("totems").size or 30 end, function(v) own.totems = own.totems or {}; own.totems.size = v end, 18, 60)
         return list, "bars"
     end
-    if key == "micro" then
-        local function Long() return math.floor(math.max(m:GetWidth(), m:GetHeight()) + 0.5) end
-        Add("switch", "Стовпчиком", function() return A.db.bars.microv end, function(v) A.db.bars.microv = v; A.db.bars.microw = 0 end)
-        Add("slider", "Довжина", Long, function(v) A.db.bars.microw = v end, 150, 640)
-        Add("switch", "Довжина типова", function() return A.db.bars.microw == 0 end, function(v) A.db.bars.microw = v and 0 or Long() end)
-        return list, "bars"
+    if key == "info" then
+        Add("slider", "Ширина", function() return math.floor(m:GetWidth() + 0.5) end, function(v) A.db.info.w = v end, 160, 900)
+        Add("switch", "Ширина як у чату", function() return A.db.info.w == 0 end, function(v) A.db.info.w = v and 0 or math.floor(m:GetWidth() + 0.5) end)
+        return list, "info"
     end
     local e = EDIT[key]
     if not e or not A.modules[e[1]] or not A.modules[e[1]].running then return list, e and e[1] end
@@ -182,15 +260,16 @@ local function Rows(m, Redraw)
         for _, o in ipairs(def.options) do if o.key == e[n] then
             local k = o.key
             local get = function() return db[k] end
-            if key == "meter" and db.same and (k == "w" or k == "h") then get = function() if db.same then return A.db.chat[k] end return db[k] end end
+            if key == "meter" and (k == "w" or k == "h") then get = function() return math.floor(m[k == "w" and "GetWidth" or "GetHeight"](m) + 0.5) end end
             Add(o.type, o.text, get, function(v)
-                if key == "meter" and db.same and (k == "w" or k == "h") then db.same, db.w, db.h = false, A.db.chat.w, A.db.chat.h end
+                if key == "meter" and (k == "w" or k == "h") then A.db.hold.old = nil end
                 db[k] = v
                 if o.apply and A[o.apply] then A[o.apply](A) end
             end, o.min, o.max, o.tip)
             list[#list].step = o.step
         end end
     end
+    if key == "meter" and A.FoldMeter then Add("switch", "Згорнути", function() return db.folded end, A.FoldMeter) end
     if key == "raid" or key == "tanks" then Add("switch", "Показати приклад", function() return A.RaidShown and A.RaidShown() end, function(v) A.RaidExample(v and 25 or 0) end) end
     return list, e[1]
 end
@@ -220,7 +299,11 @@ local function OpenEdit(m)
             parts[#parts + 1] = w
         end
         y = y - 2
-        A.Button(f, 110, 24, "На місце", function() if not InCombatLockdown() then A.db.pos[m.key] = nil; A.Relayout() end end, "На місце", "Повертає туди, де елемент стоїть типово. Розміри лишаються."):SetPoint("TOPLEFT", 12, y)
+        if list.turn then
+            A.Button(f, 226, 24, "Повернути: ряд / стовпчик", function() if not InCombatLockdown() then A.Hold(); list.turn() end end):SetPoint("TOPLEFT", 12, y)
+            y = y - 30
+        end
+        A.Button(f, 110, 24, "На місце", function() if not InCombatLockdown() then A.db.pos[m.key] = nil; if A.db.hold then A.db.hold.at[m.key] = nil end A.Relayout() end end, "На місце", "Повертає туди, де елемент стоїть типово. Розміри лишаються."):SetPoint("TOPLEFT", 12, y)
         if module then A.Button(f, 110, 24, "Докладніше", function() A:Unlock(false); if not (AmdirInterfaceOptions and AmdirInterfaceOptions:IsShown()) then A:ToggleOptions() end; A:OpenPage(module) end):SetPoint("TOPRIGHT", -12, y) end
         f:SetHeight(-y + 36)
         f.Draw = function() for _, w in ipairs(parts) do w:Draw() end end
@@ -237,14 +320,10 @@ end
 
 -- Куток: тягнеш, і елемент росте. У панелей міняється кількість стовпців, у рейду розмір однієї рамки.
 local function BarCols(m, w)
-    local p = A.plan[m.key]
-    local own, i = A.db.bars.own, BarIndex(m.key) or m.key:sub(5)
-    local cols, size, n
-    if p.cols then cols, size, n = p.cols, p.size, p.n else local _; _, _, cols, size = A.SmallBar(i); n = 10 end
-    local v = Clamp((w + 3) / (size + 3), 1, n)
-    if v == cols then return end
-    own[i] = own[i] or {}
-    own[i].cols = v
+    local g = A.Grid(m.key)
+    local v = Clamp((w + 3) / (g.size + 3), 1, g.n)
+    if v == g.cols then return end
+    A.SetGrid(m.key, "cols", v)
     return true
 end
 local function Put(db, k, v) if db[k] == v then return end db[k] = v; return true end
@@ -253,11 +332,11 @@ local SIZE = {
     chat = function(_, w, h) local d = A.db.chat; local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420)); return Both(a, b) end,
     meter = function(_, w, h)
         local d = A.db.meter
-        if d.same then d.same, d.w, d.h = false, A.db.chat.w, A.db.chat.h end
-        if A.db.chatAt == "row" and not A.db.bars.microv and A.plan.meter.h < d.h then h = h + 23 end -- під ним меню, верх лишається рівним
-        local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420)); return Both(a, b)
+        local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420))
+        if a or b then A.db.hold.old = nil end
+        return Both(a, b)
     end,
-    micro = function(_, w, h) return Put(A.db.bars, "microw", Clamp(A.db.bars.microv and h or w, 150, 640)) end,
+    micro = BarCols, bagbar = BarCols, info = function(_, w) return Put(A.db.info, "w", Clamp(w, 160, 900)) end,
     raid = function(_, w, h) local d = A.db.raid; local a, b = Put(d, "w", Clamp((w - 12) / 5, 34, 140)), Put(d, "h", Clamp((h - 12) / 5, 20, 80)); return Both(a, b) end,
     player = function(_, w, h) local d = A.db.units; local a, b = Put(d, "width", Clamp(w, 120, 300)), Put(d, "height", Clamp(h, 24, 60)); return Both(a, b) end,
     minimap = function(_, w, h) return Put(A.db.minimap, "size", Clamp((w + h) / 2, 130, 240)) end,
@@ -299,6 +378,8 @@ local function Grip(m, o)
             if wait < 0.04 then return end
             wait = 0
             local x, y = GetCursorPosition()
+            if x == x0 and y == y0 then return end
+            A.Hold()
             if Set(m, w + (x - x0) / k * fx, h + (y - y0) / k * fy) then A.stale = true; A.Relayout() end
         end)
     end)
@@ -374,18 +455,18 @@ local function Grid()
     A.Panel(bar, 0.97)
     local t = A.Text(bar, 13, C.text, "CENTER")
     t:SetPoint("TOP", 0, -10)
-    t:SetText("Тягни мишкою, за куток - змінюй розмір. Правий клік: стовпці, ряди, розміри.")
+    t:SetText("Тягни мишкою. Правий клік - стовпці, ряди, розмір. За куток теж змінюється форма.")
     local done = A.Button(bar, 168, 24, "Готово", function() A:Unlock(false) end):Kind("gold")
     done:SetPoint("BOTTOMLEFT", 16, 9)
     local stick
     stick = A.Button(bar, 168, 24, "Прилипання", function() A.db.nosnap = not A.db.nosnap or nil; stick:On(not A.db.nosnap) end, "Прилипання", "Краї й середини підганяються до сусідів. Тримай Shift, щоб рухати вільно.")
     stick:SetPoint("BOTTOM", 0, 9)
     stick:On(not A.db.nosnap)
-    A.Button(bar, 168, 24, "Усе на місця", function() A.db.pos = {}; A.Relayout() end):SetPoint("BOTTOMRIGHT", -16, 9)
+    A.Button(bar, 168, 24, "Усе на місця", A.ResetPlaces):SetPoint("BOTTOMRIGHT", -16, 9)
     if A.modules.bars.running then
         local less, more, many
         local function Draw() local n = A.BarCount(); many:SetText("Панелей дій: " .. n); less:Use(n > 1); more:Use(n < #A.BARS) end
-        local function Step(d) A.db.bars.count = Clamp(A.BarCount() + d, 1, #A.BARS); A.stale = true; A.Relayout(); Draw() end
+        local function Step(d) A.Hold(); A.SetBarCount(A.BarCount() + d); Draw() end
         less = A.Button(bar, 168, 24, "- панель", function() Step(-1) end, "Прибрати останню панель", "Закляття на ній лишаються: повернеш панель, і вони на місці.")
         less:SetPoint("BOTTOMLEFT", 16, 38)
         more = A.Button(bar, 168, 24, "+ панель", function() Step(1) end, "Додати панель", "Найбільше від 6 до 10, залежно від класу.")
@@ -402,7 +483,7 @@ function A:Unlock(on)
     if on == nil then on = not self.unlocked end
     self.unlocked = on
     if on and not grid then Grid() end
-    if self.aiCell then self.aiCell:SetFrameStrata(on and "FULLSCREEN" or self.aiCell:GetParent():GetFrameStrata()) end -- другий правий клік по AI завершує
+    if self.aiCell then self.aiCell:SetFrameStrata(on and "FULLSCREEN" or self.aiCell:GetParent():GetFrameStrata()) end
     if not on then
         CloseEdit()
         -- приклад рейду лишався на екрані й після розставлення

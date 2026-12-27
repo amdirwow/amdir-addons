@@ -5,11 +5,11 @@ local C = A.C
 
 local FRAMES = { "CharacterFrame", "PaperDollFrame", "PetPaperDollFrame", "ReputationFrame", "SkillFrame", "TokenFrame", "FriendsFrame", "WhoFrame", "ChannelFrame", "RaidFrame", "MerchantFrame",
     "BankFrame", "TradeFrame", "PVPParentFrame", "PVPFrame", "PVPBattlegroundFrame", "LFDParentFrame", "LFRParentFrame", "WorldMapFrame", "TabardFrame", "DressUpFrame", "PetStableFrame", "GuildInfoFrame",
-    "GuildControlPopupFrame", "GuildMemberDetailFrame", "AddFriendFrame", "InterfaceOptionsFrame", "VideoOptionsFrame", "AudioOptionsFrame", "HelpFrame", "ItemRefTooltip", "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3",
+    "GuildControlPopupFrame", "GuildMemberDetailFrame", "AddFriendFrame", "HelpFrame", "ItemRefTooltip", "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3",
     "GroupLootFrame4", "ReadyCheckFrame", "ContainerFrame1", "ContainerFrame2", "ContainerFrame3", "ContainerFrame4", "ContainerFrame5", "ContainerFrame6", "ContainerFrame7", "ContainerFrame8", "MailFrame", "LootFrame" }
 local LATE = {
     Blizzard_TalentUI = { "PlayerTalentFrame" }, Blizzard_AchievementUI = { "AchievementFrame", "AchievementFrameHeader" }, Blizzard_AuctionUI = { "AuctionFrame" }, Blizzard_InspectUI = { "InspectFrame", "InspectPaperDollFrame" },
-    Blizzard_TradeSkillUI = { "TradeSkillFrame" }, Blizzard_TrainerUI = { "ClassTrainerFrame" }, Blizzard_MacroUI = { "MacroFrame" }, Blizzard_BindingUI = { "KeyBindingFrame" }, Blizzard_GlyphUI = {}, Blizzard_Calendar = { "CalendarFrame" },
+    Blizzard_TradeSkillUI = { "TradeSkillFrame" }, Blizzard_TrainerUI = { "ClassTrainerFrame" }, Blizzard_GlyphUI = {}, Blizzard_Calendar = { "CalendarFrame" },
     Blizzard_ItemSocketingUI = { "ItemSocketingFrame" }, Blizzard_BarbershopUI = { "BarberShopFrame" }, Blizzard_TimeManager = { "TimeManagerFrame" }, Blizzard_GuildBankUI = { "GuildBankFrame" },
 }
 -- портрети, іконки, сувої й кнопки лишаються як є
@@ -43,7 +43,7 @@ local function SkinPushButton(b)
         if t then t:SetTexture(nil); t:SetAlpha(0) end
     end
     local name = b:GetName()
-    for _, part in ipairs({ "Left", "Middle", "Right" }) do local t = name and _G[name .. part]; if t then t:SetTexture(nil) end end
+    for _, part in ipairs({ "Left", "Middle", "Right" }) do local t = name and _G[name .. part]; if t then t:SetTexture(nil); t:SetAlpha(0) end end -- частина кнопок сама вертає картинку, коли тиснеш
     local bg = A.Fill(b, "BACKGROUND", C.raised)
     bg:SetAllPoints()
     A.Edge(b)
@@ -53,7 +53,7 @@ end
 A.SkinPushButton = SkinPushButton
 
 A:Module("windows", {
-    name = "Темні вікна", tip = "Меню Esc і запитання у нашому вигляді, решта ігрових вікон - темніші.", rivals = { "Aurora", "Skinner" },
+    name = "Темні вікна", tip = "Меню Esc, налаштування гри, клавіші, макроси й запитання у нашому вигляді, решта ігрових вікон - темніші.", rivals = { "Aurora", "Skinner" },
     options = { { key = "shade", type = "switch", text = "Притлумлювати ігрові вікна", default = true, reload = true, tip = "Персонаж, торговець, таланти, аукціон та інші. Книгу заклять не чіпаємо." },
         { key = "paper", type = "switch", text = "Темні завдання й розмови", default = true, reload = true, tip = "Завдання, розмови, журнал і книги: світлий текст на темному замість пергаменту." } },
     Enable = function(_, db)
@@ -77,6 +77,7 @@ A:Module("windows", {
             for j = 1, 3 do SkinPushButton(_G["StaticPopup" .. i .. "Button" .. j]) end
             p:HookScript("OnShow", function(self) self:SetBackdrop(nil) end)
         end
+        A.SkinOptions()
         if db.paper then A.DarkPaper() end
         if not db.shade then return end
         local function All(list) for _, name in ipairs(list) do

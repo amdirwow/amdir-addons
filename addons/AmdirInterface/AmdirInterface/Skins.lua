@@ -93,6 +93,161 @@ function A.SkinTree(f, skip)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Ігрові налаштування: інтерфейс, графіка, звук, чат, клавіші, макроси й спливні списки
+
+-- Горизонтальний повзунок
+local function Track(s)
+    if s.amdirSkin then return end
+    s.amdirSkin = true
+    s:SetBackdrop(nil)
+    local line = A.Fill(s, "BACKGROUND", C.line)
+    line:SetPoint("LEFT"); line:SetPoint("RIGHT"); line:SetHeight(4)
+    local t = s:GetThumbTexture()
+    if t then t:SetTexture(unpack(C.brass)); t:SetWidth(8); t:SetHeight(14) end
+end
+
+local function Dropdown(f, name)
+    if f.amdirSkin then return end
+    f.amdirSkin = true
+    for _, part in ipairs({ "Left", "Middle", "Right" }) do _G[name .. part]:SetTexture(nil) end
+    local b = _G[name .. "Button"]
+    local bg = CreateFrame("Frame", nil, f)
+    bg:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
+    bg:SetPoint("TOPLEFT", _G[name .. "Left"], "TOPLEFT", 17, -19); bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
+    A.Fill(bg, "BACKGROUND", C.panel):SetAllPoints()
+    A.Edge(bg)
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do local t = b[get](b); if t then t:SetTexture(nil); t:SetAlpha(0) end end
+    local v = A.Text(b, 11, C.brass, "CENTER")
+    v:SetPoint("CENTER"); v:SetText("v")
+    b:HookScript("OnEnter", function() bg:SetEdge(C.brass) end)
+    b:HookScript("OnLeave", function() bg:SetEdge(C.line) end)
+end
+
+-- Елементи всередині вікна; тло чужих аддонів лишаємо їхнім.
+local function Inside(f, own)
+    for _, c in ipairs({ f:GetChildren() }) do
+        local kind, name, path = c:GetObjectType(), c:GetName(), Path(c)
+        if name and kind == "Frame" and _G[name .. "Button"] and _G[name .. "Left"] and _G[name .. "Middle"] and _G[name .. "Right"] and _G[name .. "Left"].SetTexture then Dropdown(c, name)
+        elseif kind == "CheckButton" and path:find("checkbox", 1, true) then Check(c)
+        elseif kind == "EditBox" then Field(c)
+        elseif kind == "Slider" then
+            if c:GetOrientation() == "HORIZONTAL" then Track(c) else Slider(c) end
+        elseif kind == "Button" and path:find("minimizebutton", 1, true) then Glyph(c, "x")
+        elseif kind == "Button" and (path:find("ui%-panel%-button") or path:find("ui%-dialogbox%-button")) then A.SkinPushButton(c)
+        elseif kind == "Button" and name and _G[name .. "Left"] and _G[name .. "Middle"] and _G[name .. "Right"] and _G[name .. "Left"].GetTexture and tostring(_G[name .. "Left"]:GetTexture()):lower():find("panel-button", 1, true) then
+            A.SkinPushButton(c)
+            local h = c:GetHighlightTexture() -- вибрана клавіша тримається підсвіченою
+            if h then h:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.22); h:SetAlpha(1); h:ClearAllPoints(); h:SetAllPoints(c) end
+        elseif own and c.GetBackdrop and c:GetBackdrop() then Backdrop(c)
+        end
+        if kind ~= "Slider" then Inside(c, own) end
+    end
+end
+
+local function List(name)
+    local f = _G[name]
+    if not f then return end
+    A.Strip(f)
+    A.Sheet(f, f, 2, -2, -2, 2, C.panel, 0.6)
+    local s = _G[name .. "List"]
+    if s then A.Strip(s) end
+end
+
+local function Tab(b)
+    if not b or b.amdirSkin then return end
+    b.amdirSkin = true
+    local n = b:GetName()
+    for _, r in ipairs({ b:GetRegions() }) do
+        local rn = r:GetName() or ""
+        if r:IsObjectType("Texture") then
+            if rn:find("Disabled$") then r:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.22) -- видно лише на вибраній
+            elseif rn == n .. "Left" or rn == n .. "Middle" or rn == n .. "Right" then r:SetTexture(C.raised[1], C.raised[2], C.raised[3], 0.9)
+            else r:SetTexture(nil); r:SetAlpha(0) end
+        end
+    end
+end
+
+-- Вікно з власним тлом: l, t, r, b - відступи справжніх країв від рамки.
+local function Window(f, l, t, r, b, title)
+    if f.amdirWindow then return end
+    f.amdirWindow = true
+    if f:GetBackdrop() then f:SetBackdrop(nil) end
+    A.Strip(f)
+    A.Sheet(f, f, l, t, r, b, C.ink, 0.96)
+    if title then title:SetFont(A.TITLE, 16); title:SetTextColor(unpack(C.brass)); title:ClearAllPoints(); title:SetPoint("TOP", f, "TOP", 0, t - 8) end
+end
+
+local MENU = { bgFile = A.WHITE, edgeFile = A.WHITE, edgeSize = 1 }
+local function Popup(f)
+    if not f or f.amdirSkin then return end
+    f.amdirSkin = true
+    local function Paint()
+        f:SetBackdrop(MENU)
+        f:SetBackdropColor(C.ink[1], C.ink[2], C.ink[3], 0.97); f:SetBackdropBorderColor(unpack(C.line))
+    end
+    f:HookScript("OnShow", Paint)
+    Paint()
+end
+local function Lists()
+    for i = 1, UIDROPDOWNMENU_MAXLEVELS do Popup(_G["DropDownList" .. i .. "Backdrop"]); Popup(_G["DropDownList" .. i .. "MenuBackdrop"]) end
+end
+
+local LATER = {
+    Blizzard_BindingUI = function()
+        Window(KeyBindingFrame, 2, 0, -40, 12, KeyBindingFrameHeaderText)
+        KeyBindingFrameHeaderText:ClearAllPoints(); KeyBindingFrameHeaderText:SetPoint("TOPLEFT", 20, -10)
+        Inside(KeyBindingFrame, true)
+    end,
+    Blizzard_MacroUI = function()
+        Window(MacroFrame, 12, -12, -32, 72)
+        Inside(MacroFrame, true)
+        for _, name in ipairs({ "MacroFrameTab1", "MacroFrameTab2" }) do Tab(_G[name]) end
+        if MacroPopupFrame then Window(MacroPopupFrame, 6, -6, -8, 8); Inside(MacroPopupFrame, true) end
+    end,
+}
+function A.SkinOptions()
+    for _, name in ipairs({ "InterfaceOptionsFrame", "VideoOptionsFrame", "AudioOptionsFrame" }) do
+        local f = _G[name]
+        if f then
+            Window(f, 4, -2, -4, 6, _G[name .. "HeaderText"])
+            List(name .. "Categories"); List(name .. "AddOns"); List(name .. "CategoryFrame")
+            Tab(_G[name .. "Tab1"]); Tab(_G[name .. "Tab2"])
+            if _G[name .. "Tab2"] then _G[name .. "Tab2"]:ClearAllPoints(); _G[name .. "Tab2"]:SetPoint("TOPLEFT", _G[name .. "Tab1"], "TOPRIGHT", 3, 0) end
+            local def = _G[name .. "Defaults"]
+            if def then def:SetWidth(math.max(def:GetWidth(), def:GetTextWidth() + 20)) end
+            local box = _G[name .. "PanelContainer"]
+            if box then A.Strip(box); Backdrop(box) end
+            local function Fill()
+                for _, c in ipairs({ f:GetChildren() }) do
+                    if c ~= box and c:IsObjectType("Button") and Path(c):find("ui%-panel%-button") then A.SkinPushButton(c) end
+                end
+                if not box then return end
+                for _, p in ipairs({ box:GetChildren() }) do
+                    if p:IsShown() then Inside(p, (p:GetName() or ""):find("^%a+OptionsPanel") or (p:GetName() or ""):find("OptionsControlsPanel")) end
+                end
+                for _, side in ipairs({ "Categories", "AddOns" }) do local s = _G[name .. side .. "ListScrollBar"]; if s then Slider(s) end end
+            end
+            f:HookScript("OnShow", Fill)
+            Fill()
+        end
+    end
+    -- сторінка аддона малюється, коли її відкрили
+    if InterfaceOptionsList_DisplayPanel then
+        hooksecurefunc("InterfaceOptionsList_DisplayPanel", function(p) if p then Inside(p, (p:GetName() or ""):find("^InterfaceOptions%a+Panel")) end end)
+    end
+    if ChatConfigFrame then
+        Window(ChatConfigFrame, 4, -2, -4, 6, ChatConfigFrameHeaderText)
+        ChatConfigFrame:HookScript("OnShow", function(f) Inside(f, true) end)
+        Inside(ChatConfigFrame, true)
+    end
+    for _, name in ipairs({ "ChatMenu", "EmoteMenu", "LanguageMenu", "VoiceMacroMenu" }) do Popup(_G[name]) end
+    Lists()
+    hooksecurefunc("UIDropDownMenu_CreateFrames", Lists)
+    for addon, f in pairs(LATER) do if IsAddOnLoaded(addon) then f(); LATER[addon] = nil end end
+    A:On("ADDON_LOADED", function(_, name) local f = LATER[name]; if f then LATER[name] = nil; f() end end)
+end
+
+---------------------------------------------------------------------------------------------------
 -- AmdirSpaces: звичайне вікно й компактна сумка
 
 local function Cell(b)
