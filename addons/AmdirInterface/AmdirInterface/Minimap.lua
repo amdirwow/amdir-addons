@@ -20,6 +20,8 @@ A:Module("minimap", {
         Minimap:SetPoint("CENTER", MinimapCluster)
         Minimap:SetWidth(s); Minimap:SetHeight(s)
         Minimap:SetMaskTexture("Interface\\ChatFrame\\ChatFrameBackground")
+        -- форму карти гра тримає до свого перезапуску: без цього після вимкнення аддона лишався квадрат
+        A:On("PLAYER_LOGOUT", function() Minimap:SetMaskTexture("Textures\\MinimapMask") end)
         Minimap:SetFrameStrata("LOW")
         function GetMinimapShape() return "SQUARE" end -- LibDBIcon розставить кнопки по квадрату
         local box = CreateFrame("Frame", nil, MinimapCluster)
