@@ -32,19 +32,28 @@ local function Title(key)
     return t ~= "" and t or key
 end
 
+-- Порожні поля рідних картинок: { ліворуч, праворуч, вгорі, внизу }
+local TRIM = { ["mmbut"] = { 0.08, 0.92, 0.08, 0.92 }, ["minimap"] = { 0.12, 0.88, 0.14, 0.90 }, ["tmicon"] = { 0.04, 0.92, 0.04, 0.92 }, ["enxorb"] = { 0.10, 0.90, 0.10, 0.90 } }
+
+-- Усі кнопки в однаковій темній комірці. Квадратні картинки гри заповнюють її, намальовані аддонами стоять з однаковим полем.
 local function Paint(e, hot)
     local icon, own = e.icon, db.icons[e.key]
-    local path = own or db.look ~= "own" and e.def
+    local path = own or db.art == "swap" and e.def
+    local pad = 1
     if path then
         icon:SetTexture("Interface\\Icons\\" .. path); A.Crop(icon)
-        icon:ClearAllPoints(); icon:SetAllPoints(e.b)
     else
-        local p = e.src:GetTexture()
-        icon:SetTexture(p)
-        if type(p) == "string" and p:lower():find("interface\\icons\\", 1, true) then A.Crop(icon) else icon:SetTexCoord(e.src:GetTexCoord()) end
-        icon:ClearAllPoints(); icon:SetAllPoints(e.b)
+        local p = Path(e.src)
+        icon:SetTexture(e.src:GetTexture())
+        if p:find("interface\\icons\\", 1, true) then A.Crop(icon)
+        else
+            local t = TRIM[p:match("[^\\]*$"):gsub("%.%a+$", "")]
+            pad = 2
+            if t then icon:SetTexCoord(t[1], t[2], t[3], t[4]) else icon:SetTexCoord(0, 1, 0, 1) end
+        end
     end
-    local mono = db.look == "mono" and not hot
+    icon:ClearAllPoints(); icon:SetPoint("TOPLEFT", pad, -pad); icon:SetPoint("BOTTOMRIGHT", -pad, pad)
+    local mono = db.art == "mono" and not hot
     icon:SetDesaturated(mono)
     if mono then icon:SetVertexColor(0.95, 0.82, 0.55) else icon:SetVertexColor(1, 1, 1) end
     e.rim:SetEdge(hot and C.brass or C.black)
@@ -66,6 +75,7 @@ local function Skin(b)
     for _, r in ipairs({ b:GetRegions() }) do if r:IsObjectType("Texture") then r:SetAlpha(0) end end
     local h = b:GetHighlightTexture()
     if h then h:SetTexture(1, 1, 1, 0.15); h:ClearAllPoints(); h:SetAllPoints(b); h:SetAlpha(1) end
+    e.back = A.Fill(b, "BACKGROUND", C.ink); e.back:SetAllPoints()
     e.icon = b:CreateTexture(nil, "ARTWORK")
     e.rim = CreateFrame("Frame", nil, b) -- лінія поверх іконки, а не під нею
     e.rim:SetAllPoints()
@@ -81,7 +91,7 @@ end
 A:Module("buttons", {
     name = "Кнопки аддонів", tip = "BTCollector збирає кнопки з мінікарти, а ми показуємо їх рівними комірками під нею. Панель можна тягти мишкою за будь-яку кнопку, а за кутики - міняти кількість стовпців і рядів.",
     options = {
-        { key = "look", type = "choice", text = "Іконки", list = { { "color", "Кольорові" }, { "mono", "Однотонні" }, { "own", "Рідні аддонів" } }, default = "color", apply = "RefreshButtons", tip = "Однотонні стають кольоровими, коли навести мишку." },
+        { key = "art", type = "choice", text = "Іконки", list = { { "own", "Рідні аддонів" }, { "mono", "Рідні однотонні" }, { "swap", "Малюнки гри" } }, default = "own", apply = "RefreshButtons", tip = "Однотонні стають кольоровими, коли навести мишку." },
         { key = "size", type = "slider", text = "Розмір", min = 18, max = 40, step = 1, default = 24, apply = "RefreshButtons" },
         { key = "columns", type = "slider", text = "Кнопок у ряду", min = 1, max = 12, step = 1, default = 6, apply = "RefreshButtons" },
         { key = "back", type = "switch", text = "Тло панелі", default = false, apply = "RefreshButtons" },
