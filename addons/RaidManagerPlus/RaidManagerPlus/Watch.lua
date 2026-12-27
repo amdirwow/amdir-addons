@@ -26,23 +26,28 @@ R.SPELLS = {
     { id = 64205, cat = "raid", class = "PALADIN", cd = 120, panel = true, talent = true },
     { id = 51052, cat = "raid", class = "DEATHKNIGHT", cd = 120, talent = true },
     { id = 42650, cat = "raid", class = "DEATHKNIGHT", cd = 600 },
+    { id = 64382, cat = "raid", class = "WARRIOR", cd = 300 },
     { id = 48477, cat = "res", class = "DRUID", cd = 600, panel = true },
-    { id = 27239, cat = "res", aura = true },
+    { id = 27239, cat = "res", class = "WARLOCK", cd = 900, panel = true, aura = true }, -- камінь душі
+    { id = 20608, cat = "res", class = "SHAMAN", cd = 1800 },
     { id = 10278, cat = "save", class = "PALADIN", cd = 300 },
     { id = 6940, cat = "save", class = "PALADIN", cd = 120 },
     { id = 48788, cat = "save", class = "PALADIN", cd = 1200 },
     { id = 1038, cat = "save", class = "PALADIN", cd = 120 },
-    { id = 1044, cat = "save" },
+    { id = 1044, cat = "save", class = "PALADIN", cd = 25 },
     { id = 19752, cat = "save", class = "PALADIN", cd = 600 },
     { id = 33206, cat = "save", class = "PRIEST", cd = 180, panel = true, talent = true },
     { id = 47788, cat = "save", class = "PRIEST", cd = 180, panel = true, talent = true },
+    { id = 47875, cat = "save" }, -- камінь здоров'я
     { id = 29166, cat = "help", class = "DRUID", cd = 180, panel = true },
     { id = 10060, cat = "help", class = "PRIEST", cd = 120, talent = true },
     { id = 49016, cat = "help", class = "DEATHKNIGHT", cd = 180, talent = true },
     { id = 49005, cat = "help", class = "DEATHKNIGHT", cd = 180, talent = true },
     { id = 6346, cat = "help", class = "PRIEST", cd = 180 },
-    { id = 34477, cat = "help" },
-    { id = 57934, cat = "help" },
+    { id = 34477, cat = "help", class = "HUNTER", cd = 30 },
+    { id = 57934, cat = "help", class = "ROGUE", cd = 30 },
+    { id = 29858, cat = "help", class = "WARLOCK", cd = 180 },
+    { id = 32375, cat = "help" },
     { id = 871, cat = "tank", class = "WARRIOR", cd = 300 },
     { id = 12975, cat = "tank", class = "WARRIOR", cd = 180, talent = true },
     { id = 55694, cat = "tank", class = "WARRIOR", cd = 180 },
@@ -58,20 +63,20 @@ R.SPELLS = {
     { id = 71638, cat = "tank" },
     { id = 71586, cat = "tank" },
     { id = 70725, cat = "tank" },
-    { id = 51722, cat = "arms" },
-    { id = 676, cat = "arms" },
+    { id = 51722, cat = "arms", class = "ROGUE", cd = 60 },
+    { id = 676, cat = "arms", class = "WARRIOR", cd = 60 },
     { id = 53359, cat = "arms" },
     { id = 57426, cat = "food", create = true },
     { id = 698, cat = "food" },
-    { id = 58659, cat = "food" },
-    { id = 58887, cat = "food" },
+    { id = 58659, cat = "food", class = "MAGE", cd = 300 },
+    { id = 58887, cat = "food", class = "WARLOCK", cd = 300 },
     { id = 67826, cat = "food" },
 }
 
 -- Журнал дає назву мовою клієнта, а рангів у закляття багато - тож шукаємо за назвою.
 local byName, byId = {}, {}
 for i, s in ipairs(R.SPELLS) do
-    s.order = i
+    s.order, s.kind = i, s.cat -- kind - рідний ряд: від нього залежить, як закляття ловити
     s.name, _, s.icon = GetSpellInfo(s.id)
     byId[s.id] = s
     if s.name then byName[s.name] = s end
@@ -98,7 +103,55 @@ function R:LoadWatch()
     w.panel = w.panel or {}
     for _, s in ipairs(R.SPELLS) do if s.class and w.panel[s.id] == nil then w.panel[s.id] = s.panel or false end end
     for k, v in pairs({ show = true, lock = false, onlyLead = true, onlyCombat = false, back = 1, cols = 0, wide = 160 }) do if w[k] == nil then w[k] = v end end
+    self:LoadSets()
 end
+
+---------------------------------------------------------------------------------------------------
+-- Ряди й порядок заклять: гравець перетягує їх мишкою. Без його правок у db лежить nil.
+
+function R:LoadSets()
+    local w = self.db.watch
+    local cats, taken = {}, {}
+    for _, c in ipairs(R.CATS) do cats[c.id] = c end
+    R.ROWS, R.SETS = {}, {}
+    for _, id in ipairs(w.rows or {}) do if cats[id] and not taken[id] then taken[id] = true; table.insert(R.ROWS, cats[id]) end end
+    for _, c in ipairs(R.CATS) do R.SETS[c.id] = {}; if not taken[c.id] then table.insert(R.ROWS, c) end end
+    local used = {}
+    for cat, list in pairs(w.sets or {}) do
+        for _, id in ipairs(R.SETS[cat] and list or {}) do
+            local s = R.SPELL[id]
+            if s and not used[id] then used[id] = true; table.insert(R.SETS[cat], s) end
+        end
+    end
+    for _, s in ipairs(R.SPELLS) do if not used[s.id] then table.insert(R.SETS[s.kind], s) end end -- нові закляття стають у свій ряд
+    local n = 0
+    for _, c in ipairs(R.ROWS) do for _, s in ipairs(R.SETS[c.id]) do n = n + 1; s.cat, s.order = c.id, n end end
+end
+
+local function SaveSets()
+    local w = R.db.watch
+    w.rows, w.sets = {}, {}
+    for i, c in ipairs(R.ROWS) do
+        w.rows[i], w.sets[c.id] = c.id, {}
+        for j, s in ipairs(R.SETS[c.id]) do w.sets[c.id][j] = s.id end
+    end
+    R:LoadSets()
+end
+
+-- at - перед котрою за рахунком іконкою (рядом) поставити.
+local function Put(from, i, to, at)
+    local v = table.remove(from, i)
+    if from == to and at > i then at = at - 1 end
+    table.insert(to, math.max(1, math.min(#to + 1, at)), v)
+    SaveSets()
+end
+function R:MoveSpell(s, cat, at)
+    for i, v in ipairs(R.SETS[s.cat]) do if v == s then Put(R.SETS[s.cat], i, R.SETS[cat], at) return end end
+end
+function R:MoveRow(cat, at)
+    for i, c in ipairs(R.ROWS) do if c.id == cat then Put(R.ROWS, i, R.ROWS, at) return end end
+end
+function R:ResetSets() self.db.watch.rows, self.db.watch.sets = nil, nil; self:LoadSets() end
 
 ---------------------------------------------------------------------------------------------------
 -- Повідомлення
@@ -290,7 +343,7 @@ function R:COMBAT_LOG_EVENT_UNFILTERED(_, sub, _, src, _, dst, dstName, _, id, s
     local p = src and self.by[src]
     if not p then return end
     local cast = sub == "SPELL_CAST_SUCCESS" or sub == "SPELL_RESURRECT"
-    if s.cd and (cast or (sub == "SPELL_AURA_APPLIED" and src == dstName)) and Fresh("cd" .. src .. s.id, 5) then
+    if s.cd and (cast or (sub == "SPELL_AURA_APPLIED" and (src == dstName or s.aura))) and Fresh("cd" .. src .. s.id, 5) then
         self:StartCD(src, s)
         -- журнал чує лише тих, хто поруч: про своє кажемо решті самі
         if UnitIsUnit(p.unit, "player") then self:Send("CD|" .. s.id) end
@@ -299,20 +352,20 @@ function R:COMBAT_LOG_EVENT_UNFILTERED(_, sub, _, src, _, dst, dstName, _, id, s
         local c = clicks[src]
         if not c or GetTime() - c.at > 10 then c = { n = 0 }; clicks[src] = c end
         c.n, c.at = c.n + 1, GetTime()
-        if c.n == 4 then self:Tell("food", src .. " виклацує їжу!", { src }) end
+        if c.n == 4 then self:Tell(s.cat, src .. " виклацує їжу!", { src }) end
     end
     if self.db.watch.mute[s.id] then return end
     local link = GetSpellLink(id) or "[" .. spell .. "]"
-    if s.cat == "tank" then
+    if s.kind == "tank" then
         if src == dstName and IsTank(p) then
-            if sub == "SPELL_AURA_APPLIED" and Fresh("on" .. src .. s.id, 1) then self:Tell("tank", src .. ": " .. link, { src })
-            elseif sub == "SPELL_AURA_REMOVED" and Fresh("no" .. src .. s.id, 1) then self:Tell("tank", src .. ": " .. link .. " скінчилось", { src }) end
+            if sub == "SPELL_AURA_APPLIED" and Fresh("on" .. src .. s.id, 1) then self:Tell(s.cat, src .. ": " .. link, { src })
+            elseif sub == "SPELL_AURA_REMOVED" and Fresh("no" .. src .. s.id, 1) then self:Tell(s.cat, src .. ": " .. link .. " скінчилось", { src }) end
         end
         return
     end
     local hit
     if s.create then hit = sub == "SPELL_CREATE" elseif s.aura then hit = sub == "SPELL_AURA_APPLIED" else hit = cast end
-    if hit and Fresh(src .. s.id .. (dstName or ""), s.cat == "food" and 10 or 3) then
+    if hit and Fresh(src .. s.id .. (dstName or ""), s.kind == "food" and 10 or 3) then
         local to = dstName and dstName ~= src and dstName or nil
         self:Tell(s.cat, src .. ": " .. link .. (to and " на " .. to or ""), { src, to })
     end

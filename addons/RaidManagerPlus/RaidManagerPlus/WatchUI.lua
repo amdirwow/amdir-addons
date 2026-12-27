@@ -5,7 +5,7 @@ local C, Size, Fill, Text, Edge, Tip, Button, Switch, Head, Page = ui.C, ui.Size
 local WIDE = ui.W - ui.PAD * 2
 local battle, potions
 
-local function SpellButton(parent, s, size, click, isOn)
+local function SpellButton(parent, s, size, click, isOn, more)
     local b = CreateFrame("Button", nil, parent)
     Size(b, size, size)
     b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -18,7 +18,7 @@ local function SpellButton(parent, s, size, click, isOn)
         self.icon:SetAlpha(on and 1 or 0.3)
     end
     b:SetScript("OnClick", function(self) PlaySound("igMainMenuOptionCheckBoxOn"); click(); self:Draw(); R:Changed() end)
-    b:SetScript("OnEnter", function(self) Tip(self, s.name, (s.cd and "Відновлення " .. R.Clock(s.cd) .. ". " or "") .. "Клік вмикає й вимикає.") end)
+    b:SetScript("OnEnter", function(self) Tip(self, s.name, (s.cd and "Відновлення " .. R.Clock(s.cd) .. ". " or "") .. "Клік вмикає й вимикає." .. (more or "")) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
@@ -67,36 +67,116 @@ local LEFT, LOGROWS = 578, 21
 local logOffset = 0
 local MODES = { { "off", "Ні" }, { "me", "Мені" }, { "raid", "У рейд" } }
 
+-- Перетягування: іконка чи ряд їде за мишкою, риска показує, куди стане.
+local PITCH, ICONS, ROWH, TOP = 19.4, 288, 27, 17
+local ghost
+local function Drag(b, paint, target, drop)
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", function(self)
+        if not ghost then
+            ghost = CreateFrame("Frame", nil, UIParent)
+            ghost:SetFrameStrata("TOOLTIP")
+            ghost.icon = ghost:CreateTexture(nil, "ARTWORK"); ghost.icon:SetAllPoints(); ghost.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            ghost.text = Text(ghost, 12, C.brass); ghost.text:SetPoint("LEFT")
+            ghost.mark = Fill(ghost, "OVERLAY", C.brass)
+        end
+        GameTooltip:Hide()
+        ghost.icon:SetTexture(nil); ghost.text:SetText("")
+        paint(ghost)
+        ghost:SetScale(self:GetEffectiveScale() / UIParent:GetEffectiveScale())
+        ghost.owner = self
+        ghost:SetScript("OnUpdate", function(g)
+            local k = g:GetEffectiveScale()
+            local x, y = GetCursorPosition()
+            g:ClearAllPoints(); g:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / k + 14, y / k - 10)
+            if not self:IsVisible() then g:Hide() return end
+            local where = target(battle, x / k - battle:GetLeft(), battle:GetTop() - y / k, g.mark)
+            if where then g.mark:Show() else g.mark:Hide() end
+        end)
+        ghost:Show()
+    end)
+    b:SetScript("OnDragStop", function(self)
+        if not ghost or not ghost:IsShown() then return end
+        ghost:Hide()
+        local k = self:GetEffectiveScale()
+        local x, y = GetCursorPosition()
+        local a, c = target(battle, x / k - battle:GetLeft(), battle:GetTop() - y / k)
+        if not a then return end
+        drop(a, c)
+        PlaySound("igMainMenuOptionCheckBoxOn")
+        battle:Place()
+        R:Changed()
+    end)
+end
+local function Pitch(cat) return math.min(PITCH, (LEFT - ICONS) / math.max(1, #R.SETS[cat])) end
+local function SpellTarget(p, x, y, mark)
+    local c = R.ROWS[math.floor((y - TOP) / ROWH) + 1]
+    if not c or c.id == "boss" or x < ICONS - 20 or x > LEFT + 10 then return end
+    local step = Pitch(c.id)
+    local at = math.max(1, math.min(#R.SETS[c.id] + 1, math.floor((x - ICONS) / step + 0.5) + 1))
+    if mark then mark:ClearAllPoints(); Size(mark, 2, 22); mark:SetPoint("CENTER", p.rows[c.id], "LEFT", ICONS + (at - 1) * step - 1, 0) end
+    return c.id, at
+end
+local function RowTarget(p, x, y, mark)
+    if x < -20 or x > LEFT + 10 or y < 0 or y > TOP + #R.ROWS * ROWH + 14 then return end
+    local at = math.max(1, math.min(#R.ROWS + 1, math.floor((y - TOP) / ROWH + 0.5) + 1))
+    if mark then mark:ClearAllPoints(); Size(mark, LEFT, 2); mark:SetPoint("LEFT", p, "TOPLEFT", 0, -TOP - (at - 1) * ROWH + 1) end
+    return at
+end
+
 local function BuildBattle()
     local w = R.db.watch
     local p = Page("battle")
     battle = p
     Head(p, "ПИСАТИ В ЧАТ", 0, 0)
     p.rows = {}
-    for i, c in ipairs(R.CATS) do
+    for _, c in ipairs(R.CATS) do
         local row = CreateFrame("Frame", nil, p)
         Size(row, LEFT, 26)
-        row:SetPoint("TOPLEFT", 0, -17 - (i - 1) * 27)
         row:EnableMouse(true)
-        row:SetScript("OnEnter", function(self) Tip(self, c.name, c.tip) end)
+        row:SetScript("OnEnter", function(self) Tip(self, c.name, c.tip .. ". Ряд можна перетягнути за назву.") end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         local label = Text(row, 12)
         label:SetPoint("LEFT")
         label:SetText(c.name)
-        row.mode, row.icons = {}, {}
+        row.mode = {}
         for j, m in ipairs(MODES) do
             local b = Button(row, 50, 22, m[2], function() w.mode[c.id] = m[1]; R:Changed() end)
             b:SetPoint("LEFT", 122 + (j - 1) * 53, 0)
             row.mode[m[1]] = b
         end
-        for _, s in ipairs(R.SPELLS) do
-            if s.cat == c.id and s.name then
-                local b = SpellButton(row, s, 18, function() w.mute[s.id] = not w.mute[s.id] or nil end, function() return w.mode[c.id] ~= "off" and not w.mute[s.id] end)
-                b:SetPoint("LEFT", 288 + #row.icons * 19.4, 0)
-                row.icons[#row.icons + 1] = b
+        Drag(row, function(g) Size(g, 120, 20); g.text:SetText(c.name) end, RowTarget, function(at) R:MoveRow(c.id, at) end)
+        p.rows[c.id] = row
+    end
+    p.spells = {}
+    for _, s in ipairs(R.SPELLS) do
+        if s.name then
+            local b = SpellButton(p, s, 18, function() w.mute[s.id] = not w.mute[s.id] or nil end, function() return w.mode[s.cat] ~= "off" and not w.mute[s.id] end, " Перетягни мишкою на інше місце чи в інший ряд.")
+            Drag(b, function(g) Size(g, 22, 22); g.icon:SetTexture(s.icon) end, SpellTarget, function(cat, at) R:MoveSpell(s, cat, at) end)
+            p.spells[s.id] = b
+        end
+    end
+    p.reset = Button(p, 136, 16, "Звичний порядок", function() R:ResetSets(); p:Place(); R:Changed() end)
+    p.reset:SetPoint("TOPRIGHT", p, "TOPLEFT", LEFT, 2)
+    p.reset.tip = "Повернути ряди й закляття, як було спочатку"
+    -- Панель відновлень тримає той самий порядок, що й ряди вгорі.
+    function p:Place()
+        for i, c in ipairs(R.ROWS) do
+            local row, step, n = self.rows[c.id], Pitch(c.id), 0
+            row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, -TOP - (i - 1) * ROWH)
+            for _, s in ipairs(R.SETS[c.id]) do
+                local b = self.spells[s.id]
+                if b then
+                    b:SetParent(row); b:SetFrameLevel(row:GetFrameLevel() + 2)
+                    Size(b, math.min(18, step - 1), math.min(18, step - 1))
+                    b:ClearAllPoints(); b:SetPoint("LEFT", ICONS + n * step, 0)
+                    n = n + 1
+                end
             end
         end
-        p.rows[c.id] = row
+        table.sort(self.panel, function(a, b) return a.spell.order < b.spell.order end)
+        for i, b in ipairs(self.panel) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", ((i - 1) % 25) * 23.2, self.panelY - math.floor((i - 1) / 25) * 26) end
+        if w.sets then self.reset:Show() else self.reset:Hide() end
     end
     local y = -17 - #R.CATS * 27 - 6
     p.lead = Switch(p, 274, "Мені - лише коли я лідер чи помічник", function() return w.onlyLead end, function(v) w.onlyLead = v end)
@@ -113,12 +193,14 @@ local function BuildBattle()
     p.panel = {}
     for _, s in ipairs(R.SPELLS) do
         if s.class and s.name then
-            local b = SpellButton(p, s, 26, function() w.panel[s.id] = not w.panel[s.id] end, function() return w.panel[s.id] end)
-            local n = #p.panel
-            b:SetPoint("TOPLEFT", (n % 19) * 30.4, y - 45 - math.floor(n / 19) * 30)
-            p.panel[n + 1] = b
+            local b = SpellButton(p, s, 22, function() w.panel[s.id] = not w.panel[s.id] end, function() return w.panel[s.id] end)
+            b.spell = s
+            p.panel[#p.panel + 1] = b
         end
     end
+
+    p.panelY = y - 45
+    p:Place()
 
     p.back = Slider(p, 274, "Фон панелі", function() return w.back end, function(v) w.back = v; R:DrawPanel() end)
     p.back:SetPoint("TOPLEFT", 0, y - 108)
@@ -166,8 +248,8 @@ local function DrawBattle()
     local p, w = battle, R.db.watch
     for id, row in pairs(p.rows) do
         for m, b in pairs(row.mode) do b:On(w.mode[id] == m) end
-        for _, b in ipairs(row.icons) do b:Draw() end
     end
+    for _, b in pairs(p.spells) do b:Draw() end
     for _, b in ipairs(p.panel) do b:Draw() end
     p.lead:Draw(); p.combat:Draw(); p.show:Draw(); p.lock:Draw(); p.back:Draw(); p.cols:Draw(); p.wide:Draw()
     R:DrawLog()
