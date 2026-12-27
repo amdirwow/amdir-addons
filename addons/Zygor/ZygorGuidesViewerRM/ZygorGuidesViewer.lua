@@ -5961,7 +5961,7 @@ function me:UpdateFrame(full,onupdate,nonsecure_only)
 					local lineframe = frame.lines[l]
 					local text = lineframe.label
 					if l<line and not frame.truncated then
-						text:SetWidth(frame:GetWidth()-ICON_INDENT-2*ZGV.STEPMARGIN_X)
+						text:SetWidth(frame:GetWidth()-ICON_INDENT-ZGV.STEPMARGIN_X*2)
 						
 						-- old non-HTML stuff
 						--textheight = text:GetHeight()
