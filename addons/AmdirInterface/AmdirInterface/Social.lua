@@ -208,6 +208,22 @@ function A.SkinSocial()
 end
 
 -- Рейдові групи й кнопки класів збоку приходять окремим ігровим аддоном
+local home = {}
+-- верхні кнопки в рейді - рядком посередині; поза рейдом - де їх тримає гра
+local function Top()
+    local look, ready, info = RaidFrameRaidBrowserButton, RaidFrameReadyCheckButton, RaidFrameRaidInfoButton
+    if not look or not ready or not info then return end
+    for _, b in ipairs({ look, info }) do if not home[b] then home[b] = { b:GetPoint() } end end
+    if GetNumRaidMembers() == 0 then
+        if home.moved then home.moved = nil; for _, b in ipairs({ look, info }) do b:ClearAllPoints(); b:SetPoint(unpack(home[b])) end end
+        return
+    end
+    home.moved = true
+    local three = ready:IsShown()
+    look:ClearAllPoints(); look:SetPoint("TOPLEFT", RaidFrame, "TOPLEFT", three and 44 or 90, -37)
+    if three then ready:ClearAllPoints(); ready:SetPoint("LEFT", look, "RIGHT", 2, 0) end
+    info:ClearAllPoints(); info:SetPoint("LEFT", three and ready or look, "RIGHT", 2, 0)
+end
 local function Raid()
     for g = 1, 8 do
         local f = _G["RaidGroup" .. g]
@@ -236,14 +252,59 @@ local function Raid()
             end
         end
     end
+    -- іконки класів збоку: у грі картинка зсунута з кнопки під кам'яну вкладку, садимо її рівно на кнопку
+    local coords = {}
+    for _, v in pairs(RAID_CLASS_BUTTONS) do coords[v.button] = v.coords end
     for i = 1, 13 do
         local b, icon = _G["RaidClassButton" .. i], _G["RaidClassButton" .. i .. "IconTexture"]
         if b and not b.amdirSkin then
             b.amdirSkin = true
-            for _, t in ipairs({ b:GetRegions() }) do if t:IsObjectType("Texture") and t ~= icon and t ~= b:GetHighlightTexture() then Clear(t) end end
+            local light = b:GetHighlightTexture()
+            for _, t in ipairs({ b:GetRegions() }) do if t:IsObjectType("Texture") and t ~= icon and t ~= light then Clear(t) end end
+            icon:ClearAllPoints(); icon:SetAllPoints()
+            if light then light:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.25); light:ClearAllPoints(); light:SetAllPoints() end
+            local c = coords[i]
+            if c then local x, y = (c[2] - c[1]) * 0.12, (c[4] - c[3]) * 0.12; icon:SetTexCoord(c[1] + x, c[2] - x, c[3] + y, c[4] - y) end
             A.Edge(b, C.line, 1, 0, "OVERLAY")
+            if i == 13 then b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", RaidFrame, "BOTTOMRIGHT", -29, 95) end
         end
     end
+    if A.raidRows then return end
+    A.raidRows = true
+    -- рядок гравця: місце під три значки, довше ім'я, клас - іконкою
+    local function Members()
+        Top()
+        for i = 1, GetNumRaidMembers() do
+            local b = _G["RaidGroupButton" .. i]
+            if b and b.name then
+                local class = _G["RaidGroupButton" .. i .. "Class"]
+                if not b.amdirClass then
+                    local name, level = _G["RaidGroupButton" .. i .. "Name"], _G["RaidGroupButton" .. i .. "Level"]
+                    name:SetWidth(82); name:ClearAllPoints(); name:SetPoint("LEFT", 36, 0)
+                    level:ClearAllPoints(); level:SetPoint("LEFT", 120, 0)
+                    class:Hide()
+                    local t = b:CreateTexture(nil, "OVERLAY")
+                    t:SetWidth(12); t:SetHeight(12); t:SetPoint("RIGHT", -3, 0)
+                    t:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+                    b.amdirClass = t
+                end
+                local c = CLASS_ICON_TCOORDS[b.class or ""]
+                if c then
+                    local x, y = (c[2] - c[1]) * 0.12, (c[4] - c[3]) * 0.12
+                    b.amdirClass:SetTexCoord(c[1] + x, c[2] - x, c[3] + y, c[4] - y)
+                    local _, _, _, _, _, _, _, online, dead = GetRaidRosterInfo(i)
+                    b.amdirClass:SetAlpha(online and not dead and 1 or 0.35); b.amdirClass:Show()
+                else b.amdirClass:Hide() end
+            end
+        end
+        -- «Пусто» під зайнятим місцем: хвостик літери визирав з-під рядка
+        for g = 1, 8 do for i = 1, 5 do
+            local slot = _G["RaidGroup" .. g .. "Slot" .. i]
+            for _, t in ipairs({ slot:GetRegions() }) do if t:IsObjectType("FontString") then t:SetAlpha(slot.button and 0 or 1) end end
+        end end
+    end
+    hooksecurefunc("RaidGroupFrame_Update", Members)
+    Members()
 end
 A:On("ADDON_LOADED", function(_, name) if name == "Blizzard_RaidUI" and FriendsFrame.amdirSocial then Raid() end end)
 A.SkinRaid = function() if IsAddOnLoaded("Blizzard_RaidUI") then Raid() end end
