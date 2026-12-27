@@ -93,7 +93,7 @@ function A.SkinSocial()
     f.amdirSocial = true
 
     Bare(f)
-    local sheet = A.Sheet(f, f, 11, -12, -33, 76, C.ink, 0.96)
+    A.Sheet(f, f, 11, -12, -33, 76, C.ink, 0.96)
     local title = FriendsFrameTitleText
     title:SetFont(A.TITLE, 16); title:SetTextColor(unpack(C.brass)); title:ClearAllPoints(); title:SetPoint("TOP", -11, -16)
     Cross(FriendsFrameCloseButton)
@@ -101,11 +101,41 @@ function A.SkinSocial()
     Tabs(f, "FriendsFrameTab", 5, 8, -3, -8, 6)
     if FriendsTabHeader then Tabs(FriendsTabHeader, "FriendsTabHeaderTab", 3, 2, -8, -2, 1) end
 
-    -- Carbonite забирає вікно до себе: там тло, рамка й хрестик уже є
+    -- Carbonite кладе вікно до себе й додає свої вкладки: малюємо їх як наші
+    local function NxTabs()
+        local bar = Nx and Nx.Soc and Nx.Soc.Bar
+        for _, tab in pairs(bar and bar.Tab1 or {}) do
+            local but = tab.But2
+            local b = but.Frm
+            if not b.amdirSkin then
+                b.amdirSkin = true
+                b.tex:Hide()
+                local box = CreateFrame("Frame", nil, b)
+                box:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
+                box:SetPoint("TOPLEFT", 0, -1); box:SetPoint("BOTTOMRIGHT", 1, 0)
+                local fill = A.Fill(box, "BACKGROUND", C.raised)
+                fill:SetAllPoints()
+                A.Edge(box)
+                but.FSt:SetFont(A.TEXT, 11)
+                local function Paint()
+                    local on = but.Pre
+                    fill:SetTexture(on and 0.26 or C.raised[1], on and 0.21 or C.raised[2], on and 0.11 or C.raised[3], 1)
+                    box:SetEdge((on or but.Ove) and C.brass or C.line)
+                    if but.Ove and Nx.But.OvF then Nx.But.OvF:Hide() end
+                    but.FSt:SetText(tab.Nam); but.FSt:SetTextColor(unpack(on and C.text or C.brass))
+                    but.FSt:ClearAllPoints(); but.FSt:SetPoint("CENTER", 0, 0)
+                end
+                but.Upd = function(self) Nx.But.Upd(self); Paint() end
+                but.SetText = Paint
+                Paint()
+            end
+        end
+    end
     local function Home()
-        local own = f:GetParent() ~= NxSocFFH or not NxSocFFH
-        for _, t in ipairs(sheet) do if own then t:Show() else t:Hide() end end
-        if own then FriendsFrameCloseButton:Show() else FriendsFrameCloseButton:Hide() end
+        if not NxSocial or NxSocial.amdirSkin then return end
+        NxSocial.amdirSkin = true
+        NxSocial:HookScript("OnShow", function() A.After("nxtabs", 0, NxTabs) end)
+        A.After("nxtabs", 0, NxTabs)
     end
 
     for _, name in ipairs({ "FriendsListFrame", "IgnoreListFrame", "PendingListFrame", "WhoFrame", "GuildFrame", "GuildFrameLFGFrame", "GuildPlayerStatusFrame", "GuildStatusFrame", "ChannelFrame", "ChannelFrameVerticalBar", "RaidFrame" }) do Bare(_G[name]) end
@@ -121,7 +151,6 @@ function A.SkinSocial()
     end
 
     Heads("WhoFrameColumnHeader", 5); Heads("GuildFrameColumnHeader", 4); Heads("GuildFrameGuildStatusColumnHeader", 4)
-    Heads("RaidInfoInstanceLabel", 0)
     Bed(FriendsListFrame, 18, -96, 344, -410); Bed(IgnoreListFrame, 18, -96, 344, -410)
     if PendingListFrame then Bed(PendingListFrame, 18, -96, 344, -410) end
     Bed(WhoFrame, 18, -94, 344, -386)
@@ -175,4 +204,46 @@ function A.SkinSocial()
     for _, w in ipairs({ f, WhoFrame, GuildFrame, ChannelFrame, RaidFrame }) do w:HookScript("OnShow", Fill) end
     hooksecurefunc(f, "SetParent", Home)
     Fill()
+    A.SkinRaid()
 end
+
+-- Рейдові групи й кнопки класів збоку приходять окремим ігровим аддоном
+local function Raid()
+    for g = 1, 8 do
+        local f = _G["RaidGroup" .. g]
+        if f and not f.amdirSkin then
+            f.amdirSkin = true
+            Bare(f)
+            for i = 1, 5 do
+                local b = _G["RaidGroup" .. g .. "Slot" .. i]
+                local bg = A.Fill(b, "BACKGROUND", C.black, 0.35)
+                bg:SetPoint("TOPLEFT", 1, -1); bg:SetPoint("BOTTOMRIGHT", -1, 1)
+                local h = b:GetHighlightTexture()
+                if h then h:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.2); h:SetTexCoord(0, 1, 0, 1); h:ClearAllPoints(); h:SetAllPoints(bg) end
+            end
+        end
+    end
+    for i = 1, 40 do
+        local b = _G["RaidGroupButton" .. i]
+        if b and not b.amdirSkin then
+            b.amdirSkin = true
+            for _, get in ipairs({ "GetNormalTexture", "GetHighlightTexture" }) do
+                local t, on = b[get](b), get == "GetHighlightTexture"
+                if t then
+                    if on then t:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.2) else t:SetTexture(C.raised[1], C.raised[2], C.raised[3], 1) end
+                    t:SetTexCoord(0, 1, 0, 1); t:ClearAllPoints(); t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", -1, 1)
+                end
+            end
+        end
+    end
+    for i = 1, 13 do
+        local b, icon = _G["RaidClassButton" .. i], _G["RaidClassButton" .. i .. "IconTexture"]
+        if b and not b.amdirSkin then
+            b.amdirSkin = true
+            for _, t in ipairs({ b:GetRegions() }) do if t:IsObjectType("Texture") and t ~= icon and t ~= b:GetHighlightTexture() then Clear(t) end end
+            A.Edge(b, C.line, 1, 0, "OVERLAY")
+        end
+    end
+end
+A:On("ADDON_LOADED", function(_, name) if name == "Blizzard_RaidUI" and FriendsFrame.amdirSocial then Raid() end end)
+A.SkinRaid = function() if IsAddOnLoaded("Blizzard_RaidUI") then Raid() end end
