@@ -362,7 +362,7 @@ local function Spaces(f)
     f.bagIcon:SetAlpha(0)
     f:SetBackdrop({ bgFile = A.WHITE })
     A.SkinTree(f, Mine)
-    local small = A.Sheet(f, f, 6, -2, 0, 2, C.ink, 0.95)
+    local small = A.Sheet(f, f, 6, -2, 0, 14, C.ink, 0.95)
     f.title:SetFont(A.TITLE, 17); f.title:SetTextColor(unpack(C.brass))
     f.miniSelect.label:SetFont(A.TITLE, 13)
     f.separator:SetTexture(unpack(C.line)); f.divider:SetTexture(unpack(C.line))
@@ -370,6 +370,17 @@ local function Spaces(f)
         local compact = f.styledCompact
         for i = 1, 2 do
             if compact then small[i]:Show(); f.amdirSheet[i]:Hide() else small[i]:Hide(); f.amdirSheet[i]:Show() end
+        end
+        -- Портрета сумки в нас нема, тож назва й пошук стоять рівно над комірками
+        local close, pick = AmdirSpacesCloseButton, f.miniSelect
+        close:ClearAllPoints()
+        if compact then
+            close:SetPoint("TOPRIGHT", -5, 2)
+            pick:ClearAllPoints(); pick:SetPoint("TOPLEFT", 15, -7); pick:SetWidth(124)
+            pick.label:SetJustifyH("LEFT")
+            f.search:ClearAllPoints(); f.search:SetPoint("TOPLEFT", 17, -28); f.search:SetWidth(163)
+        else
+            close:SetPoint("TOPRIGHT", 0, -1)
         end
         A.SkinTree(f, Mine)
         for _, grid in ipairs({ f.top, f.bottom }) do for _, b in ipairs(grid.cells) do Cell(b) end end
