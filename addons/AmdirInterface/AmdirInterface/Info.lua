@@ -31,6 +31,7 @@ function A.MainMenu(owner)
     if A.FoldMeter then items[#items + 1] = { A.db.meter.folded and "Розгорнути лічильник" or "Згорнути лічильник", function() A.FoldMeter(not A.db.meter.folded) end } end
     if AmdirTaunt then items[#items + 1] = { "Перехоплення агро", AmdirTaunt.Toggle } end
     if AmdirPally and AmdirPally.db then items[#items + 1] = { "PallyPower", function() AmdirPally.Toggle("plan") end } end
+    if AmdirRaids and AmdirRaids.db then items[#items + 1] = { "Рейди гільдії", function() AmdirRaids.Toggle() end } end
     items[#items + 1] = { "Меню чату", function() A.ChatMenu(owner) end }
     items[#items + 1] = { "Усі налаштування", function() A:ToggleOptions() end }
     A.Menu(owner, "Amdir Interface", items)
