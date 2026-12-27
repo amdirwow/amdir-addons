@@ -34,8 +34,11 @@ end
 local STANCE = {}
 for _, id in ipairs({ 25780, 48263, 5487, 9634 }) do local n = GetSpellInfo(id); if n then STANCE[n] = true end end
 local function Tank(u)
-    if UnitGroupRolesAssigned and UnitGroupRolesAssigned(u) == true then return true end
-    if GetPartyAssignment("MAINTANK", u) then return true end
+    -- про роль гра відповідає лише за справжньою назвою учасника: на "raid2targettarget" пише в чат, що такого в групі нема
+    local m
+    for _, v in ipairs(units) do if UnitIsUnit(v, u) then m = v break end end
+    if m and UnitGroupRolesAssigned and UnitGroupRolesAssigned(m) == true then return true end
+    if m and GetPartyAssignment("MAINTANK", m) then return true end
     for i = 1, 40 do
         local n = UnitBuff(u, i)
         if not n then return false end
