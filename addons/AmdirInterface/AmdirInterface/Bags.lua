@@ -50,7 +50,7 @@ local function Update()
     end
     for _, b in ipairs(cells) do if b:IsShown() then Paint(b) end end
     frame.space:SetText((free < 4 and "|cfff26657" or "|cffede8d9") .. free .. "|r / " .. total)
-    frame.money:SetText(A.Money(GetMoney()))
+    frame.money:SetText(A.Money(GetMoney(), true))
     local text = ""
     for i = 1, 3 do
         local name, count, _, icon = GetBackpackCurrencyInfo(i)

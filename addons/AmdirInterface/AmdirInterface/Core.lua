@@ -58,12 +58,15 @@ function A.ClassColor(class)
 end
 function A.Hex(r, g, b) return ("|cff%02x%02x%02x"):format(r * 255, g * 255, b * 255) end
 
-function A.Money(v)
+local function Coin(n, kind) return n .. "|TInterface\\MoneyFrame\\UI-" .. kind .. "Icon:0:0:2:0|t" end
+-- all - ще й мідь, коли є золото
+function A.Money(v, all)
     local g, s, c = math.floor(v / 10000), math.floor(v / 100) % 100, v % 100
-    if g > 0 then return BreakUpLargeNumbers and BreakUpLargeNumbers(g) .. "|cffffd700з|r" or g .. "|cffffd700з|r " .. s .. "|cffc7c7cfс|r" end
-    if s > 0 then return s .. "|cffc7c7cfс|r " .. c .. "|cffeda55fм|r" end
-    return c .. "|cffeda55fм|r"
+    if g > 0 then return Coin(g, "Gold") .. " " .. Coin(s, "Silver") .. (all and " " .. Coin(c, "Copper") or "") end
+    if s > 0 then return Coin(s, "Silver") .. " " .. Coin(c, "Copper") end
+    return Coin(c, "Copper")
 end
+function A.Gold(v) return Coin(math.floor(v / 10000), "Gold") end
 
 ---------------------------------------------------------------------------------------------------
 -- Цеглинки

@@ -91,7 +91,7 @@ A:Module("info", {
 
         Cell(0.19, function()
             local v = GetMoney()
-            return v >= 10000 and math.floor(v / 10000) .. "|cffffd700 з|r" or A.Money(v)
+            return v >= 10000 and A.Gold(v) or A.Money(v)
         end, function(t)
             t:AddLine("Золото", 1, 1, 1)
             local diff = GetMoney() - (start or GetMoney())
