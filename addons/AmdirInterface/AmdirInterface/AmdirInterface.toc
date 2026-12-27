@@ -2,7 +2,7 @@
 ## Title: Amdir Interface
 ## Notes: Цілісний інтерфейс: рамки, панелі дій, мінікарта, чат, сумка, підказки, імена над головами. Налаштування: /ai
 ## Author: Amdir
-## Version: 1.10.11
+## Version: 1.10.12
 ## SavedVariables: AmdirInterfaceDB, AmdirInterfaceProfiles
 ## SavedVariablesPerCharacter: AmdirInterfaceCharDB
 ## OptionalDeps: ElvUI, Bartender4, Dominos, OmniCC, Bagnon, Chatter, ChatBar, TipTac, TidyPlates, SexyMap, Quartz, ShadowedUnitFrames, XPerl, HealBot, AmdirSpaces, WorldBid, Skada, BTCollector
@@ -37,6 +37,7 @@ Nameplates.lua
 Windows.lua
 Paper.lua
 Skins.lua
+Social.lua
 MeterTabs.lua
 MeterCopy.lua
 Meter.lua

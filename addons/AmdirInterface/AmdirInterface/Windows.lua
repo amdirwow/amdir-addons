@@ -78,6 +78,7 @@ A:Module("windows", {
             p:HookScript("OnShow", function(self) self:SetBackdrop(nil) end)
         end
         A.SkinOptions()
+        A.SkinSocial()
         if db.paper then A.DarkPaper() end
         if not db.shade then return end
         local function All(list) for _, name in ipairs(list) do

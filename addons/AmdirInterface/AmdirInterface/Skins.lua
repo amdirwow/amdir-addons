@@ -46,6 +46,8 @@ local function Check(b)
     fill:SetPoint("CENTER"); fill:SetWidth(14); fill:SetHeight(14)
     local on = b:GetCheckedTexture()
     if on then on:SetTexture(C.brass[1], C.brass[2], C.brass[3], 1); on:ClearAllPoints(); on:SetPoint("CENTER"); on:SetWidth(8); on:SetHeight(8) end
+    local off = b.GetDisabledCheckedTexture and b:GetDisabledCheckedTexture()
+    if off then off:SetTexture(C.mute[1], C.mute[2], C.mute[3], 0.7); off:ClearAllPoints(); off:SetPoint("CENTER"); off:SetWidth(8); off:SetHeight(8) end
 end
 
 local function Field(e)
@@ -191,6 +193,8 @@ end
 local function Lists()
     for i = 1, UIDROPDOWNMENU_MAXLEVELS do Popup(_G["DropDownList" .. i .. "Backdrop"]); Popup(_G["DropDownList" .. i .. "MenuBackdrop"]) end
 end
+
+A.SkinKit = { Window = Window, Inside = Inside }
 
 local LATER = {
     Blizzard_BindingUI = function()
