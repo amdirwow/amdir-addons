@@ -302,7 +302,8 @@ local function LayoutMicro()
                 elseif name == "PVPMicroButton" then
                     icon = b:CreateTexture(nil, "ARTWORK")
                     icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. (UnitFactionGroup("player") == "Horde" and "Horde" or "Alliance"))
-                    if PVPMicroButtonTexture then PVPMicroButtonTexture:SetAlpha(0) end
+                    if PVPMicroButtonTexture then PVPMicroButtonTexture:Hide() end -- не прозорість: після кліку гра повертає її
+                    b.amdirBack:SetTexture(0.08, 0.075, 0.07) -- тло, як у решти малюнків
                 else icon = b:CreateTexture(nil, "ARTWORK"); icon:SetTexture(v[2]) end
                 b.amdirIcon = icon
                 local rim = CreateFrame("Frame", nil, b)
