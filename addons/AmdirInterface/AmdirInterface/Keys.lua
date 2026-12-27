@@ -14,12 +14,13 @@ local function Tip()
 end
 local function Press(key)
     if not target or InCombatLockdown() then return end
-    if key == "ESCAPE" then
+    if key == "ESCAPE" then A:ToggleKeys() return end
+    if key == "DELETE" then
         for _, k in ipairs({ GetBindingKey(target.command) }) do SetBinding(k) end
         Tip()
         return
     end
-    if key ~= "ESCAPE" and GetBindingAction((IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key) == "AMDIRINTERFACE_KEYS" then A:ToggleKeys() return end
+    if GetBindingAction((IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key) == "AMDIRINTERFACE_KEYS" then A:ToggleKeys() return end
     if key:find("SHIFT") or key:find("CTRL") or key:find("ALT") or key == "UNKNOWN" or key == "PRINTSCREEN" or key == "LeftButton" or key == "RightButton" then return end
     key = MOUSE[key] or key:gsub("^Button(%d+)$", "BUTTON%1")
     key = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
@@ -27,17 +28,40 @@ local function Press(key)
     Tip()
 end
 
+-- Набір клавіш: 1 - спільний для акаунта, 2 - лише цього персонажа. Клавіша тримається місця на панелі, а не закляття.
+local function Use(set)
+    if InCombatLockdown() then return end
+    SaveBindings(GetCurrentBindingSet()) -- щойно призначене не губимо
+    LoadBindings(set)
+    SaveBindings(set)
+    if panel then panel.own:Draw() end
+end
+StaticPopupDialogs.AMDIRINTERFACE_KEYS_SHARED = {
+    text = "Повернути спільні клавіші? Окремі клавіші цього персонажа зітруться.", button1 = YES, button2 = NO,
+    timeout = 0, whileDead = 1, hideOnEscape = 1, OnAccept = function() Use(1) end, OnCancel = function() if panel then panel.own:Draw() end end,
+}
+
 local function Create()
     panel = CreateFrame("Frame", "AmdirInterfaceKeys", UIParent)
     panel:SetFrameStrata("FULLSCREEN_DIALOG")
-    panel:SetWidth(470); panel:SetHeight(82)
+    panel:SetWidth(470); panel:SetHeight(118)
     panel:SetPoint("TOP", 0, -120)
     A.Panel(panel, 0.97)
     local t = A.Text(panel, 13, C.text, "CENTER")
     t:SetPoint("TOP", 0, -10); t:SetWidth(446)
-    t:SetText("Наведи мишку на кнопку панелі й натисни клавішу. Shift, Ctrl, Alt, коліщатко й бокові кнопки мишки теж працюють. Esc над кнопкою стирає її клавіші.")
+    t:SetText("Наведи мишку на кнопку панелі й натисни клавішу. Shift, Ctrl, Alt, коліщатко й бокові кнопки мишки теж працюють. Delete стирає клавіші кнопки, Esc зберігає й закриває.")
     A.Button(panel, 150, 24, "Зберегти", function() SaveBindings(GetCurrentBindingSet()); A:Keys(false) end):Kind("gold"):SetPoint("BOTTOMLEFT", 80, 8)
     A.Button(panel, 150, 24, "Не зберігати", function() LoadBindings(GetCurrentBindingSet()); A:Keys(false) end):SetPoint("BOTTOMRIGHT", -80, 8)
+
+    panel.own = A.Switch(panel, 310, "Окремі клавіші для цього персонажа", function() return GetCurrentBindingSet() == 2 end, function(on)
+        if on then Use(2) else StaticPopup_Show("AMDIRINTERFACE_KEYS_SHARED") end
+    end, "Вимкнено - клавіші однакові на всіх персонажах, і зміна на одному міняє всіх. Увімкнеш - цей персонаж бере копію й далі має свої.")
+    panel.own:SetPoint("TOPLEFT", 80, -52)
+    local done = CreateFrame("Button", "AmdirInterfaceKeysDone", panel)
+    done:SetScript("OnClick", function() A:ToggleKeys() end)
+    panel:SetScript("OnShow", function() panel.own:Draw(); SetOverrideBindingClick(panel, true, "ESCAPE", "AmdirInterfaceKeysDone") end)
+    panel:SetScript("OnHide", function() if not InCombatLockdown() then ClearOverrideBindings(panel) end end)
+    panel:Hide()
 
     catcher = CreateFrame("Button", nil, panel)
     catcher:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -90,11 +114,11 @@ local function Totems()
     end
     local x = 0
     for _, b in ipairs(calls.list) do
-        if IsSpellKnown(b.spell) then b:ClearAllPoints(); b:SetPoint("TOPLEFT", 200 + x, -56); b:Show(); x = x + 34 else b:Hide() end
+        if IsSpellKnown(b.spell) then b:ClearAllPoints(); b:SetPoint("TOPLEFT", 200 + x, -86); b:Show(); x = x + 34 else b:Hide() end
     end
-    calls.text:SetPoint("TOPLEFT", 80, -63)
+    calls.text:SetPoint("TOPLEFT", 80, -93)
     if x > 0 then calls.text:Show() else calls.text:Hide() end
-    panel:SetHeight(x > 0 and 130 or 82)
+    panel:SetHeight(x > 0 and 160 or 118)
 end
 -- Панелі додаються й міняють кількість кнопок на ходу, тому дивимось щоразу.
 local function Watch()
