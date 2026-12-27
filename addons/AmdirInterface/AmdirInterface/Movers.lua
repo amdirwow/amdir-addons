@@ -173,6 +173,15 @@ local function FreeSpot(m)
     end end
     return bx, by
 end
+-- Профіль розставляли персонажем, у якого цього елемента немає: не кладемо його поверх чужих кнопок.
+function A.Settle(m)
+    if not A.db.hold or A.db.pos[m.key] or InCombatLockdown() then return end
+    local x, y = FreeSpot(m)
+    if not x then return end
+    m:ClearAllPoints()
+    m:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    Save(m)
+end
 -- Більше чи менше панелей. Коли елементи вже стоять по-своєму, нова стає на вільне місце й нікого не зсуває.
 function A.SetBarCount(n)
     local old, new = A.BarCount(), {}
@@ -389,7 +398,7 @@ local SIZE = {
     chat = function(_, w, h) local d = A.db.chat; local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420)); return Both(a, b) end,
     meter = function(_, w, h)
         local d = A.db.meter
-        local a, b = Put(d, "w", Clamp(w, 200, 640)), Put(d, "h", Clamp(h, 80, 420))
+        local a, b = Put(d, "w", Clamp(w, 200, 1200)), Put(d, "h", Clamp(h, 80, 1000))
         if a or b then A.db.hold.old = nil end
         return Both(a, b)
     end,

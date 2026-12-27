@@ -164,8 +164,8 @@ function A.MeterTabs(win, m)
         local h = Cell()
         h.text:Hide(); h.mark:Hide(); h.pic:SetTexture("Interface\\Buttons\\UI-RotationLeft-Button-Up"); h.pic:SetTexCoord(0.2, 0.8, 0.2, 0.8)
         f.home = h
-        h:SetScript("OnClick", function() GameTooltip:Hide(); A.LooseMeter(false) end)
-        h:SetScript("OnEnter", function(self) self.over = true; f.Paint(); A.Tip(self, "На місце", "Вікно стане туди, звідки його забрали, такого ж розміру, як було.") end)
+        h:SetScript("OnClick", function() GameTooltip:Hide(); A.MeterHome() end)
+        h:SetScript("OnEnter", function(self) self.over = true; f.Paint(); A.Tip(self, "На місце", "Вікно стане на типове місце, такого розміру, як було до перетягування.") end)
         if A.MeterDrag then
             f:EnableMouse(true)
             for _, b in ipairs(f.cells) do A.MeterDrag(b, "TOP") end
@@ -200,7 +200,7 @@ function A.MeterTabs(win, m)
     f.bg:SetAlpha(a); f.shadow:SetAlpha(a); f:SetEdge(C.line, db.back > 0 and 1 or 0)
 
     -- ширина за написом: повні слова, далі скорочені, а як і так тісно - іконки
-    local extra = 18 + (db.loose and A.LooseMeter and 18 or 0)
+    local extra = 18 + (A.MeterMoved and A.MeterMoved() and 18 or 0)
     local list, room = {}, m - 4 - 54 - 18 - extra
     for _, b in ipairs(f.cells) do if db["tab_" .. b.tab.id] and Mode(b.tab.mode) then list[#list + 1] = b else b:Hide() end end
     local function Total(short)
@@ -222,7 +222,7 @@ function A.MeterTabs(win, m)
     f.fold:SetWidth(18); f.fold:ClearAllPoints(); f.fold:SetPoint("RIGHT", -2, 0)
     f.copy:SetWidth(18); f.copy:ClearAllPoints(); f.copy:SetPoint("RIGHT", -20, 0)
     f.home:SetWidth(18); f.home:ClearAllPoints(); f.home:SetPoint("RIGHT", -38, 0)
-    if db.loose and A.LooseMeter then f.home:Show() else f.home:Hide() end
+    if A.MeterMoved and A.MeterMoved() then f.home:Show() else f.home:Hide() end
     f:Show(); f.Paint()
     -- нове вікно Skada відкриває списком режимів: одразу показуємо першу вкладку
     if not win.amdirSeen then

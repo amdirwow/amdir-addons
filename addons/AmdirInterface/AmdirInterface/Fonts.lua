@@ -9,7 +9,7 @@ A.FONTS = {
     { "game", "Ігровий", GAME },
 }
 for id, name in ("fira=Fira Condensed,philosopher=Philosopher,firasans=Fira Sans,ptsansnarrow=PT Sans Narrow,ptserif=PT Serif,arsenalr=Arsenal,arsenal=Arsenal Bold,robotocondensed=Roboto Condensed,ubuntucondensed=Ubuntu Condensed,opensans=Open Sans,nunito=Nunito,manrope=Manrope,"
-    .. "rubik=Rubik,sofiasanscondensed=Sofia Condensed,cuprum=Cuprum,oswald=Oswald,exo2=Exo 2,play=Play,jura=Jura,comfortaa=Comfortaa,montserratalternates=Montserrat Alt,balsamiqsans=Balsamiq,bitter=Bitter,russoone=Russo One,prostoone=Prosto One,"
+    .. "rubik=Rubik,sofiasanscondensed=Sofia Condensed,cuprum=Cuprum,oswald=Oswald,exo2=Exo 2,play=Play,jura=Jura,comfortaa=Comfortaa,montserratalternates=Montserrat Alt,balsamiqsans=Balsamiq,bitter=Bitter,prostoone=Prosto One,"
     .. "kellyslab=Kelly Slab,forum=Forum,yesevaone=Yeseva One,kurale=Kurale,oldstandardtt=Old Standard,playfairdisplaysc=Playfair SC,vollkornsc=Vollkorn SC,cormorantsc=Cormorant SC,alegreyasc=Alegreya SC,underdog=Underdog,"
     .. "ruslandisplay=Ruslan Display,lobster=Lobster,marckscript=Marck Script"):gmatch("([^=,]+)=([^,]+)") do
     A.FONTS[#A.FONTS + 1] = { id, name, PATH .. "Fonts\\" .. id .. ".ttf" }

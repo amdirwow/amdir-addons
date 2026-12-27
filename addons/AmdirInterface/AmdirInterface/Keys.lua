@@ -52,20 +52,57 @@ local function Create()
     catcher:SetScript("OnLeave", function(self) self:Hide(); target = nil; GameTooltip:Hide() end)
     catcher:Hide()
 end
+local function Aim(f, command, name)
+    if not panel or not panel:IsShown() then return end
+    target = { command = command, name = name }
+    catcher:ClearAllPoints()
+    catcher:SetAllPoints(f)
+    catcher:Show()
+    Tip()
+end
+-- Тотеми шамана: у гри для них свої команди. На панелі видно лише одну сторінку, тому всі заклики показуємо ще й у нашому вікні.
+local calls
+local function Totems()
+    if A.CLASS ~= "SHAMAN" or not MultiCastSummonSpellButton or not TOTEM_MULTI_CAST_SUMMON_SPELLS then return end
+    if not calls then
+        for i = 1, 12 do
+            local b = _G["MultiCastActionButton" .. i]
+            if b then b:HookScript("OnEnter", function(self) Aim(self, "MULTICASTACTIONBUTTON" .. i, "Тотем " .. i) end) end
+        end
+        MultiCastSummonSpellButton:HookScript("OnEnter", function(self) Aim(self, "MULTICASTSUMMONBUTTON" .. self:GetID(), self.spellId and GetSpellInfo(self.spellId) or "Набір тотемів") end)
+        MultiCastRecallSpellButton:HookScript("OnEnter", function(self) Aim(self, "MULTICASTRECALLBUTTON1", self.spellId and GetSpellInfo(self.spellId) or "Відкликати тотеми") end)
+        calls = { list = {} }
+        calls.text = A.Text(panel, 12, C.mute)
+        calls.text:SetText("Набори тотемів:")
+        for i = 1, 4 do
+            local spell = TOTEM_MULTI_CAST_SUMMON_SPELLS[i] or i == 4 and TOTEM_MULTI_CAST_RECALL_SPELLS and TOTEM_MULTI_CAST_RECALL_SPELLS[1]
+            if spell then
+                local name, _, icon = GetSpellInfo(spell)
+                local b = CreateFrame("Button", nil, panel)
+                b:SetWidth(28); b:SetHeight(28)
+                b.spell = spell
+                local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetTexture(icon); A.Crop(t)
+                A.Edge(b)
+                b:SetScript("OnEnter", function(self) Aim(self, i == 4 and "MULTICASTRECALLBUTTON1" or "MULTICASTSUMMONBUTTON" .. i, name) end)
+                calls.list[#calls.list + 1] = b
+            end
+        end
+    end
+    local x = 0
+    for _, b in ipairs(calls.list) do
+        if IsSpellKnown(b.spell) then b:ClearAllPoints(); b:SetPoint("TOPLEFT", 200 + x, -56); b:Show(); x = x + 34 else b:Hide() end
+    end
+    calls.text:SetPoint("TOPLEFT", 80, -63)
+    if x > 0 then calls.text:Show() else calls.text:Hide() end
+    panel:SetHeight(x > 0 and 130 or 82)
+end
 -- Панелі додаються й міняють кількість кнопок на ходу, тому дивимось щоразу.
 local function Watch()
     for _, bar in ipairs(A.bars) do
         for i, b in ipairs(bar.all) do if not b.amdirKeys then
             b.amdirKeys = true
             local command, name = A.Command(bar, i), "Кнопка " .. i
-            b:HookScript("OnEnter", function(self)
-                if not panel:IsShown() then return end
-                target = { command = command, name = name }
-                catcher:ClearAllPoints()
-                catcher:SetAllPoints(self)
-                catcher:Show()
-                Tip()
-            end)
+            b:HookScript("OnEnter", function(self) Aim(self, command, name) end)
         end end
     end
 end
@@ -73,7 +110,7 @@ end
 function A:Keys(on)
     if #self.bars == 0 then self.Print("панелями зараз керує інший аддон, клавіші призначай там.") return end
     if on and InCombatLockdown() then self.Print("у бою клавіші не змінюються.") return end
-    if on then if not panel then Create() end Watch() end
+    if on then if not panel then Create() end Watch(); Totems() end
     if panel then if on then panel:Show() else catcher:Hide(); panel:Hide() end end
 end
 -- Клавіша з меню "Призначення клавіш": перше натискання відкриває, друге зберігає й закриває.

@@ -146,9 +146,9 @@ function A.MeterMenu(win, level, value)
     local i = UIDropDownMenu_CreateInfo()
     i.text, i.notCheckable, i.hasArrow, i.value, i.func = "Копіювати звіт", 1, 1, "amdircopy", function() CloseDropDownMenus(); A.CopyMeter(win) end
     UIDropDownMenu_AddButton(i, level)
-    if A.LooseMeter then
+    if A.MeterMoved and A.MeterMoved() then
         i = UIDropDownMenu_CreateInfo()
-        i.text, i.notCheckable, i.func = A.db.meter.loose and "Повернути вікно на місце" or "Відкріпити вікно", 1, function() A.LooseMeter(not A.db.meter.loose) end
+        i.text, i.notCheckable, i.func = "Повернути вікно на місце", 1, A.MeterHome
         UIDropDownMenu_AddButton(i, level)
     end
 end

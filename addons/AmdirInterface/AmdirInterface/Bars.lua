@@ -444,6 +444,7 @@ A:Module("bars", {
             MultiCastActionBarFrame:ClearAllPoints()
             MultiCastActionBarFrame:SetPoint("BOTTOMLEFT", m)
             A.Totems()
+            A.After("totemspot", 1, function() A.Settle(m) end)
         end
         -- Контроль над чужою істотою
         PossessBarFrame:SetParent(UIParent)
@@ -465,6 +466,12 @@ A:Module("bars", {
         end)
         hooksecurefunc("ActionButton_UpdateHotkeys", function(b)
             local hotkey, prefix, i = _G[b:GetName() .. "HotKey"], b:GetName():match("^(.-Button)(%d+)$")
+            if prefix and prefix:find("^MultiCast") or b == MultiCastSummonSpellButton or b == MultiCastRecallSpellButton then
+                local key = b.buttonType and GetBindingKey(b.buttonType .. (b.buttonIndex or b:GetID()))
+                hotkey:SetFont(A.TEXT, 11, "OUTLINE"); hotkey:SetText(A.ShortKey(key)); hotkey:SetAlpha(db.keys and 1 or 0)
+                if key then hotkey:Show() else hotkey:Hide() end
+                return
+            end
             if not b.amdirSkin or not prefix then return end
             local key = GetBindingKey(A.Command({ prefix = prefix }, i))
             hotkey:ClearAllPoints()

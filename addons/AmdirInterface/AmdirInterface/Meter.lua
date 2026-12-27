@@ -21,8 +21,8 @@ A:Module("meter", {
         { key = "tabs", type = "switch", text = "Вкладки над вікном", default = true, reload = true, tip = "Шкода, лікування, бос, смерті й решта в одному вікні. Наведи на вкладку - побачиш перші рядки, не перемикаючи." },
         { key = "same", type = "switch", text = "Розмір як у чату", default = true, reload = true },
         { key = "pair", type = "switch", text = "Друге вікно поруч", default = false, reload = true, tip = "Якщо в лічильнику є друге вікно, обидва поділять місце навпіл. Створити його можна в меню лічильника." },
-        { key = "w", type = "slider", text = "Ширина", min = 200, max = 640, step = 10, default = 340, reload = true },
-        { key = "h", type = "slider", text = "Висота", min = 80, max = 420, step = 10, default = 140, reload = true },
+        { key = "w", type = "slider", text = "Ширина", min = 200, max = 1200, step = 10, default = 340, reload = true },
+        { key = "h", type = "slider", text = "Висота", min = 80, max = 1000, step = 10, default = 140, reload = true },
         { key = "row", type = "slider", text = "Висота рядка", min = 12, max = 28, step = 1, default = 17, apply = "RefreshMeter" },
         { key = "font", type = "slider", text = "Розмір шрифту", min = 9, max = 18, step = 1, default = 12, apply = "RefreshMeter" },
         { key = "back", type = "slider", text = "Тло, %", min = 0, max = 100, step = 5, default = 70, apply = "RefreshMeter" },
@@ -43,53 +43,108 @@ A:Module("meter", {
         local m
         if db.place then
             local r = A.plan.meter
+            local l = db.loose
+            if l then -- до 1.10.3 відтягнуте вікно жило окремо від свого тримача
+                A.Hold()
+                local hold = A.db.hold
+                hold.at.meter = A.db.pos.meter or hold.at.meter
+                db.home = { w = r.w, h = r.h, old = hold.old }
+                hold.old, db.loose = nil, nil
+                db.same, db.w, db.h = false, math.floor(l.w + 0.5), math.floor(l.h + 0.5)
+                A.db.pos.meter = { "BOTTOMLEFT", l.x, l.y }
+                r.w, r.h = db.w, db.h
+            end
             m = A:Mover("meter", "Skada", r.w, r.h, "BOTTOMRIGHT", -6, 30)
             A.meterMover = m
         end
 
-        -- Вільне вікно: заголовок рухає, рядок вкладок, краї й кути розтягують. Тримач m лишається на місці, тож сусіди не рухаються.
-        local free
+        -- Заголовок рухає, рядок вкладок, краї й кути розтягують - той самий тримач, що і в режимі редагування. Сусідів фіксує A.Hold.
+        -- Рахуємо від мишки самі: ігрове StartSizing на найменшому розмірі починає возити вікно по екрану.
         if m then
-            free = CreateFrame("Frame", "AmdirInterfaceMeterFree", UIParent)
-            free:SetMovable(true); free:SetResizable(true); free:SetClampedToScreen(true)
-            free:SetMinResize(200, 80); free:SetMaxResize(1200, 1000)
-            local function Stand()
-                local l = db.loose
-                free:ClearAllPoints()
-                free:SetWidth(l.w); free:SetHeight(l.h)
-                free:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l.x, l.y)
-            end
-            function A.LooseMeter(on)
-                if on and not db.loose then db.loose = { x = m:GetLeft(), y = m:GetBottom(), w = m:GetWidth(), h = m:GetHeight() } elseif not on then db.loose = nil end
-                if on then Stand() end
+            local LOW_W, LOW_H, drag = 200, 80, nil
+            local driver = CreateFrame("Frame", nil, UIParent)
+            driver:Hide()
+            local function Clamp(v, low, high) return math.max(low, math.min(high, v)) end
+            local function Past(v) return v > 8 and v - 8 or v < -8 and v + 8 or 0 end
+            local function Strip() return db.tabs and A.TABS_H or 22 end
+            function A.MeterMoved() return A.db.pos.meter and true or false end
+            local function Apply()
+                if InCombatLockdown() then m:SetWidth(db.w); m:SetHeight(db.h); A:PlaceMover(m) else A.Relayout() end
                 A.RefreshMeter()
             end
-            if db.loose then Stand() end
-            local busy
+            function A.MeterHome()
+                local home, hold = db.home, A.db.hold
+                A.db.pos.meter, db.home = nil, nil
+                if hold and not home then hold.at.meter = nil end
+                if home then db.w, db.h = home.w, home.h; if hold then hold.old = home.old end end
+                Apply()
+            end
+            local function Move()
+                local d, k, x, y = drag, UIParent:GetEffectiveScale(), GetCursorPosition()
+                x, y = x / k - d.x, y / k - d.y
+                if x == d.dx and y == d.dy then return end
+                d.dx, d.dy = x, y
+                if not d.moved then d.moved = true; A.Hold() end
+                if d.soft == "x" then x = Past(x) elseif d.soft == "y" then y = Past(y) end
+                local l, b, w, h, W, H = d.l, d.b, d.w, d.h, UIParent:GetWidth(), UIParent:GetHeight()
+                local side = d.side
+                if not side then
+                    l = Clamp(l + x, 0, W - w)
+                    if db.folded then
+                        local up = db.foldtop and h - Strip() or 0
+                        b = Clamp(b + up + y, 0, H - Strip()) - up
+                    else b = Clamp(b + y, 0, H - h) end
+                else
+                    local right, top = l + w, b + h
+                    if side:find("LEFT") then w = Clamp(w - x, LOW_W, math.max(LOW_W, right)); l = right - w elseif side:find("RIGHT") then w = Clamp(w + x, LOW_W, math.max(LOW_W, W - l)) end
+                    if side:find("BOTTOM") then h = Clamp(h - y, LOW_H, math.max(LOW_H, top)); b = top - h elseif side:find("TOP") then h = Clamp(h + y, LOW_H, math.max(LOW_H, H - b)) end
+                end
+                m:ClearAllPoints()
+                m:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
+                if side then m:SetWidth(w); m:SetHeight(h); A.RefreshMeter() end
+            end
             local function Stop()
-                if not busy then return end
-                busy = nil
-                free:StopMovingOrSizing(); free:SetUserPlaced(false)
-                if db.loose then db.loose = { x = free:GetLeft(), y = free:GetBottom(), w = free:GetWidth(), h = free:GetHeight() }; Stand() end
-                A.RefreshMeter()
+                if not drag then return end
+                Move() -- останній відрізок між кадрами
+                local d = drag
+                drag = nil
+                driver:Hide()
+                if not d.moved then return end
+                if not A.db.pos.meter then db.home = { w = d.w, h = d.h, old = d.side and A.db.hold.old or nil } end
+                if d.side then
+                    db.same, db.w, db.h = false, math.floor(m:GetWidth() + 0.5), math.floor(m:GetHeight() + 0.5)
+                    A.db.hold.old = nil
+                    m:SetWidth(db.w); m:SetHeight(db.h)
+                elseif db.folded then
+                    -- рядок лишається там, де його відпустили, а вікно розгорнеться туди, де є місце
+                    local at = db.foldtop and m:GetTop() - Strip() or m:GetBottom()
+                    db.foldtop = at + Strip() / 2 > UIParent:GetHeight() / 2
+                    m:ClearAllPoints()
+                    m:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", m:GetLeft(), db.foldtop and at + Strip() - m:GetHeight() or at)
+                end
+                A.SaveMover(m)
+                Apply()
             end
+            driver:SetScript("OnUpdate", function() if IsMouseButtonDown("LeftButton") then Move() else Stop() end end)
             local function Start(side)
-                if A.unlocked then return end -- у режимі редагування рухає тримач
+                if A.unlocked or drag then return end -- у режимі редагування рухає тримач
                 if side and db.folded then return end
-                A.LooseMeter(true)
-                busy = true
+                local k, x, y = UIParent:GetEffectiveScale(), GetCursorPosition()
                 GameTooltip:Hide()
-                if side then free:StartSizing(side) else free:StartMoving() end
+                -- край міняє і ширину, і висоту, як найближчий до мишки кут; впоперек краю - після кількох точок, щоб рука не збивала рівне
+                local cx, cy = m:GetCenter()
+                local soft = (side == "TOP" or side == "BOTTOM") and "x" or (side == "LEFT" or side == "RIGHT") and "y" or nil
+                if soft == "x" then side = side .. (x / k < cx and "LEFT" or "RIGHT") elseif soft == "y" then side = (y / k < cy and "BOTTOM" or "TOP") .. side end
+                drag = { side = side, soft = soft, x = x / k, y = y / k, dx = 0, dy = 0, l = m:GetLeft(), b = m:GetBottom(), w = m:GetWidth(), h = m:GetHeight() }
+                driver:Show()
             end
-            free:SetScript("OnSizeChanged", function() if busy then A.After("meterfree", 0.03, A.RefreshMeter) end end)
             function A.MeterDrag(f, side)
                 f:RegisterForDrag("LeftButton")
                 f:SetScript("OnDragStart", function() Start(not db.folded and side or nil) end) -- згорнуте лише рухаємо
                 f:SetScript("OnDragStop", Stop)
-                f:HookScript("OnHide", Stop)
             end
             function A.MeterEdges(g, top)
-                for _, e in ipairs({ { "LEFT", "TOPLEFT", -2, "BOTTOMLEFT", -2 }, { "RIGHT", "TOPRIGHT", 2, "BOTTOMRIGHT", 2 }, { "TOP", "TOPLEFT", 0, "TOPRIGHT", 0 }, { "BOTTOM", "BOTTOMLEFT", 0, "BOTTOMRIGHT", 0 }, { "BOTTOMRIGHT" }, { "TOPRIGHT" } }) do
+                for _, e in ipairs({ { "LEFT", "TOPLEFT", -2, "BOTTOMLEFT", -2 }, { "RIGHT", "TOPRIGHT", 2, "BOTTOMRIGHT", 2 }, { "TOP", "TOPLEFT", 0, "TOPRIGHT", 0 }, { "BOTTOM", "BOTTOMLEFT", 0, "BOTTOMRIGHT", 0 }, { "BOTTOMRIGHT" }, { "TOPRIGHT" }, { "BOTTOMLEFT" }, { "TOPLEFT" } }) do
                     local side = e[1]
                     local b = CreateFrame("Button", nil, g)
                     b:SetFrameLevel(g:GetFrameLevel() + (e[2] and 20 or 22))
@@ -101,14 +156,16 @@ A:Module("meter", {
                         if side == "LEFT" or side == "RIGHT" then b:SetWidth(7) else b:SetHeight(7) end
                         t:SetAllPoints()
                     else
-                        b:SetWidth(16); b:SetHeight(16); b:SetPoint(side, g, side, 2, side == "TOPRIGHT" and top + 2 or -2)
-                        t:SetPoint(side); t:SetWidth(8); t:SetHeight(8)
+                        -- трохи назовні, щоб не закривати крайні вкладки
+                        local out, up = side:find("LEFT") and -1 or 1, side:find("TOP") and 1 or -1
+                        b:SetWidth(14); b:SetHeight(14); b:SetPoint(side, g, side, out * 6, (up > 0 and top or 0) + up * 6)
+                        t:SetPoint(side, -out * 4, -up * 4); t:SetWidth(8); t:SetHeight(8)
                     end
                     local calm = e[2] and 0 or 0.45 -- кути видно завжди: за них і тягнуть
                     t:SetAlpha(calm)
                     b:SetScript("OnEnter", function() t:SetAlpha(1) end); b:SetScript("OnLeave", function() t:SetAlpha(calm) end)
                     b:SetScript("OnMouseDown", function(_, button) if button == "LeftButton" then Start(side) end end)
-                    b:SetScript("OnMouseUp", Stop); b:SetScript("OnHide", Stop)
+                    b:SetScript("OnMouseUp", Stop)
                 end
             end
         end
@@ -166,10 +223,10 @@ A:Module("meter", {
             end
             local pair = db.pair and #Skada:GetWindows() > 1
             if m and (index == 1 or pair and index == 2) then
-                local m = db.loose and free or m
+                local moved = A.MeterMoved()
                 local w = pair and (m:GetWidth() - 3) / 2 or m:GetWidth()
                 -- відтягнуте вікно лягає поверх панелей, щоб його було видно цілком
-                if db.loose then g.amdirUnder = g.amdirUnder or g:GetFrameStrata(); if not db.folded then g:SetFrameStrata("HIGH") end
+                if moved then g.amdirUnder = g.amdirUnder or g:GetFrameStrata(); if not db.folded then g:SetFrameStrata("HIGH") end
                 elseif g.amdirUnder then g:SetFrameStrata(g.amdirUnder); g.amdirUnder = nil end
                 if not g.amdirEdges then g.amdirEdges = true; A.MeterDrag(g.button); A.MeterEdges(g, db.tabs and A.TABS_H or 0) end
                 g:SetScale(1)
@@ -196,7 +253,8 @@ A:Module("meter", {
                     if index == 1 then
                         A.MeterTabs(win, m:GetWidth())
                         local f, _, y = g.amdirTabs, m:GetCenter()
-                        local side = (y or 0) > UIParent:GetHeight() / 2 and "TOP" or "BOTTOM"
+                        if db.foldtop == nil then db.foldtop = (y or 0) > UIParent:GetHeight() / 2 end
+                        local side = db.foldtop and "TOP" or "BOTTOM"
                         f:SetParent(UIParent); f:SetFrameStrata(g.amdirAway)
                         f:ClearAllPoints(); f:SetPoint(side .. "LEFT", m); f:SetPoint(side .. "RIGHT", m)
                         if not g:IsShown() then f:Hide() end
@@ -213,7 +271,7 @@ A:Module("meter", {
         hooksecurefunc(display, "ApplySettings", function(_, win) if win then Skin(win) end end)
         function A.RefreshMeter() for _, win in ipairs(Skada:GetWindows()) do Skin(win) end end
         A.OnPlan(A.RefreshMeter)
-        if m then function A.FoldMeter(on) db.folded = on and true or false; A.RefreshMeter() end end
+        if m then function A.FoldMeter(on) db.folded, db.foldtop = on and true or false, nil; A.RefreshMeter() end end
         A.RefreshMeter()
         A.After("meter", 1, A.RefreshMeter) -- Skada домальовує вікна трохи пізніше
     end,
