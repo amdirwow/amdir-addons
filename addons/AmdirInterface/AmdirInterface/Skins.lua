@@ -199,10 +199,97 @@ local LATER = {
         Inside(KeyBindingFrame, true)
     end,
     Blizzard_MacroUI = function()
-        Window(MacroFrame, 12, -12, -32, 72)
-        Inside(MacroFrame, true)
-        for _, name in ipairs({ "MacroFrameTab1", "MacroFrameTab2" }) do Tab(_G[name]) end
-        if MacroPopupFrame then Window(MacroPopupFrame, 6, -6, -8, 8); Inside(MacroPopupFrame, true) end
+        local f = MacroFrame
+        for _, r in ipairs({ f:GetRegions() }) do
+            if r:IsObjectType("FontString") and not r:GetName() then r:SetFont(A.TITLE, 16); r:SetTextColor(unpack(C.brass)); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 24, -20) end
+        end
+        Window(f, 12, -12, -32, 72)
+        A.SkinScroll("MacroButtonScrollFrame"); A.SkinScroll("MacroFrameScrollFrame")
+        MacroFrameTextBackground:SetBackdrop(nil)
+        MacroFrameText.amdirSkin = true
+        Inside(f, true)
+
+        -- вкладки: однакові прямокутники, вибрана - латунна
+        local tabs = { MacroFrameTab1, MacroFrameTab2 }
+        for i, b in ipairs(tabs) do
+            A.Strip(b)
+            b.amdirSkin = true
+            b.fill = A.Fill(b, "BACKGROUND", C.raised); b.fill:SetAllPoints()
+            A.Edge(b)
+            b:ClearAllPoints()
+            if i == 1 then b:SetPoint("TOPLEFT", f, 24, -46) else b:SetPoint("LEFT", tabs[1], "RIGHT", 6, 0) end
+            local t = _G[b:GetName() .. "Text"]
+            t:ClearAllPoints(); t:SetPoint("CENTER")
+            b:HookScript("OnEnter", function() b:SetEdge(C.brass) end)
+            b:HookScript("OnLeave", function() b:Paint() end)
+            function b:Paint()
+                local on = PanelTemplates_GetSelectedTab(f) == i
+                self:SetWidth(154); self:SetHeight(24); t:SetWidth(146); t:SetHeight(14)
+                self.fill:SetTexture(on and 0.26 or C.raised[1], on and 0.21 or C.raised[2], on and 0.11 or C.raised[3], 1)
+                self:SetEdge(on and C.brass or C.line)
+            end
+        end
+        local function Tabs() for _, b in ipairs(tabs) do b:Paint() end end
+        hooksecurefunc("PanelTemplates_UpdateTabs", function(who) if who == f then Tabs() end end)
+        f:HookScript("OnShow", Tabs)
+        Tabs()
+
+        local function Slot(b)
+            if not b or b.amdirSlot then return end
+            b.amdirSlot = true
+            local n = b:GetName()
+            local icon, name = _G[n .. "Icon"], _G[n .. "Name"]
+            A.Strip(b, { [icon] = true })
+            local bg = A.Fill(b, "BACKGROUND", C.panel); bg:SetAllPoints()
+            A.Edge(b, C.line, 1, 0, "OVERLAY")
+            icon:ClearAllPoints(); icon:SetPoint("TOPLEFT", 1, -1); icon:SetPoint("BOTTOMRIGHT", -1, 1); A.Crop(icon)
+            b:SetHighlightTexture(A.WHITE); b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.16); b:GetHighlightTexture():SetAllPoints()
+            b:SetCheckedTexture(A.WHITE); b:GetCheckedTexture():SetVertexColor(C.brass[1], C.brass[2], C.brass[3], 0.38); b:GetCheckedTexture():SetAllPoints()
+            if name then name:SetFont(A.TEXT, 10, "OUTLINE"); name:ClearAllPoints(); name:SetPoint("BOTTOM", 0, 2); name:SetWidth(b:GetWidth() + 6); name:SetHeight(11) end
+        end
+        for i = 1, 60 do Slot(_G["MacroButton" .. i]) end
+        local function Marks(name, n) for i = 1, n do local b = _G[name .. i]; if b then b:SetEdge(b:GetChecked() and C.brass or C.line) end end end
+        hooksecurefunc("MacroFrame_Update", function() Marks("MacroButton", 60) end)
+        MacroButtonScrollFrame:SetHeight(140) -- рівно три ряди, без обрізаного четвертого
+        MacroButtonScrollFrame:ClearAllPoints(); MacroButtonScrollFrame:SetPoint("TOPLEFT", 20, -78)
+
+        local cut = A.Fill(f, "ARTWORK", C.line); cut:SetPoint("TOPLEFT", 24, -226); cut:SetPoint("TOPRIGHT", -44, -226); cut:SetHeight(A.Px(f))
+        local pick = MacroFrameSelectedMacroButton
+        Slot(pick)
+        pick:ClearAllPoints(); pick:SetPoint("TOPLEFT", 24, -236)
+        pick:SetCheckedTexture(nil)
+        local title = MacroFrameSelectedMacroName
+        title:SetFont(A.TEXT, 14); title:SetTextColor(unpack(C.text)); title:ClearAllPoints(); title:SetPoint("LEFT", pick, "RIGHT", 10, 0); title:SetWidth(120)
+        MacroEditButton:ClearAllPoints(); MacroEditButton:SetPoint("TOPRIGHT", -44, -243); MacroEditButton:SetWidth(150)
+
+        local hint, count = MacroFrameEnterMacroText, MacroFrameCharLimitText
+        hint:SetFont(A.TEXT, 12); hint:SetTextColor(unpack(C.mute)); hint:ClearAllPoints(); hint:SetPoint("TOPLEFT", 24, -286)
+        count:SetFont(A.TEXT, 12); count:SetTextColor(unpack(C.mute)); count:ClearAllPoints(); count:SetPoint("TOPRIGHT", -44, -286)
+
+        local box, text = MacroFrameTextBackground, MacroFrameText
+        box:ClearAllPoints(); box:SetPoint("TOPLEFT", 24, -303); box:SetWidth(316); box:SetHeight(98)
+        A.Fill(box, "BACKGROUND", C.black, 0.5):SetAllPoints()
+        A.Edge(box, C.line, 1, 0, "OVERLAY")
+        MacroFrameScrollFrame:ClearAllPoints(); MacroFrameScrollFrame:SetPoint("TOPLEFT", box, 8, -7); MacroFrameScrollFrame:SetWidth(284); MacroFrameScrollFrame:SetHeight(84)
+        MacroFrameTextButton:ClearAllPoints(); MacroFrameTextButton:SetAllPoints(box)
+        text:SetFont(A.TEXT, 13); text:SetWidth(284)
+        text:HookScript("OnEditFocusGained", function() box:SetEdge(C.brass) end)
+        text:HookScript("OnEditFocusLost", function() box:SetEdge(C.line) end)
+
+        MacroDeleteButton:ClearAllPoints(); MacroDeleteButton:SetPoint("TOPLEFT", 24, -408); MacroDeleteButton:SetWidth(98)
+        MacroExitButton:ClearAllPoints(); MacroExitButton:SetPoint("TOPRIGHT", -44, -408); MacroExitButton:SetWidth(98)
+        MacroNewButton:ClearAllPoints(); MacroNewButton:SetPoint("RIGHT", MacroExitButton, "LEFT", -6, 0); MacroNewButton:SetWidth(98)
+
+        local p = MacroPopupFrame
+        if not p then return end
+        Window(p, 6, -6, -8, 8)
+        A.SkinScroll("MacroPopupScrollFrame")
+        Inside(p, true)
+        for _, r in ipairs({ p:GetRegions() }) do if r:IsObjectType("FontString") then r:SetDrawLayer("OVERLAY"); r:SetFont(A.TEXT, 10); r:SetTextColor(unpack(C.mute)) end end -- підкладка лежить вище за їхній шар
+        local shown = NUM_MACRO_ICONS_SHOWN or 20
+        for i = 1, shown do Slot(_G["MacroPopupButton" .. i]) end
+        hooksecurefunc("MacroPopupFrame_Update", function() Marks("MacroPopupButton", shown) end)
+        MacroPopupEditBox:SetFont(A.TEXT, 13); MacroPopupEditBox:SetTextInsets(4, 4, 0, 0)
     end,
 }
 function A.SkinOptions()

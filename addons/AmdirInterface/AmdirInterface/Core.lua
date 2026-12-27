@@ -155,8 +155,13 @@ end
 -- Зняти намальоване грою, лишивши саму рамку.
 function A.Strip(f, keep)
     if not f then return end
+    local field = f:IsObjectType("EditBox")
     for _, r in ipairs({ f:GetRegions() }) do
-        if r:IsObjectType("Texture") and not (keep and keep[r]) then r:SetTexture(nil) end
+        if r:IsObjectType("Texture") and not (keep and keep[r]) then
+            -- у полі вводу безіменні однотонні текстури - це курсор і виділення самої гри
+            local path = field and not r:GetName() and r:GetTexture()
+            if not field or r:GetName() or path and path ~= "SolidTexture" then r:SetTexture(nil) end
+        end
     end
 end
 

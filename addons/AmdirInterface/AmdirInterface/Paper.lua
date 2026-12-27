@@ -41,6 +41,7 @@ local function Scroll(name)
     local line = A.Fill(bar, "BACKGROUND", C.raised, 0.9)
     line:SetPoint("TOP", 0, 10); line:SetPoint("BOTTOM", 0, -10); line:SetWidth(3)
 end
+A.SkinScroll = Scroll
 local function Board(f, l, t, r, b)
     local p = CreateFrame("Frame", nil, f)
     p:SetPoint("TOPLEFT", l, t); p:SetPoint("BOTTOMRIGHT", r, b)
