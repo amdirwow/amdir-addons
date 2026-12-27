@@ -265,6 +265,31 @@ local function DrawPotions()
     p.reset:Use(any)
 end
 
+---------------------------------------------------------------------------------------------------
+-- Вкладка "Благословення": таблицю малює окремий аддон Amdir PallyPower, він працює й без нас
+
+local bless
+local function BuildBless()
+    local p = Page("bless")
+    bless = p
+    p.note = Text(p, 14, C.mute, "CENTER")
+    p.note:SetPoint("TOP", 0, -120); p.note:SetWidth(560)
+    p.sets = Button(p, 200, 26, "Панель і клавіші", function() AmdirPally.Toggle("sets") end, "Панель і клавіші", "Налаштування Amdir PallyPower. Таблиця повернеться сюди, коли закриєш його вікно.")
+    p.sets:SetPoint("BOTTOMRIGHT", 0, 0)
+end
+local function DrawBless()
+    local a = AmdirPally
+    local ready = a and a.db and a.Embed
+    if ready then
+        bless.note:Hide(); bless.sets:Show()
+        if not (AmdirPallyWindow and AmdirPallyWindow:IsShown()) then a.Embed(bless) end
+    else
+        bless.sets:Hide(); bless.note:Show()
+        bless.note:SetText(a and a.off and "Увімкнений звичайний PallyPower. Вимкни його, і тут буде таблиця Amdir PallyPower." or
+            "Тут лідер призначає, хто з паладинів кого бафає. Для цього постав аддон Amdir PallyPower: Esc, Аддони. Паладини можуть мати його або звичайний PallyPower.")
+    end
+end
+
 table.insert(ui.TABS, 4, { "battle", "Бій", DrawBattle, BuildBattle })
 table.insert(ui.TABS, 5, { "potions", "Зілля", DrawPotions, BuildPotions })
 
@@ -391,3 +416,4 @@ function R:DrawPanel()
     end
     Size(panel, cols * wide, 19 + tall * ROW)
 end
+table.insert(ui.TABS, 6, { "bless", "Благословення", DrawBless, BuildBless })
