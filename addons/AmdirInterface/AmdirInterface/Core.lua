@@ -72,9 +72,34 @@ function A.Gold(v) return Coin(math.floor(v / 10000), "Gold") end
 -- Цеглинки
 
 -- Одна справжня точка екрана в координатах рамки: лінії лишаються тонкими за будь-якого масштабу.
-function A.Px(f)
+-- Висоті з налаштувань вірити не можна: у віконному режимі вікно буває нижчим, і тонша за точку лінія місцями зникає.
+-- Тому міряємо саму точку: висота напису завжди ціле число точок, отже найменша різниця між розмірами і є точка.
+local point, ruler
+local function Measure()
     local h = tonumber((GetCVar("gxResolution") or ""):match("x(%d+)")) or 1080
-    return 768 / h / ((f or UIParent):GetEffectiveScale())
+    local guess = 768 / h
+    ruler = ruler or UIParent:CreateFontString()
+    local k, list, best = UIParent:GetEffectiveScale(), {}, nil
+    for size = 10, 40 do
+        ruler:SetFont(A.TEXT, size * guess / k); ruler:SetText("Щ")
+        list[#list + 1] = ruler:GetStringHeight() * k
+    end
+    ruler:SetText("")
+    for i = 2, #list do
+        local step = list[i] - list[i - 1]
+        if step > 0.05 and (not best or step < best) then best = step end
+    end
+    for _, v in ipairs(list) do if best and math.abs(v / best - math.floor(v / best + 0.5)) > 0.05 then best = nil end end
+    if best then -- уточнюємо за найбільшим написом і звіряємо зі здоровим глуздом
+        local top = list[#list]
+        best = top / math.floor(top / best + 0.5)
+        if best < guess * 0.5 or best > guess * 4 then best = nil end
+    end
+    return (best or guess) * 1.01 -- запас на округлення
+end
+function A.Px(f)
+    point = point or Measure()
+    return point / ((f or UIParent):GetEffectiveScale())
 end
 
 function A.Fill(parent, layer, color, alpha)
@@ -95,17 +120,43 @@ function A.Text(parent, size, color, justify, title, outline)
     return fs
 end
 
+-- Розмір вікна чи масштаб змінився - перекладаємо всі рамки під нову точку.
+local edges = {}
+do
+    local w, wait = CreateFrame("Frame"), nil
+    w:Hide()
+    local function Later() wait = 0.3; w:Show() end
+    w:SetScript("OnEvent", Later)
+    UIParent:HookScript("OnSizeChanged", Later) -- зміна масштабу подій не шле
+    w:SetScript("OnUpdate", function(_, dt)
+        wait = wait - dt
+        if wait > 0 then return end
+        w:Hide()
+        point = nil
+        for _, lay in ipairs(edges) do lay() end
+    end)
+    w:RegisterEvent("DISPLAY_SIZE_CHANGED"); w:RegisterEvent("UI_SCALE_CHANGED"); w:RegisterEvent("PLAYER_ENTERING_WORLD")
+end
+
 -- Тонка рамка навколо f: d - на скільки точок назовні.
 function A.Edge(f, color, alpha, d, layer, thick)
-    local px = A.Px(f)
-    d = (d or 0) * px
-    px = px * (thick or 1)
+    local out = d or 0
     local e = {}
     for i = 1, 4 do e[i] = A.Fill(f, layer or "BORDER", color or C.line, alpha) end
-    e[1]:SetPoint("TOPLEFT", -d, d); e[1]:SetPoint("TOPRIGHT", d, d); e[1]:SetHeight(px)
-    e[2]:SetPoint("BOTTOMLEFT", -d, -d); e[2]:SetPoint("BOTTOMRIGHT", d, -d); e[2]:SetHeight(px)
-    e[3]:SetPoint("TOPLEFT", -d, d); e[3]:SetPoint("BOTTOMLEFT", -d, -d); e[3]:SetWidth(px)
-    e[4]:SetPoint("TOPRIGHT", d, d); e[4]:SetPoint("BOTTOMRIGHT", d, -d); e[4]:SetWidth(px)
+    local was
+    local function Lay()
+        local px = A.Px(f)
+        if px == was then return end
+        was = px
+        local d = out * px
+        px = px * (thick or 1)
+        e[1]:SetPoint("TOPLEFT", -d, d); e[1]:SetPoint("TOPRIGHT", d, d); e[1]:SetHeight(px)
+        e[2]:SetPoint("BOTTOMLEFT", -d, -d); e[2]:SetPoint("BOTTOMRIGHT", d, -d); e[2]:SetHeight(px)
+        e[3]:SetPoint("TOPLEFT", -d, d); e[3]:SetPoint("BOTTOMLEFT", -d, -d); e[3]:SetWidth(px)
+        e[4]:SetPoint("TOPRIGHT", d, d); e[4]:SetPoint("BOTTOMRIGHT", d, -d); e[4]:SetWidth(px)
+    end
+    Lay()
+    edges[#edges + 1] = Lay
     f.SetEdge = function(_, c, a, g, b)
         if type(c) == "table" then for i = 1, 4 do e[i]:SetTexture(c[1], c[2], c[3], a or 1) end
         else for i = 1, 4 do e[i]:SetTexture(c, a, g, b or 1) end end

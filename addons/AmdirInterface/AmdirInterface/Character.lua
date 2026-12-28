@@ -324,13 +324,13 @@ function A.SkinCharacter()
             local t = _G["CharacterFrameTab" .. i]
             if t:IsShown() then _G[t:GetName() .. "Text"]:SetWidth(0); n = n + 1; text = text + t:GetTextWidth() end
         end
-        local pad = math.min(18, (R - L + 16 - 2 * (n - 1) - text) / math.max(1, n))
+        local pad = math.min(18, (R - L + 10 - 2 * (n - 1) - text) / math.max(1, n))
         for i = 1, 5 do
             local t = _G["CharacterFrameTab" .. i]
             if t:IsShown() then
                 t:SetWidth(t:GetTextWidth() + pad + 16)
                 t:ClearAllPoints()
-                if last then t:SetPoint("LEFT", last, "RIGHT", -14, 0) else t:SetPoint("BOTTOMLEFT", f, L - 16, 45) end
+                if last then t:SetPoint("LEFT", last, "RIGHT", -14, 0) else t:SetPoint("BOTTOMLEFT", f, L - 13, 45) end
                 last = t
             end
         end

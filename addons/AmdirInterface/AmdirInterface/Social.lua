@@ -147,7 +147,7 @@ function A.SkinSocial()
         f.amdirMore = more
         sheet[1]:SetPoint("BOTTOMRIGHT", f, R + 11 - 384, 25 - more)
         sheet[2]:SetPoint("BOTTOMRIGHT", f, R + 10 - 384, 26 - more)
-        FriendsFrameTab1:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", L - 18, 27 - more)
+        FriendsFrameTab1:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", L - 13, 27 - more)
     end
     hooksecurefunc("FriendsFrame_Update", A.SizeSocial)
     local head = f:CreateTexture(nil, "ARTWORK")
@@ -181,7 +181,7 @@ function A.SkinSocial()
     for i = 1, 5 do
         local t = _G["FriendsFrameTab" .. i]
         t:ClearAllPoints()
-        if i == 1 then t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", L - 18, 27) else t:SetPoint("LEFT", _G["FriendsFrameTab" .. (i - 1)], "RIGHT", -12, 0) end
+        if i == 1 then t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", L - 13, 27) else t:SetPoint("LEFT", _G["FriendsFrameTab" .. (i - 1)], "RIGHT", -12, 0) end
     end
     if FriendsTabHeader then Tabs(FriendsTabHeader, "FriendsTabHeaderTab", 3, 2, -8, -2, 1) end
 
