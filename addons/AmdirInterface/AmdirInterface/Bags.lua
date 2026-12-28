@@ -1,7 +1,8 @@
--- Amdir Interface: одна сумка замість п'яти.
+-- Amdir Interface: одна сумка замість п'яти, і такий самий банк.
 local _, A = ...
 local C = A.C
-local db, frame, cells, bags, search
+local db, search = nil, ""
+local boxes = {} -- сумка й банк: { frame, ids, cells, bags, foot }
 
 local function Matches(link, text)
     if text == "" then return true end
@@ -40,43 +41,47 @@ local function Paint(b)
     if GameTooltip:IsOwned(b) then b.UpdateTooltip(b) end
 end
 
-local function Update()
+local function Update(box)
+    local frame = box.frame
     if not frame:IsShown() then return end
     local free, total = 0, 0
-    for bag = 0, 4 do
-        local n = GetContainerNumSlots(bag)
-        total = total + n
+    for _, bag in ipairs(box.ids) do
+        total = total + GetContainerNumSlots(bag)
         free = free + (GetContainerNumFreeSlots(bag) or 0)
     end
-    for _, b in ipairs(cells) do if b:IsShown() then Paint(b) end end
+    for _, b in ipairs(box.cells) do if b:IsShown() then Paint(b) end end
     frame.space:SetText((free < 4 and "|cfff26657" or "|cffede8d9") .. free .. "|r / " .. total)
-    frame.money:SetText(A.Money(GetMoney(), true))
-    local text = ""
-    for i = 1, 3 do
-        local name, count, _, icon = GetBackpackCurrencyInfo(i)
-        if name then text = text .. count .. " |T" .. icon .. ":13:13:0:0:64:64:5:59:5:59|t  " end
-    end
-    frame.tokens:SetText(text)
+    if box.Update then box:Update() end
+end
+local function UpdateAll() for _, box in pairs(boxes) do Update(box) end end
+
+-- Речі з самого банку гра знає як спорядження, а не як вміст сумки
+local function BankTip(b)
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:SetInventoryItem("player", BankButtonIDToInvSlotID(b:GetID()))
+    CursorUpdate(b)
 end
 
-local function Layout()
+local function Layout(box)
+    local frame, cells = box.frame, box.cells
     if not frame:IsShown() then return end
     local size, cols, n = db.size, db.cols, 0
     for _, b in ipairs(cells) do b:Hide() end
     -- великі сумки не влазили по висоті, і заголовок виїжджав за екран: додаємо стовпців, скільки треба
-    local all, high = 0, math.max(1, math.floor((UIParent:GetHeight() - 120) / (size + 4)))
-    for bag = 0, 4 do all = all + GetContainerNumSlots(bag) end
+    local all, high = 0, math.max(1, math.floor((UIParent:GetHeight() - 86 - box.foot) / (size + 4)))
+    for _, bag in ipairs(box.ids) do all = all + GetContainerNumSlots(bag) end
     cols = math.max(cols, math.ceil(all / high))
-    for bag = 0, 4 do
+    for _, bag in ipairs(box.ids) do
         local _, kind = GetContainerNumFreeSlots(bag)
         for slot = 1, GetContainerNumSlots(bag) do
             n = n + 1
-            local b = bags[bag].slots[slot]
+            local b = box.bags[bag].slots[slot]
             if not b then
-                b = CreateFrame("Button", "AmdirInterfaceBag" .. bag .. "Item" .. slot, bags[bag], "ContainerFrameItemButtonTemplate")
+                b = CreateFrame("Button", "AmdirInterfaceBag" .. (bag < 0 and "Bank" or bag) .. "Item" .. slot, box.bags[bag], "ContainerFrameItemButtonTemplate")
                 b:SetID(slot)
                 A.SkinItem(b)
-                bags[bag].slots[slot] = b
+                if bag < 0 then b.UpdateTooltip = BankTip; b:SetScript("OnEnter", BankTip) end
+                box.bags[bag].slots[slot] = b
                 cells[#cells + 1] = b
             end
             b.special = bag > 0 and kind and kind ~= 0
@@ -87,15 +92,16 @@ local function Layout()
         end
     end
     frame:SetWidth(cols * (size + 4) + 20)
-    frame:SetHeight(math.ceil(n / cols) * (size + 4) + 66 + 34)
-    Update()
+    frame:SetHeight(math.ceil(n / cols) * (size + 4) + 66 + box.foot)
+    Update(box)
 end
+local function LayoutAll() for _, box in pairs(boxes) do Layout(box) end end
 
 ---------------------------------------------------------------------------------------------------
 -- Впорядкування: спершу складаємо неповні стоси, тоді міняємо місцями.
 -- Ходимо кроками: доки сервер не відпустив попередню пару, комірки замкнені.
 
-local sorter, steps = CreateFrame("Frame"), 0
+local sorter, steps, scope = CreateFrame("Frame"), 0, nil
 local held, tried, solo, seen, same = 0, {}, {}, nil, 0
 sorter:Hide()
 local CLASS_ORDER = {}
@@ -108,9 +114,9 @@ local function Weight(link, count)
 end
 local function Step()
     local list, spots, shut = {}, {}, nil
-    for bag = 0, 4 do
+    for _, bag in ipairs(scope.ids) do
         local _, kind = GetContainerNumFreeSlots(bag)
-        if kind == 0 or bag == 0 then
+        if kind == 0 or bag <= 0 then
             for slot = 1, GetContainerNumSlots(bag) do
                 local _, count, locked = GetContainerItemInfo(bag, slot)
                 local link = GetContainerItemLink(bag, slot)
@@ -179,42 +185,48 @@ sorter:SetScript("OnUpdate", function(self, dt)
     if wait > 0 then return end
     wait = 0.12
     steps = steps + 1
-    if steps > 400 or InCombatLockdown() or not Step() then self:Hide(); frame.sort:Use(true); Update() end
+    if steps > 400 or InCombatLockdown() or not scope.frame:IsShown() or not Step() then self:Hide(); scope.frame.sort:Use(true); Update(scope) end
 end)
-local function Sort()
+local function Sort(box)
+    if sorter:IsShown() then return end
     if InCombatLockdown() then A.Print("сумку можна впорядкувати після бою") return end
     if CursorHasItem() then ClearCursor() end
     steps, wait, held, seen, same = 0, 0, 0, nil, 0
     wipe(tried); wipe(solo)
-    frame.sort:Use(false)
+    scope = box
+    box.frame.sort:Use(false)
     sorter:Show()
 end
 
 ---------------------------------------------------------------------------------------------------
 
-local function Create()
-    frame = CreateFrame("Frame", "AmdirInterfaceBags", UIParent)
+-- Вікно з заголовком, пошуком і впорядкуванням. right - скільки місця праворуч від пошуку зайнято кнопками.
+local function Shell(box, name, text, key, right, point, x, y)
+    local frame = CreateFrame("Frame", name, UIParent)
+    box.frame = frame
     frame:SetFrameStrata("HIGH")
     frame:SetToplevel(true)
     frame:EnableMouse(true)
-    frame:SetPoint("BOTTOMRIGHT", A:Mover("bags", "Сумка", 200, 60, "BOTTOMRIGHT", -14, 48))
+    local mover = A:Mover(key, text, 200, 60, point, x, y)
+    local corner = point:find("RIGHT") and "BOTTOMRIGHT" or "BOTTOMLEFT"
+    frame:SetPoint(corner, mover)
     frame:Hide()
     A.Panel(frame, 0.96)
-    tinsert(UISpecialFrames, "AmdirInterfaceBags")
+    tinsert(UISpecialFrames, name)
     frame:SetClampedToScreen(true)
     local head = A.Fill(frame, "BORDER", C.raised, 0.6)
     head:SetPoint("TOPLEFT"); head:SetPoint("TOPRIGHT"); head:SetHeight(30)
     local title = A.Text(frame, 16, C.brass, "LEFT", true)
     title:SetPoint("TOPLEFT", 12, -7)
-    title:SetText("Сумка")
+    title:SetText(text)
     frame.space = A.Text(frame, 12, C.text)
     frame.space:SetPoint("LEFT", title, "RIGHT", 10, -1)
     -- Тягнемо за заголовок. Тримач спершу стає туди, де вікно насправді: край екрана міг його відсунути.
-    local mover, grip = A.byKey.bags, CreateFrame("Frame", nil, frame)
+    local grip = CreateFrame("Frame", nil, frame)
     local function Meet()
-        local x, y = frame:GetRight(), frame:GetBottom()
+        local x, y = corner == "BOTTOMRIGHT" and frame:GetRight() or frame:GetLeft(), frame:GetBottom()
         mover:ClearAllPoints()
-        mover:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
+        mover:SetPoint(corner, UIParent, "BOTTOMLEFT", x, y)
     end
     grip:SetPoint("TOPLEFT"); grip:SetPoint("TOPRIGHT", -140, 0); grip:SetHeight(30) -- не далі кнопок: інакше забирає їхні кліки
     A.Grab(grip, mover)
@@ -223,15 +235,12 @@ local function Create()
     grip:SetScript("OnDragStop", function() if mover.pulled then mover:StopMovingOrSizing(); Meet(); stop() end end)
     local close = A.Button(frame, 22, 22, "x", function() frame:Hide() end)
     close:SetPoint("TOPRIGHT", -4, -4)
-    frame.sort = A.Button(frame, 106, 22, "Впорядкувати", Sort, "Впорядкувати", "Складає неповні стоси й розставляє речі за видом та якістю. Сірий мотлох іде в кінець.")
+    frame.sort = A.Button(frame, 106, 22, "Впорядкувати", function() Sort(box) end, "Впорядкувати", "Складає неповні стоси й розставляє речі за видом та якістю. Сірий мотлох іде в кінець.")
     frame.sort:SetPoint("RIGHT", close, "LEFT", -4, 0)
-    local keys = A.Button(frame, 54, 22, "Ключі", function() ToggleKeyRing() end)
-    keys:SetPoint("TOPRIGHT", -12, -36)
-    local slots = A.Button(frame, 54, 22, "Сумки", nil, "Самі сумки", "Тут міняють сумки на більші.")
-    slots:SetPoint("RIGHT", keys, "LEFT", -4, 0)
-    local e = CreateFrame("EditBox", "AmdirInterfaceBagSearch", frame)
+    local e = CreateFrame("EditBox", name .. "Search", frame)
+    frame.search = e
     e:SetPoint("TOPLEFT", 12, -36)
-    e:SetPoint("RIGHT", slots, "LEFT", -6, 0)
+    e:SetPoint("TOPRIGHT", -right, -36)
     e:SetHeight(22)
     A.Fill(e, "BACKGROUND", C.black, 0.5):SetAllPoints()
     A.Edge(e)
@@ -244,18 +253,48 @@ local function Create()
     e.hint:SetPoint("LEFT", 8, 0)
     e.hint:SetText("Пошук")
     e:SetScript("OnTextChanged", function(self)
-        search = A.Lower(self:GetText())
-        if search == "" and not self.focus then self.hint:Show() else self.hint:Hide() end
-        Update()
+        local text = self:GetText()
+        search = A.Lower(text)
+        if text == "" and not self.focus then self.hint:Show() else self.hint:Hide() end
+        for _, o in pairs(boxes) do if o.frame.search:GetText() ~= text then o.frame.search:SetText(text) end end -- шукаємо і в сумці, і в банку
+        UpdateAll()
     end)
     e:SetScript("OnEditFocusGained", function(self) self.focus = true; self.hint:Hide(); self:SetEdge(C.brass) end)
     e:SetScript("OnEditFocusLost", function(self) self.focus = nil; self:SetEdge(C.line); if self:GetText() == "" then self.hint:Show() end end)
     e:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
     e:SetScript("OnEnterPressed", e.ClearFocus)
+    box.cells, box.bags = {}, {}
+    for _, bag in ipairs(box.ids) do
+        local f = CreateFrame("Frame", nil, frame)
+        f:SetAllPoints()
+        f:SetID(bag)
+        f.slots = {}
+        box.bags[bag] = f
+    end
+    return frame
+end
+
+local function CreateBag()
+    local box = { ids = { 0, 1, 2, 3, 4 }, foot = 34 }
+    local frame = Shell(box, "AmdirInterfaceBags", "Сумка", "bags", 130, "BOTTOMRIGHT", -14, 48)
+    boxes.bag = box
+    local keys = A.Button(frame, 54, 22, "Ключі", function() ToggleKeyRing() end)
+    keys:SetPoint("TOPRIGHT", -12, -36)
+    local slots = A.Button(frame, 54, 22, "Сумки", nil, "Самі сумки", "Тут міняють сумки на більші.")
+    slots:SetPoint("RIGHT", keys, "LEFT", -4, 0)
     frame.money = A.Text(frame, 13, C.text, "RIGHT")
     frame.money:SetPoint("BOTTOMRIGHT", -12, 10)
     frame.tokens = A.Text(frame, 12, C.text)
     frame.tokens:SetPoint("BOTTOMLEFT", 12, 10)
+    function box:Update()
+        frame.money:SetText(A.Money(GetMoney(), true))
+        local text = ""
+        for i = 1, 3 do
+            local name, count, _, icon = GetBackpackCurrencyInfo(i)
+            if name then text = text .. count .. " |T" .. icon .. ":13:13:0:0:64:64:5:59:5:59|t  " end
+        end
+        frame.tokens:SetText(text)
+    end
 
     -- Комірки під самі сумки
     local strip = CreateFrame("Frame", nil, frame)
@@ -276,25 +315,83 @@ local function Create()
         if frame:GetTop() + 54 > UIParent:GetHeight() then strip:SetPoint("TOPRIGHT", frame, "TOPLEFT", -6, 0) else strip:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, 6) end
         strip:Show()
     end)
+    frame:SetScript("OnShow", function() PlaySound("igBackPackOpen"); Layout(box) end)
+    frame:SetScript("OnHide", function() PlaySound("igBackPackClose"); frame.search:SetText(""); frame.search:ClearFocus(); CloseDropDownMenus() end)
+    return frame
+end
 
-    bags, cells, search = {}, {}, ""
-    for bag = 0, 4 do
-        bags[bag] = CreateFrame("Frame", "AmdirInterfaceBag" .. bag, frame)
-        bags[bag]:SetAllPoints()
-        bags[bag]:SetID(bag)
-        bags[bag].slots = {}
+-- Банк: 28 комірок самого банку, далі куплені сумки. Унизу самі сумки, наступну купують тут же.
+local function CreateBank()
+    local box = { ids = { -1, 5, 6, 7, 8, 9, 10, 11 }, foot = 48 }
+    local frame = Shell(box, "AmdirInterfaceBank", "Банк", "bank", 12, "BOTTOMLEFT", 14, 220)
+    local slots = {}
+    for i = 1, NUM_BANKBAGSLOTS do
+        local b, inv = CreateFrame("Button", "AmdirInterfaceBankSlot" .. i, frame), ContainerIDToInventoryID(4 + i)
+        b:SetWidth(28); b:SetHeight(28); b:SetPoint("BOTTOMLEFT", 12 + (i - 1) * 32, 10)
+        A.Fill(b, "BACKGROUND", C.ink, 0.85):SetAllPoints()
+        b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); A.Crop(b.icon)
+        b.plus = A.Text(b, 16, C.brass, "CENTER"); b.plus:SetPoint("CENTER"); b.plus:SetText("+")
+        A.Edge(b, C.line, 1, 0, "OVERLAY")
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:RegisterForDrag("LeftButton")
+        local function Owned() return i <= GetNumBankSlots() end
+        b:SetScript("OnClick", function()
+            if Owned() then PutItemInBag(inv)
+            elseif i == GetNumBankSlots() + 1 then
+                BankFrame.nextSlotCost = GetBankSlotCost(i - 1)
+                StaticPopup_Show("CONFIRM_BUY_BANK_SLOT")
+            end
+        end)
+        b:SetScript("OnDragStart", function() if Owned() then PickupBagFromSlot(inv) end end)
+        b:SetScript("OnReceiveDrag", function() if Owned() then PutItemInBag(inv) end end)
+        b:SetScript("OnEnter", function(self)
+            self:SetEdge(C.brass)
+            if not Owned() then
+                local next = i == GetNumBankSlots() + 1
+                A.Tip(self, "Місце для сумки", next and "Клік: купити за " .. A.Money(GetBankSlotCost(i - 1)) or "Спершу купи попереднє.")
+                return
+            end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            if not GameTooltip:SetInventoryItem("player", inv) then GameTooltip:SetText("Місце для сумки", 1, 1, 1) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self:SetEdge(C.line); GameTooltip:Hide() end)
+        slots[i] = b
+        b.inv = inv
     end
-    frame:SetScript("OnShow", function() PlaySound("igBackPackOpen"); Layout() end)
-    frame:SetScript("OnHide", function() PlaySound("igBackPackClose"); e:SetText(""); e:ClearFocus(); CloseDropDownMenus() end)
+    function box:Update()
+        local bought = GetNumBankSlots()
+        for i, b in ipairs(slots) do
+            b.icon:SetTexture(GetInventoryItemTexture("player", b.inv))
+            if i == bought + 1 then b.plus:Show() else b.plus:Hide() end
+            b:SetAlpha(i <= bought + 1 and 1 or 0.35)
+        end
+    end
+    frame:SetScript("OnShow", function() PlaySound("igMainMenuOpen"); Layout(box) end)
+    frame:SetScript("OnHide", function()
+        PlaySound("igMainMenuClose")
+        StaticPopup_Hide("CONFIRM_BUY_BANK_SLOT")
+        BankFrame:Hide()
+        CloseBankFrame()
+    end)
+    boxes.bank = box
+    -- Ігрове вікно далі відкривається й закривається, лише невидиме: інші аддони питають у нього, чи відкрито банк.
+    UIPanelWindows["BankFrame"] = nil
+    BankFrame:SetParent(A.Hidden)
+    BankFrame:ClearAllPoints(); BankFrame:SetPoint("TOPRIGHT", UIParent, "TOPLEFT")
+    A:On("BANKFRAME_OPENED", function() frame:Show() end)
+    A:On("BANKFRAME_CLOSED", function() frame:Hide() end)
+    A:On("BAG_UPDATE PLAYERBANKBAGSLOTS_CHANGED", function() if frame:IsShown() then A.After("bank", 0.02, function() Layout(box) end) end end)
+    A:On("PLAYERBANKSLOTS_CHANGED", function() if frame:IsShown() then A.After("bank", 0.02, function() Layout(box) end) end end)
 end
 
 A:Module("bags", {
-    name = "Сумка", tip = "Усі сумки в одному вікні: пошук, впорядкування, колір якості. Банк лишається ігровим.",
+    name = "Сумка", tip = "Усі сумки в одному вікні: пошук, впорядкування, колір якості. Банк такий самий, пошук шукає одразу в обох.",
     Rival = function() return IsAddOnLoaded("AmdirSpaces") and AmdirSpacesDB and AmdirSpacesDB.replaceBags and "AmdirSpaces" end, -- лише коли вона замінює звичайні сумки
     rivals = { "Bagnon", "AdiBags", "ArkInventory", "OneBag3", "Combuctor", "BaudBag" },
     options = {
         { key = "cols", type = "slider", text = "Речей у ряду", min = 8, max = 18, step = 1, default = 11, apply = "RefreshBags" },
         { key = "size", type = "slider", text = "Розмір комірки", min = 26, max = 44, step = 1, default = 34, apply = "RefreshBags" },
+        { key = "bank", type = "switch", text = "Банк одним вікном", default = true, reload = true },
         { key = "junk", type = "switch", text = "Приглушувати сірі речі", default = true, apply = "RefreshBags" },
         { key = "sell", type = "switch", text = "Продавати сіре в торговця", default = false, tip = "Щойно відкриєш торговця, увесь сірий мотлох продасться." },
         { key = "repair", type = "switch", text = "Лагодити спорядження в торговця", default = false },
@@ -302,8 +399,10 @@ A:Module("bags", {
     Enable = function(_, d)
         db = d
         for i, kind in ipairs({ GetAuctionItemClasses() }) do CLASS_ORDER[kind] = i end
-        Create()
-        A.RefreshBags = Layout
+        local frame = CreateBag()
+        if db.bank then CreateBank() end
+        A.RefreshBags = LayoutAll
+        local function DrawBag() Layout(boxes.bag) end
         local function Open() frame:Show() end
         local function Close() frame:Hide() end
         local function Toggle() if frame:IsShown() then frame:Hide() else frame:Show() end end
@@ -316,12 +415,12 @@ A:Module("bags", {
         OpenAllBags = function(force)
             local show = force or not frame:IsShown()
             if show then Open() else Close() end
-            if BankFrame:IsShown() then for id = 5, 11 do if show then bagOpen(id) else bagClose(id) end end end
+            if BankFrame:IsShown() and not boxes.bank then for id = 5, 11 do if show then bagOpen(id) else bagClose(id) end end end
         end
         CloseAllBags = function() Close(); for id = 5, 11 do bagClose(id) end end
         A.ToggleBags = Toggle
-        A:On("BAG_UPDATE", function() if frame:IsShown() then A.After("bags", 0.02, Layout) end end)
-        A:On("ITEM_LOCK_CHANGED BAG_UPDATE_COOLDOWN PLAYER_MONEY QUEST_ACCEPTED UNIT_QUEST_LOG_CHANGED CURRENCY_DISPLAY_UPDATE", function() if frame:IsShown() then A.After("bagpaint", 0.02, Update) end end)
+        A:On("BAG_UPDATE", function() if frame:IsShown() then A.After("bags", 0.02, DrawBag) end end)
+        A:On("ITEM_LOCK_CHANGED BAG_UPDATE_COOLDOWN PLAYER_MONEY QUEST_ACCEPTED UNIT_QUEST_LOG_CHANGED CURRENCY_DISPLAY_UPDATE", function() A.After("bagpaint", 0.02, UpdateAll) end)
         A:On("MERCHANT_SHOW BANKFRAME_OPENED TRADE_SHOW GUILDBANKFRAME_OPENED AUCTION_HOUSE_SHOW MAIL_SHOW", Open)
         A:On("MERCHANT_CLOSED BANKFRAME_CLOSED GUILDBANKFRAME_CLOSED AUCTION_HOUSE_CLOSED MAIL_CLOSED TRADE_CLOSED", Close)
         A:On("MERCHANT_SHOW", function()

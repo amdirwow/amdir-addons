@@ -157,9 +157,10 @@ StaticPopupDialogs["AMDIRINTERFACE_DROP"] = {
 local ROWS = 7
 function A.ProfilePage(p, w)
     local note = A.Text(p, 12, C.mute); note:SetPoint("TOPLEFT", 0, -28); note:SetWidth(w)
-    note:SetText("«Увімкнути» - користуватися разом: зміниш на одному персонажі, зміниться на всіх з цим профілем. «Копія» - взяти собі такий самий і далі міняти окремо. Закляття на кнопках у профіль не входять.")
+    note:SetText("«Увімкнути» - спільний профіль: зміниш на одному персонажі, зміниться на всіх, хто ним користується. «Копія» - взяти такий самий і міняти окремо. Клацни рядок, щоб обрати, що копіювати текстом. Закляття на кнопках не входять.")
     local rows, first = {}, 0
-    local Draw
+    local picked -- nil - ще не обирали: копіюється свій; false - спільний
+    local Draw, copy
     local function List()
         local names = {}
         for n in pairs(A.profiles.list) do names[#names + 1] = n end
@@ -178,6 +179,14 @@ function A.ProfilePage(p, w)
         r:SetWidth(w); r:SetHeight(38); r:SetPoint("TOPLEFT", 0, -82 - (i - 1) * 42)
         r.bg = A.Fill(r, "BACKGROUND", C.raised, 0.5); r.bg:SetAllPoints()
         A.Edge(r)
+        r:EnableMouse(true)
+        r:SetScript("OnMouseUp", function(_, b) if b == "LeftButton" then picked = r.id; Draw() end end)
+        r:SetScript("OnEnter", function() r.over = true; r:Paint() end)
+        r:SetScript("OnLeave", function() r.over = nil; r:Paint() end)
+        function r:Paint()
+            if self.on then self.bg:SetTexture(0.26, 0.21, 0.11) else self.bg:SetTexture(C.raised[1], C.raised[2], C.raised[3], self.over and 0.9 or 0.5) end
+            self:SetEdge(self.on and C.brass or C.line)
+        end
         r.name = A.Text(r, 13, C.text); r.name:SetPoint("TOPLEFT", 10, -5); r.name:SetWidth(w - 226); r.name:SetHeight(15)
         r.who = A.Text(r, 11, C.mute); r.who:SetPoint("BOTTOMLEFT", 10, 5); r.who:SetWidth(w - 226); r.who:SetHeight(13)
         r.use = A.Button(r, 84, 22, "Увімкнути", function() A.UseProfile(r.id) end); r.use:SetPoint("RIGHT", -110, 0)
@@ -191,6 +200,8 @@ function A.ProfilePage(p, w)
     function Draw()
         local names, now = List(), AmdirInterfaceCharDB.profile or false
         first = math.max(0, math.min(first, #names - ROWS))
+        if picked == nil or picked and not A.profiles.list[picked] then picked = now end -- обраного могли видалити
+        copy.label:SetText("Скопіювати «" .. (picked or "Спільний") .. "» текстом")
         for i, r in ipairs(rows) do
             local n = names[i + first]
             if n == nil then r:Hide() else
@@ -198,7 +209,8 @@ function A.ProfilePage(p, w)
                 local mine = n == now
                 r.name:SetText((n or "Спільний") .. (mine and "  |cffd6a13d(зараз)|r" or ""))
                 r.who:SetText(Users(n))
-                r:SetEdge(mine and C.brass or C.line)
+                r.on = n == picked
+                r:Paint()
                 r.use:Use(not mine)
                 if n and not mine then r.del:Show() else r.del:Hide() end
                 r:Show()
@@ -207,7 +219,8 @@ function A.ProfilePage(p, w)
     end
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, d) first = first - d; Draw() end)
-    A.Button(p, (w - 6) / 2, 26, "Скопіювати мій профіль текстом", function() A.CopyText(A.PackProfile(A.db), "Профіль") end, "Для іншого акаунта", "Гра зберігає налаштування окремо для кожного акаунта. Скопіюй текст тут і встав там."):SetPoint("BOTTOMLEFT", 0, 0)
+    copy = A.Button(p, (w - 6) / 2, 26, "", function() A.CopyText(A.PackProfile(Table(picked)), "Профіль «" .. (picked or "Спільний") .. "»") end, "Скопіювати обраний профіль", "Обери профіль у списку мишкою. Гра зберігає налаштування окремо для кожного акаунта: скопіюй текст тут і встав там.")
+    copy:SetPoint("BOTTOMLEFT", 0, 0)
     A.Button(p, (w - 6) / 2, 26, "Вставити профіль", Paste, "Вставити профіль", "Рядок, скопійований на іншому акаунті або від друга."):SetPoint("BOTTOMRIGHT", 0, 0)
     p.redraw = Draw
     Draw()

@@ -4,6 +4,30 @@ local C = A.C
 local WIDE = 484
 local win, page, tabs, pages, dirty
 
+-- Розділи ліворуч. Розгорнутий один: той, де відкрита сторінка, або той, на який клацнули.
+local GROUPS = {
+    { "Бій", { "combat", "units", "raid", "plates", "cast", "targetfx", "cooldowns", "meter", "tops" } },
+    { "Панелі й карта", { "bars", "auras", "minimap", "buttons", "info" } },
+    { "Чат", { "chat", "chatplus", "chatbar" } },
+    { "Сумка й вікна", { "bags", "windows", "skins", "tooltip", "notices", "rolls", "fonts" } },
+}
+local heads, unfolded = {}, nil
+local function GroupOf(id) for i, g in ipairs(GROUPS) do for _, m in ipairs(g[2]) do if m == id then return i end end end end
+local function PlaceTabs()
+    local y = -58
+    local function Put(b, step) b:SetPoint("TOPLEFT", 18, y); b:Show(); y = y - step end
+    for _, id in ipairs({ "main", "layout", "profiles" }) do Put(tabs[id], 24) end
+    y = y - 10
+    for i, g in ipairs(GROUPS) do
+        local h, open = heads[i], unfolded == i
+        h.sign:SetText(open and "-" or "+")
+        h:On(not open and GroupOf(page) == i) -- згорнутий, але відкрита сторінка звідси
+        Put(h, 27)
+        for _, id in ipairs(g[2]) do if tabs[id] then if open then Put(tabs[id], 23) else tabs[id]:Hide() end end end
+        if open then y = y - 6 end
+    end
+end
+
 local function Window(name, w, h, title)
     local f = CreateFrame("Frame", name, UIParent)
     f:SetWidth(w); f:SetHeight(h)
@@ -146,13 +170,14 @@ StaticPopupDialogs["AMDIRINTERFACE_RESET"] = {
 function A:DrawOptions()
     if not win then return end
     for id, b in pairs(tabs) do b:On(id == page) end
+    PlaceTabs()
     for id, p in pairs(pages) do if id == page then p:Show() else p:Hide() end end
     if dirty then win.reload:Show(); win.note:Show() else win.reload:Hide(); win.note:Hide() end
 end
 
 function A:OpenPage(id)
     if not win then self:ToggleOptions() end
-    page = id
+    page, unfolded = id, GroupOf(id)
     if id == "bars" and pages.bars then pages.bars:Hide(); pages.bars = nil end -- кількість панелей могла змінитися
     if not pages[id] then pages[id] = id == "main" and MainPage() or id == "layout" and LayoutPage() or id == "profiles" and ProfilesPage() or ModulePage(A.modules[id]) end
     if pages[id].redraw then pages[id].redraw() end
@@ -168,20 +193,25 @@ local function Create()
     local side = A.Fill(win, "BORDER", C.panel)
     side:SetPoint("TOPLEFT", 12, -52); side:SetPoint("BOTTOMLEFT", 12, 12); side:SetWidth(166)
     tabs, pages, page = {}, {}, "main"
-    local y = -58
-    local function Tab(id, name, off)
-        local b = A.Button(win, 154, 20, (off and "|cff6f7889" or "") .. name, function()
-            A:OpenPage(id)
-        end):Kind("tab")
-        b.label:SetJustifyH("LEFT"); b.label:SetPoint("LEFT", 10, 0)
-        b:SetPoint("TOPLEFT", 18, y)
-        y = y - 21
+    local function Tab(id, name, off, deep)
+        local b = A.Button(win, 154, 22, (off and "|cff6f7889" or "") .. name, function() A:OpenPage(id) end):Kind("tab")
+        b.label:SetJustifyH("LEFT"); b.label:SetPoint("LEFT", deep and 22 or 10, 0)
         tabs[id] = b
     end
     Tab("main", "Загальне")
     Tab("layout", "Розставлення")
     Tab("profiles", "Профілі")
-    for _, m in ipairs(A.order) do Tab(m.id, m.name, not A.db.on[m.id] or m.rival) end
+    for _, m in ipairs(A.order) do
+        if not GroupOf(m.id) then tinsert(GROUPS[#GROUPS][2], m.id) end
+        Tab(m.id, m.name, not A.db.on[m.id] or m.rival, true)
+    end
+    for i, g in ipairs(GROUPS) do
+        local h = A.Button(win, 154, 24, g[1], function() unfolded = unfolded ~= i and i or nil; PlaceTabs() end):Kind("tab")
+        h.label:SetFont(A.TITLE, 14); h.label:SetHeight(16)
+        h.label:SetJustifyH("LEFT"); h.label:SetPoint("LEFT", 10, 0)
+        h.sign = A.Text(h, 15, C.brass, "RIGHT"); h.sign:SetPoint("RIGHT", -8, 0)
+        heads[i] = h
+    end
     win.reload = A.Button(win, 170, 28, "Перезавантажити", function() ReloadUI() end):Kind("gold")
     win.reload:SetPoint("BOTTOMRIGHT", -20, 16)
     win.note = A.Text(win, 12, C.mute)

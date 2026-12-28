@@ -19,8 +19,7 @@ local LIST = {
 function A.ChatMenu(owner)
     if ChatMenu:IsShown() then ChatMenu:Hide() return end
     ChatMenu.chatFrame = SELECTED_DOCK_FRAME or DEFAULT_CHAT_FRAME
-    ChatMenu:ClearAllPoints()
-    ChatMenu:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 4)
+    A.Over(ChatMenu, owner, 4)
     ChatMenu:Show()
 end
 

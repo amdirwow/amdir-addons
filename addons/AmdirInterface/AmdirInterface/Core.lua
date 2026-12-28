@@ -175,6 +175,34 @@ function A.Tip(f, title, text, anchor)
     GameTooltip:Show()
 end
 
+-- Підказка не має закривати того, про що вона. Біля краю екрана гра зсуває її назад, просто на кнопку під мишкою,
+-- тож переставляємо самі: над кнопкою, під нею, а як і там тісно - збоку. Стосується й підказок інших аддонів.
+local function Uncover(tip)
+    local f = tip:GetOwner()
+    if not f or f == UIParent or f == WorldFrame or not f.GetLeft or tip.GetAnchorType and tip:GetAnchorType() == "ANCHOR_CURSOR" then return end
+    local l, r, b, t, tl, tr, tb, tt = f:GetLeft(), f:GetRight(), f:GetBottom(), f:GetTop(), tip:GetLeft(), tip:GetRight(), tip:GetBottom(), tip:GetTop()
+    if not (l and r and b and t and tl and tr and tb and tt) then return end
+    local fs, ts = f:GetEffectiveScale(), tip:GetEffectiveScale()
+    local k = fs / ts -- усе в мірках підказки
+    l, r, b, t = l * k, r * k, b * k, t * k
+    if r - l > 420 or t - b > 150 then return end -- великі рамки (карта, чат) накривати можна
+    if tl >= r - 1 or tr <= l + 1 or tb >= t - 1 or tt <= b + 1 then return end
+    local W, H = UIParent:GetWidth() * UIParent:GetEffectiveScale() / ts, UIParent:GetHeight() * UIParent:GetEffectiveScale() / ts
+    local w, h, gap = tr - tl, tt - tb, 6
+    local x, y = math.max(0, math.min(W - w, (l + r - w) / 2)), math.max(h, math.min(H, t))
+    local at
+    if t + gap + h <= H then at, y = "BOTTOMLEFT", t + gap
+    elseif b - gap - h >= 0 then at, y = "TOPLEFT", b - gap
+    elseif l - gap - w >= 0 then at, x = "TOPRIGHT", l - gap
+    elseif r + gap + w <= W then at, x = "TOPLEFT", r + gap
+    else return end
+    tip:ClearAllPoints()
+    tip:SetPoint(at, UIParent, "BOTTOMLEFT", x, y)
+end
+hooksecurefunc(GameTooltip, "Show", Uncover)
+GameTooltip:HookScript("OnShow", Uncover)
+GameTooltip:HookScript("OnUpdate", Uncover) -- підказка росте й після показу
+
 ---------------------------------------------------------------------------------------------------
 -- Події, відкладені дії, "після бою"
 

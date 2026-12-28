@@ -154,7 +154,7 @@ end
 local function Clamp(v, low, high) return math.max(low, math.min(high, math.floor(v + 0.5))) end
 
 -- Чи накриває елемент щось інше, і найближче вільне місце для нього.
-local LOOSE = { tooltip = true, bags = true, rolls = true, watch = true }
+local LOOSE = { pulse = true, remind = true, res = true, warn = true, alerts = true, bank = true, tooltip = true, bags = true, rolls = true, watch = true }
 local function FreeSpot(m)
     local w, h, W, H = m:GetWidth(), m:GetHeight(), UIParent:GetWidth(), UIParent:GetHeight()
     local x0, y0, rects = m:GetLeft(), m:GetBottom(), {}
@@ -251,7 +251,7 @@ local EDIT = {
     targettarget = { "units", "small" }, pet = { "units", "small" }, focus = { "units", "small" }, boss = { "units", "small" },
     raid = { "raid", "w", "h" }, tanks = { "raid", "w", "h" }, chat = { "chat", "w", "h", "font", "back" }, meter = { "meter", "w", "h", "row", "font", "back" },
     auras = { "auras", "size", "row", "clock", "digits" }, minimap = { "minimap", "size" }, buttons = { "buttons", "size", "columns", "back" }, chatbar = { "chatbar", "size", "words", "vertical" },
-    castbar = { "cast", "w", "h", "font", "icon" }, casttarget = { "cast", "w", "h", "font", "icon" }, castfocus = { "cast", "w", "h", "font", "icon" }, party = { "raid" }, tooltip = { "tooltip" }, bags = { "bags", "cols", "size" }, watch = { "minimap" }, eclipse = { "units" },
+    castbar = { "cast", "w", "h", "font", "icon" }, casttarget = { "cast", "w", "h", "font", "icon" }, castfocus = { "cast", "w", "h", "font", "icon" }, party = { "raid" }, tooltip = { "tooltip" }, bags = { "bags", "cols", "size" }, bank = { "bags", "cols", "size" }, pulse = { "combat", "size" }, remind = { "combat" }, res = { "combat" }, warn = { "combat", "low" }, alerts = { "notices" }, watch = { "minimap" }, eclipse = { "units" },
 }
 local function Rows(m, Redraw)
     local list, key = {}, m.key

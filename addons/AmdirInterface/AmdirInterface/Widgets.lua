@@ -158,6 +158,16 @@ function A.Input(parent, w, text, get, set, hint)
     return f
 end
 
+-- Меню над кнопкою, а під верхнім краєм екрана - під нею: інакше воно лягло б на саму кнопку.
+function A.Over(menu, owner, gap)
+    local k = owner:GetEffectiveScale() / menu:GetEffectiveScale()
+    local top, bottom = (owner:GetTop() or 0) * k, (owner:GetBottom() or 0) * k
+    local high = UIParent:GetHeight() * UIParent:GetEffectiveScale() / menu:GetEffectiveScale()
+    menu:ClearAllPoints()
+    if top + gap + menu:GetHeight() > high and bottom > menu:GetHeight() + gap then menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -gap)
+    else menu:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, gap) end
+end
+
 -- Маленьке меню під правою кнопкою: items = { { "назва", дія }, ... }
 local menu
 function A.Menu(owner, title, items)
@@ -190,7 +200,6 @@ function A.Menu(owner, title, items)
     end
     for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
     menu:SetWidth(188); menu:SetHeight(30 + #items * 22)
-    menu:ClearAllPoints()
-    menu:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 6)
+    A.Over(menu, owner, 6)
     menu:Show()
 end

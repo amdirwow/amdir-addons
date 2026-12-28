@@ -19,7 +19,7 @@ local function Links(_, _, text, ...)
 end
 
 A:Module("chat", {
-    name = "Чат", tip = "Темна панель. Коліщатко гортає, з Shift - одразу в кінець. Посилання можна скопіювати.",
+    name = "Вікно чату", tip = "Темна панель. Коліщатко гортає, з Shift - одразу в кінець. Посилання можна скопіювати.",
     rivals = { "Chatter", "Prat-3.0", "BasicChatMods" },
     options = {
         { key = "w", type = "slider", text = "Ширина", min = 200, max = 640, step = 10, default = 340, apply = "RefreshChat" },
