@@ -8,7 +8,7 @@ T.C = {
 }
 function T.Print(text) DEFAULT_CHAT_FRAME:AddMessage("|cffd6a13dAmdir Taunt:|r " .. text) end
 
--- Закляття, які пропонуємо. Перші два стають типовими.
+-- Заклинання, які пропонуємо. Перші два стають типовими.
 T.SPELLS = {
     DEATHKNIGHT = { 56222, 49576, 47476 },
     WARRIOR = { 355, 694, 3411, 1161 },

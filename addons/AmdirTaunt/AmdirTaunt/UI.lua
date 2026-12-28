@@ -73,7 +73,7 @@ local function Catch(done)
 end
 
 local Draw
--- Закляття: перетягнути з книги або вибрати з запропонованих
+-- Заклинання: перетягнути з книги або вибрати з запропонованих
 local function Take(b)
     local kind, slot, book = GetCursorInfo()
     if kind ~= "spell" then return end
@@ -92,7 +92,7 @@ local function Row(i)
     local r = CreateFrame("Frame", nil, win)
     r:SetWidth(452); r:SetHeight(28)
     r:SetPoint("TOPLEFT", 14, -66 - (i - 1) * 32)
-    local s = Button(r, 236, 28, "", function() local b = T.char.binds[i]; if not Take(b) then Next(b) end end, "Закляття", "Клік перебирає провокації класу. Інше закляття перетягни сюди з книги.")
+    local s = Button(r, 236, 28, "", function() local b = T.char.binds[i]; if not Take(b) then Next(b) end end, "Заклинання", "Клік перебирає провокації класу. Інше заклинання перетягни сюди з книги.")
     s:SetPoint("LEFT")
     s:SetScript("OnReceiveDrag", function() Take(T.char.binds[i]) end)
     s.label:SetJustifyH("LEFT"); s.label:SetPoint("LEFT", 34, 0)
@@ -117,7 +117,7 @@ function Draw()
         if b then
             rows[i] = rows[i] or Row(i)
             local r = rows[i]
-            r.spell.label:SetText(b.spell or "Перетягни закляття з книги")
+            r.spell.label:SetText(b.spell or "Перетягни заклинання з книги")
             r.spell.pic:SetTexture(b.spell and GetSpellTexture(b.spell) or "Interface\\Icons\\INV_Misc_QuestionMark")
             r.key.label:SetText(T.KeyName(b.key))
             r:Show()
@@ -147,7 +147,7 @@ local function Build()
     local t = Text(win, 16, C.brass); t:SetPoint("TOPLEFT", 14, -12); t:SetText("Перехоплення агро")
     local s = Text(win, 12, C.mute); s:SetPoint("TOPLEFT", 14, -40); s:SetText("Наведи на гравця, що світиться, і натисни:")
     Button(win, 22, 22, "x", function() win:Hide() end):SetPoint("TOPRIGHT", -8, -8)
-    win.add = Button(win, 236, 26, "+ закляття", function() table.insert(T.char.binds, {}); Draw() end)
+    win.add = Button(win, 236, 26, "+ заклинання", function() table.insert(T.char.binds, {}); Draw() end)
     local low = CreateFrame("Frame", nil, win)
     low:SetWidth(452); low:SetHeight(250)
     win.low = low

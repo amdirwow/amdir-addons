@@ -40,7 +40,7 @@ function P.Check(class)
 end
 
 -- Кого бафати в класі. big - великим: на весь клас, де немає окремих призначень.
--- Повертає unit, закляття, терміновість (менше - раніше)
+-- Повертає unit, заклинання, терміновість (менше - раніше)
 function P.Pick(class, big)
     local best, spell, rush
     local now = GetTime()
