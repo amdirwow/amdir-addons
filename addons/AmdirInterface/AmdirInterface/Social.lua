@@ -299,8 +299,25 @@ function A.SkinSocial()
             kit.Window(w, 5, -5, -5, 5)
             if head and head.SetFont then head:SetFont(A.TITLE, 15); head:SetTextColor(unpack(C.brass)) end
             if name == "GuildInfoFrame" or name == "GuildEventLogFrame" then head:ClearAllPoints(); head:SetPoint("TOPLEFT", 14, -10) end
+            for _, r in ipairs({ w:GetRegions() }) do
+                if r:IsObjectType("FontString") then
+                    r:SetDrawLayer("OVERLAY") -- інакше підпис лишається під нашим полотном
+                    if name == "RaidInfoFrame" and r:GetText() == RAID_INFORMATION then
+                        r:SetFont(A.TITLE, 15); r:SetTextColor(unpack(C.brass)); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 16, -14)
+                    end
+                end
+            end
             w:HookScript("OnShow", function() kit.Inside(w, true) end)
             kit.Inside(w, true)
+        end
+        -- бічні віконця - поруч із вікном, а не поверх нього; у рейді праворуч ще стоїть ряд значків класів
+        if w and (name:find("^Guild") or name == "RaidInfoFrame") then
+            local function Beside()
+                local more = name == "RaidInfoFrame" and GetNumRaidMembers() > 0 and 26 or 0
+                w:ClearAllPoints(); w:SetPoint("TOPLEFT", f, "TOPLEFT", R + 10 + more, 0)
+            end
+            w:HookScript("OnShow", Beside)
+            Beside()
         end
     end
 

@@ -347,6 +347,7 @@ function A.SkinCharacter()
     local g = GearManagerDialog
     if g then
         kit.Window(g, 4, -4, -4, 4)
+        g:ClearAllPoints(); g:SetPoint("TOPLEFT", f, "TOPLEFT", R + 11, -1) -- поруч, а не краєм на вікні
         kit.Inside(g, true)
         for _, n in ipairs({ "DeleteSet", "EquipSet", "SaveSet", "PopupCancel", "PopupOkay" }) do local b = _G["GearManagerDialog" .. n]; if b then A.SkinPushButton(b); A.ButtonFont(b) end end
         if GearManagerDialogTitle then GearManagerDialogTitle:SetTextColor(unpack(C.brass)) end
