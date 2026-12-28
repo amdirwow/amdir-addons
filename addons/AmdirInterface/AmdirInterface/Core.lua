@@ -326,6 +326,13 @@ function A:Defaults()
     if b and b.rows then b.count, b.rows, b.right, b.empty = b.rows + b.right, nil, nil, true end
     if db.raid and db.raid.look == nil and db.raid.w == 68 and db.raid.h == 34 then db.raid.w, db.raid.h = nil, nil end -- старий типовий розмір
     if db.units and type(db.units.portrait) == "boolean" then db.units.portrait = db.units.portrait and "model" or "none" end
+    -- до 1.16 числа здоров'я належали рамкам Amdir
+    local u = db.units
+    if u and (u.hpself or u.hpother) then
+        db.hp = db.hp or {}
+        db.hp.me, db.hp.other = db.hp.me or u.hpself, db.hp.other or u.hpother
+        u.hpself, u.hpother = nil, nil
+    end
     for _, m in ipairs(self.order) do
         if db.on[m.id] == nil then db.on[m.id] = m.off ~= true end
         db[m.id] = db[m.id] or {}

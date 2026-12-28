@@ -20,6 +20,19 @@ local function Durability()
     end
     return low
 end
+-- Сагайдаки й сумки для трав чи руди рахуємо окремо: звичайна річ туди не ляже.
+local function Slots()
+    local free, all, other = 0, 0, {}
+    for i = 0, NUM_BAG_SLOTS do
+        local n, kind = GetContainerNumFreeSlots(i)
+        local size = GetContainerNumSlots(i)
+        if size > 0 then
+            if (kind or 0) == 0 then free, all = free + n, all + size
+            else other[#other + 1] = { GetBagName(i) or "?", n, size } end
+        end
+    end
+    return free, all, other
+end
 local start
 
 -- Меню під правою кнопкою на AI
@@ -38,7 +51,7 @@ function A.MainMenu(owner)
 end
 
 A:Module("info", {
-    name = "Рядок відомостей", tip = "Кадри й затримка, міцність, золото, друзі, гільдія, час. Кожне натискається.",
+    name = "Рядок відомостей", tip = "Кадри й затримка, міцність, золото, вільні місця в сумках, друзі, гільдія, час. Кожне натискається.",
     options = {
         { key = "xp", type = "switch", text = "Смуга досвіду або репутації", default = true, reload = true },
         { key = "w", default = 0 }, -- 0 - як у чату
@@ -103,6 +116,17 @@ A:Module("info", {
             t:AddDoubleLine("Разом", A.Money(sum), 0.84, 0.63, 0.24, 1, 1, 1)
         end, function() ToggleBackpack() end)
 
+        Cell(0.10, function()
+            local free, all = Slots()
+            return "|TInterface\\Buttons\\Button-Backpack-Up:13:13:0:0|t " .. Mark(free, math.min(10, all / 4), 4) .. free .. "|r"
+        end, function(t)
+            local free, all, other = Slots()
+            t:AddLine("Вільні місця в сумках", 1, 1, 1)
+            t:AddDoubleLine("Звичайні сумки", free .. " з " .. all, 0.75, 0.78, 0.84, 1, 1, 1)
+            for _, v in ipairs(other) do t:AddDoubleLine(v[1], v[2] .. " з " .. v[3], 0.75, 0.78, 0.84, 1, 1, 1) end
+            t:AddLine("Натисни, щоб відкрити сумку", 0.56, 0.60, 0.68)
+        end, function() ToggleBackpack() end)
+
         Cell(0.14, function() return (tight and "Др " or "Друзі ") .. Friends() end, function(t)
             t:AddLine("Друзі в грі", 1, 1, 1)
             for i = 1, GetNumFriends() do
@@ -134,7 +158,7 @@ A:Module("info", {
         Cell(0.06, function() return A.Hex(unpack(C.brass)) .. "AI|r" end, function(t) t:AddLine("Amdir Interface", 1, 1, 1); t:AddLine("Лівий клік - налаштування, правий - меню", 0.75, 0.78, 0.84) end, function(b, button) if button == "RightButton" then A.MainMenu(b) else A:ToggleOptions() end end)
         A.aiCell = cells[#cells]
 
-        if tiny then for i, b in ipairs(cells) do if i == 4 or i == 5 then b.share = 0; b:Hide() end end end
+        if tiny then for i, b in ipairs(cells) do if i == 5 or i == 6 then b.share = 0; b:Hide() end end end
         local sum = 0
         for _, b in ipairs(cells) do sum = sum + b.share end
         for _, b in ipairs(cells) do b.share = b.share / sum end

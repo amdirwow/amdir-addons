@@ -6,7 +6,7 @@ local win, page, tabs, pages, dirty
 
 -- Розділи ліворуч. Розгорнутий один: той, де відкрита сторінка, або той, на який клацнули.
 local GROUPS = {
-    { "Бій", { "combat", "units", "raid", "plates", "cast", "targetfx", "cooldowns", "meter", "tops" } },
+    { "Бій", { "combat", "units", "hp", "raid", "plates", "cast", "targetfx", "cooldowns", "meter", "tops" } },
     { "Панелі й карта", { "bars", "auras", "minimap", "buttons", "info" } },
     { "Чат", { "chat", "chatplus", "chatbar" } },
     { "Сумка й вікна", { "bags", "quests", "drag", "windows", "skins", "tooltip", "notices", "rolls", "fonts" } },

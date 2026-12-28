@@ -168,6 +168,7 @@ end
 local function Tab(b)
     if not b or b.amdirSkin then return end
     b.amdirSkin = true
+    b:SetHitRectInsets(0, 0, -3, -3) -- намальована трохи нижче за місце кліку
     local n = b:GetName()
     for _, r in ipairs({ b:GetRegions() }) do
         local rn = r:GetName() or ""

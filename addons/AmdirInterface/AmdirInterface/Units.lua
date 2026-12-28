@@ -32,7 +32,7 @@ end
 local T, E = oUF.Tags.Methods, oUF.Tags.Events
 local function State(u) return not UnitIsConnected(u) and "офлайн" or UnitIsGhost(u) and "дух" or UnitIsDead(u) and "смерть" or nil end
 -- Здоров'я гравця й решти показуємо кожне по-своєму.
-local function Health(u, how)
+function A.Health(u, how)
     local s = State(u)
     if s then return "|cff8f99ad" .. s .. "|r" end
     local v, m = UnitHealth(u), UnitHealthMax(u)
@@ -44,8 +44,8 @@ local function Health(u, how)
     if how == "max" then return A.Short(v) .. " / " .. A.Short(m) end
     return A.Short(v) .. "  |cffe0b04a" .. p .. "%|r"
 end
-T["ai:hp"] = function(u) return Health(u, db.hpother) end
-T["ai:hpself"] = function(u) return Health(u, db.hpself) end
+T["ai:hp"] = function(u) return A.Health(u, A.db.on.hp and A.db.hp.other or "none") end
+T["ai:hpself"] = function(u) return A.Health(u, A.db.on.hp and A.db.hp.me or "none") end
 E["ai:hp"] = "UNIT_HEALTH UNIT_MAXHEALTH UNIT_CONNECTION PLAYER_FLAGS_CHANGED"
 E["ai:hpself"] = E["ai:hp"]
 T["ai:pct"] = function(u)
@@ -539,15 +539,12 @@ local function Put(unit, key, name, point, x, y)
 end
 
 A.units = {}
-local HP = { { "both", "8540  72%" }, { "pct", "72%" }, { "num", "8540" }, { "max", "8540 / 11,8к" }, { "none", "Немає" } }
 A:Module("units", {
     name = "Рамки", tip = "Гравець, ціль, ціль цілі, улюбленець, фокус і боси. Аури, руни, тотеми, серія прийомів.",
     rivals = { "ShadowedUnitFrames", "XPerl", "PitBull4", "Stuf", "oUF_Neav", "ag_UnitFrames" },
     options = {
         { key = "dark", type = "switch", text = "Темні смуги здоров'я", default = false, tip = "Смуга темна, а втрачене здоров'я підсвічується кольором класу.", apply = "RefreshUnits" },
         { key = "portrait", type = "choice", text = "Портрет гравця й цілі", list = { { "model", "3D-модель" }, { "class", "Іконка класу" }, { "none", "Без портрета" } }, default = "model", reload = true },
-        { key = "hpself", type = "choice", text = "Твоє здоров'я", list = HP, default = "both", apply = "RefreshUnits" },
-        { key = "hpother", type = "choice", text = "Здоров'я цілі, фокуса, босів і групи", list = HP, default = "both", apply = "RefreshUnits" },
         { key = "tot", type = "switch", text = "Іконка цілі цілі", default = true, reload = true, tip = "Клас гравця або портрет істоти праворуч від рамки." },
         { key = "smooth", type = "switch", text = "Плавні смуги", default = true, reload = true },
         { key = "castbar", type = "switch", text = "Смуги заклинань під рамками", default = true, reload = true, tip = "Ціль, фокус і боси. Твоя власна смуга - окремий розділ «Смуга заклинання»." },

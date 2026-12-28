@@ -43,6 +43,31 @@ local function Home(f)
     if f:IsShown() and Free(f) then UpdateUIPanelPositions(f) end
 end
 
+-- Чи є під курсором щось своє для кліку: вкладка, кнопка, поле. Смужка лежить над усім заголовком і забирала б їхні кліки.
+local LIVE = { Button = true, CheckButton = true, EditBox = true, Slider = true }
+local function Live(f, grip, x, y)
+    for _, c in ipairs({ f:GetChildren() }) do
+        if c ~= grip and c:IsVisible() then
+            if LIVE[c:GetObjectType()] and c:IsMouseEnabled() and c:GetLeft() then
+                local k = c:GetEffectiveScale()
+                local l, r, t, b = c:GetHitRectInsets()
+                if x >= (c:GetLeft() + l) * k and x <= (c:GetRight() - r) * k and y >= (c:GetBottom() + b) * k and y <= (c:GetTop() - t) * k then return true end
+            end
+            if Live(c, grip, x, y) then return true end
+        end
+    end
+end
+local function Yield(grip, dt)
+    grip.wait = (grip.wait or 0) - dt
+    if grip.wait > 0 or grip:GetParent().amdirBusy or not grip:GetLeft() then return end
+    grip.wait = 0.03
+    local x, y = GetCursorPosition()
+    local k = grip:GetEffectiveScale()
+    if x < grip:GetLeft() * k or x > grip:GetRight() * k or y < grip:GetBottom() * k or y > grip:GetTop() * k then return end
+    local on = not Live(grip:GetParent(), grip, x, y)
+    if on ~= grip.on then grip.on = on; grip:EnableMouse(on) end
+end
+
 -- own - вікно, яке гра не розставляє: { точка... }, куди вертати
 function A.Draggable(f, own)
     local name = f and f.GetName and f:GetName()
@@ -63,6 +88,8 @@ function A.Draggable(f, own)
                 w:HookScript("OnDragStop", function() Stop(f) end)
             end
         end
+        grip.on = true
+        grip:SetScript("OnUpdate", Yield)
         grip:SetScript("OnMouseUp", function(_, b) if b == "RightButton" and IsControlKeyDown() then Home(f) end end)
         f:HookScript("OnHide", function() if f.amdirBusy then Stop(f) end end)
         f:HookScript("OnShow", function() Put(f) end)
