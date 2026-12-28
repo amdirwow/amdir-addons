@@ -85,7 +85,10 @@ function A.DarkMap()
     for _, s in ipairs({ "WorldMapQuestScrollFrame", "WorldMapQuestDetailScrollFrame", "WorldMapQuestRewardScrollFrame" }) do Scroll(s) end
 end
 
+local dark
 function A.DarkPaper()
+    if dark then return end
+    dark = true
     for _, list in ipairs({ MATERIAL_TEXT_COLOR_TABLE, MATERIAL_TITLETEXT_COLOR_TABLE }) do
         for _, c in pairs(list) do c[1], c[2], c[3] = unpack(list == MATERIAL_TEXT_COLOR_TABLE and INK or HEAD) end
     end
@@ -150,7 +153,7 @@ function A.DarkPaper()
     for _, name in ipairs({ "QuestLogFrame", "QuestLogDetailFrame" }) do
         local f = _G[name]
         A.Strip(f)
-        Board(f, 10, -10, name == "QuestLogFrame" and -2 or -30, name == "QuestLogFrame" and 8 or 6)
+        f.amdirBoard = Board(f, 10, -10, name == "QuestLogFrame" and -2 or -30, name == "QuestLogFrame" and 8 or 6)
         Close(_G[name .. "CloseButton"])
     end
     A.Strip(EmptyQuestLogFrame)

@@ -114,6 +114,7 @@ local function Dropdown(f, name)
     for _, part in ipairs({ "Left", "Middle", "Right" }) do _G[name .. part]:SetTexture(nil) end
     local b = _G[name .. "Button"]
     local bg = CreateFrame("Frame", nil, f)
+    f.amdirBox = bg
     bg:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
     bg:SetPoint("TOPLEFT", _G[name .. "Left"], "TOPLEFT", 17, -19); bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
     A.Fill(bg, "BACKGROUND", C.panel):SetAllPoints()

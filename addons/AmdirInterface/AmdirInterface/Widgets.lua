@@ -45,6 +45,20 @@ function A.Button(parent, w, h, text, click, tip, tip2)
     return b
 end
 
+-- Написи на ігрових кнопках: один розмір і колір замість різнобою жовтих шрифтів гри.
+function A.ButtonFonts()
+    if A.FontPlain then return end
+    for key, c in pairs({ FontPlain = C.text, FontMute = C.mute, FontOn = { 1, 0.86, 0.52 } }) do
+        local f = CreateFont("AmdirInterface" .. key)
+        f:SetFont(A.TEXT, 12); f:SetTextColor(unpack(c)); f:SetShadowColor(0, 0, 0, 0.8); f:SetShadowOffset(1, -1)
+        A[key] = f
+    end
+end
+function A.ButtonFont(b)
+    A.ButtonFonts()
+    b:SetNormalFontObject(A.FontPlain); b:SetHighlightFontObject(A.FontPlain); b:SetDisabledFontObject(A.FontMute)
+end
+
 function A.Switch(parent, w, text, get, set, hint)
     local b = CreateFrame("Button", nil, parent)
     b:SetWidth(w); b:SetHeight(26)

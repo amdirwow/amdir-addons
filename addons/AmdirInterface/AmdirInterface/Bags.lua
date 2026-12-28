@@ -407,11 +407,11 @@ A:Module("bags", {
         local function Close() frame:Hide() end
         local function Toggle() if frame:IsShown() then frame:Hide() else frame:Show() end end
         ToggleBackpack, OpenBackpack, CloseBackpack = Toggle, Open, Close
-        local bagToggle, bagOpen, bagClose, isOpen = ToggleBag, OpenBag, CloseBag, IsBagOpen
+        local bagToggle, bagOpen, bagClose = ToggleBag, OpenBag, CloseBag
         ToggleBag = function(id) if id >= 0 and id <= 4 then Toggle() else bagToggle(id) end end
         OpenBag = function(id) if id >= 0 and id <= 4 then Open() else bagOpen(id) end end
         CloseBag = function(id) if id >= 0 and id <= 4 then Close() else bagClose(id) end end
-        IsBagOpen = function(id) if id >= 0 and id <= 4 then return frame:IsShown() and 1 or nil end return isOpen(id) end
+        -- IsBagOpen не підміняти: її читають мікрокнопки, і в бою гра блокувала вікно рейду
         OpenAllBags = function(force)
             local show = force or not frame:IsShown()
             if show then Open() else Close() end

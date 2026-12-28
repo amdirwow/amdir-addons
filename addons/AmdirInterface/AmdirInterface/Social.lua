@@ -25,6 +25,8 @@ local function Tabs(owner, prefix, n, l, t, r, b)
         if tab then
             tab.amdirSkin = true
             Bare(tab)
+            A.ButtonFonts() -- вибрану вкладку гра робить «вимкненою»
+            tab:SetNormalFontObject(A.FontPlain); tab:SetHighlightFontObject(A.FontPlain); tab:SetDisabledFontObject(A.FontOn)
             local box = CreateFrame("Frame", nil, tab)
             box:SetFrameLevel(math.max(0, tab:GetFrameLevel() - 1))
             box:SetPoint("TOPLEFT", l, t); box:SetPoint("BOTTOMRIGHT", r, b)
@@ -69,14 +71,49 @@ local function Rows(prefix, n)
     end
 end
 
+-- Рамка списків і карток: світліша за звичайну, бо на темному полотні та губилася
+local RIM = { 0.27, 0.31, 0.41 }
+
 -- Підкладка списку
 local function Bed(f, x1, y1, x2, y2)
     local p = CreateFrame("Frame", nil, f)
     p:SetFrameLevel(f:GetFrameLevel())
     p:SetPoint("TOPLEFT", FriendsFrame, x1, y1); p:SetPoint("BOTTOMRIGHT", FriendsFrame, "TOPLEFT", x2, y2)
     A.Fill(p, "BACKGROUND", C.black, 0.35):SetAllPoints()
-    A.Edge(p, C.line, 1, 0)
+    A.Edge(p, RIM, 1, 0)
     return p
+end
+
+-- Межі вмісту в координатах вікна
+local L, R = 21, 363
+
+-- Кнопки рядом: порівну на всю ширину, з однаковими проміжками
+local function Line(y, ...)
+    local all = { ... }
+    local gap = 6
+    local w = (R - L - gap * (#all - 1)) / #all
+    for i, b in ipairs(all) do
+        A.SkinPushButton(b); A.ButtonFont(b)
+        b:ClearAllPoints(); b:SetWidth(w); b:SetHeight(24)
+        b:SetPoint("TOPLEFT", FriendsFrame, "TOPLEFT", L + (i - 1) * (w + gap), y)
+    end
+end
+local FOOTER = -420
+
+-- Рядок списку: рівні стовпці, ледь помітне чергування, світлі імена. cols = { суфікс, x, ширина }
+local function Grid(prefix, n, top, step, cols)
+    for i = 1, n do
+        local b = _G[prefix .. i]
+        if b then
+            b:SetWidth(R - L - 14); b:SetHeight(step)
+            if i == 1 then b:ClearAllPoints(); b:SetPoint("TOPLEFT", FriendsFrame, "TOPLEFT", L + 1, top) end
+            if i % 2 == 0 then A.Fill(b, "BACKGROUND", { 1, 1, 1 }, 0.028):SetAllPoints() end
+            for _, c in ipairs(cols) do
+                local t = _G[prefix .. i .. c[1]]
+                t:ClearAllPoints(); t:SetPoint("LEFT", b, "LEFT", c[2], 0); t:SetWidth(c[3]); t:SetHeight(14)
+            end
+        end
+    end
 end
 
 local function Cross(b)
@@ -92,51 +129,38 @@ function A.SkinSocial()
     if not f or f.amdirSocial then return end
     f.amdirSocial = true
 
+    -- Полотно: ліворуч L, праворуч R, угорі заголовок, під ним рядок кнопок, далі список, унизу дії.
     Bare(f)
-    A.Sheet(f, f, 11, -12, -33, 76, C.ink, 0.96)
+    local sheet = A.Sheet(f, f, L - 10, -12, R + 10 - 384, 60, C.ink, 0.97)
+    sheet[1]:SetTexture(RIM[1], RIM[2], RIM[3], 1)
+    -- у рейді вікно вище: вісім груп окремими картками
+    function A.SizeSocial()
+        local more = f.selectedTab == 5 and GetNumRaidMembers() > 0 and 56 or 0
+        if f.amdirMore == more then return end
+        f.amdirMore = more
+        sheet[1]:SetPoint("BOTTOMRIGHT", f, R + 11 - 384, 59 - more)
+        sheet[2]:SetPoint("BOTTOMRIGHT", f, R + 10 - 384, 60 - more)
+        FriendsFrameTab1:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", L - 18, 27 - more)
+    end
+    hooksecurefunc("FriendsFrame_Update", A.SizeSocial)
+    local head = f:CreateTexture(nil, "ARTWORK")
+    head:SetTexture(C.panel[1], C.panel[2], C.panel[3], 1)
+    head:SetPoint("TOPLEFT", L - 10, -12); head:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", R + 10, -42)
+    local rule = f:CreateTexture(nil, "OVERLAY")
+    rule:SetTexture(C.line[1], C.line[2], C.line[3], 1)
+    rule:SetPoint("TOPLEFT", L - 10, -42); rule:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", R + 10, -42 - A.Px(f))
     local title = FriendsFrameTitleText
-    title:SetFont(A.TITLE, 16); title:SetTextColor(unpack(C.brass)); title:ClearAllPoints(); title:SetPoint("TOP", -11, -16)
+    title:SetFont(A.TITLE, 17); title:SetTextColor(unpack(C.brass)); title:SetJustifyH("LEFT"); title:SetWidth(R - L - 34); title:SetHeight(18)
+    title:ClearAllPoints(); title:SetPoint("TOPLEFT", L + 2, -18); title:SetDrawLayer("OVERLAY")
     Cross(FriendsFrameCloseButton)
-    FriendsFrameCloseButton:ClearAllPoints(); FriendsFrameCloseButton:SetPoint("TOPRIGHT", -39, -18)
+    FriendsFrameCloseButton:ClearAllPoints(); FriendsFrameCloseButton:SetPoint("TOPRIGHT", f, "TOPLEFT", R + 5, -16)
     Tabs(f, "FriendsFrameTab", 5, 8, -3, -8, 6)
+    for i = 1, 5 do
+        local t = _G["FriendsFrameTab" .. i]
+        t:ClearAllPoints()
+        if i == 1 then t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", L - 18, 27) else t:SetPoint("LEFT", _G["FriendsFrameTab" .. (i - 1)], "RIGHT", -12, 0) end
+    end
     if FriendsTabHeader then Tabs(FriendsTabHeader, "FriendsTabHeaderTab", 3, 2, -8, -2, 1) end
-
-    -- Carbonite кладе вікно до себе й додає свої вкладки: малюємо їх як наші
-    local function NxTabs()
-        local bar = Nx and Nx.Soc and Nx.Soc.Bar
-        for _, tab in pairs(bar and bar.Tab1 or {}) do
-            local but = tab.But2
-            local b = but.Frm
-            if not b.amdirSkin then
-                b.amdirSkin = true
-                b.tex:Hide()
-                local box = CreateFrame("Frame", nil, b)
-                box:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
-                box:SetPoint("TOPLEFT", 0, -1); box:SetPoint("BOTTOMRIGHT", 1, 0)
-                local fill = A.Fill(box, "BACKGROUND", C.raised)
-                fill:SetAllPoints()
-                A.Edge(box)
-                but.FSt:SetFont(A.TEXT, 11)
-                local function Paint()
-                    local on = but.Pre
-                    fill:SetTexture(on and 0.26 or C.raised[1], on and 0.21 or C.raised[2], on and 0.11 or C.raised[3], 1)
-                    box:SetEdge((on or but.Ove) and C.brass or C.line)
-                    if but.Ove and Nx.But.OvF then Nx.But.OvF:Hide() end
-                    but.FSt:SetText(tab.Nam); but.FSt:SetTextColor(unpack(on and C.text or C.brass))
-                    but.FSt:ClearAllPoints(); but.FSt:SetPoint("CENTER", 0, 0)
-                end
-                but.Upd = function(self) Nx.But.Upd(self); Paint() end
-                but.SetText = Paint
-                Paint()
-            end
-        end
-    end
-    local function Home()
-        if not NxSocial or NxSocial.amdirSkin then return end
-        NxSocial.amdirSkin = true
-        NxSocial:HookScript("OnShow", function() A.After("nxtabs", 0, NxTabs) end)
-        A.After("nxtabs", 0, NxTabs)
-    end
 
     for _, name in ipairs({ "FriendsListFrame", "IgnoreListFrame", "PendingListFrame", "WhoFrame", "GuildFrame", "GuildFrameLFGFrame", "GuildPlayerStatusFrame", "GuildStatusFrame", "ChannelFrame", "ChannelFrameVerticalBar", "RaidFrame" }) do Bare(_G[name]) end
     for _, name in ipairs({ "FriendsFrameFriendsScrollFrame", "FriendsFrameIgnoreScrollFrame", "FriendsFramePendingScrollFrame", "WhoListScrollFrame", "GuildListScrollFrame", "ChannelListScrollFrame", "ChannelRosterScrollFrame",
@@ -151,13 +175,90 @@ function A.SkinSocial()
     end
 
     Heads("WhoFrameColumnHeader", 5); Heads("GuildFrameColumnHeader", 4); Heads("GuildFrameGuildStatusColumnHeader", 4)
-    Bed(FriendsListFrame, 18, -96, 344, -410); Bed(IgnoreListFrame, 18, -96, 344, -410)
-    if PendingListFrame then Bed(PendingListFrame, 18, -96, 344, -410) end
-    Bed(WhoFrame, 18, -94, 344, -386)
-    Bed(GuildFrame, 18, -94, 344, -336); Bed(GuildFrame, 18, -340, 344, -406)
+    -- Друзі й чорний список
+    FriendsTabHeaderTab1:ClearAllPoints(); FriendsTabHeaderTab1:SetPoint("TOPLEFT", f, "TOPLEFT", L + 58, -42)
+    FriendsFrameStatusDropDown:ClearAllPoints(); FriendsFrameStatusDropDown:SetPoint("TOPLEFT", f, "TOPLEFT", L - 17, -47)
+    Bed(FriendsListFrame, L, -82, R, -410); Bed(IgnoreListFrame, L, -82, R, -410)
+    if PendingListFrame then Bed(PendingListFrame, L, -82, R, -410) end
+    FriendsFrameFriendsScrollFrame:ClearAllPoints(); FriendsFrameFriendsScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", L + 6, -88)
+    FriendsFrameFriendsScrollFrame:SetHeight(316); FriendsFrameFriendsScrollFrame:SetWidth(R - L - 24)
+    -- смужка гортання потрібна лише тоді, коли є що гортати
+    local function Friends()
+        local bar = FriendsFrameFriendsScrollFrameScrollBar
+        bar:SetAlpha((select(2, bar:GetMinMaxValues()) or 0) > 0 and 1 or 0)
+        for i = 1, 30 do local b = _G["FriendsFrameFriendsScrollFrameButton" .. i]; if b then b:SetWidth(R - L - 26) end end
+    end
+    hooksecurefunc("FriendsList_Update", Friends)
+    f:HookScript("OnShow", Friends)
+    Line(FOOTER, FriendsFrameAddFriendButton, FriendsFrameSendMessageButton)
 
-    Bed(ChannelFrame, 18, -70, 176, -410); Bed(ChannelFrame, 180, -70, 344, -380)
-    WhoFrameEditBox:SetHeight(20); WhoFrameEditBox:SetWidth(314); WhoFrameEditBox:ClearAllPoints(); WhoFrameEditBox:SetPoint("BOTTOMLEFT", FriendsFrame, "BOTTOMLEFT", 24, 105)
+    -- Хто
+    Bed(WhoFrame, L, -52, R, -378)
+    for i, b in ipairs({ WhoFrameColumnHeader1, WhoFrameColumnHeader2, WhoFrameColumnHeader3, WhoFrameColumnHeader4 }) do
+        b:ClearAllPoints(); b:SetPoint("TOPLEFT", f, "TOPLEFT", L + ({ 1, 121, 221, 251 })[i], -53)
+    end
+    local function WhoHeads() WhoFrameColumn_SetWidth(WhoFrameColumnHeader1, 118); WhoFrameColumn_SetWidth(WhoFrameColumnHeader2, 100); WhoFrameColumn_SetWidth(WhoFrameColumnHeader3, 30); WhoFrameColumn_SetWidth(WhoFrameColumnHeader4, 90) end
+    WhoHeads()
+    Grid("WhoFrameButton", 17, -79, 17.5, { { "Name", 8, 112 }, { "Variable", 126, 94 }, { "Level", 224, 22 }, { "Class", 254, 74 } })
+    WhoListScrollFrame:ClearAllPoints(); WhoListScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", L, -79); WhoListScrollFrame:SetWidth(R - L - 13); WhoListScrollFrame:SetHeight(297)
+    WhoFrameTotals:ClearAllPoints(); WhoFrameTotals:SetPoint("TOPLEFT", f, "TOPLEFT", L + 124, -388); WhoFrameTotals:SetWidth(R - L - 126); WhoFrameTotals:SetJustifyH("RIGHT")
+    WhoFrameEditBox:SetHeight(20); WhoFrameEditBox:SetWidth(112); WhoFrameEditBox:ClearAllPoints(); WhoFrameEditBox:SetPoint("TOPLEFT", f, "TOPLEFT", L + 5, -386)
+    Line(FOOTER, WhoFrameWhoButton, WhoFrameAddFriendButton, WhoFrameGroupInviteButton)
+    hooksecurefunc("WhoList_Update", function()
+        WhoHeads()
+        for i = 1, 17 do
+            _G["WhoFrameButton" .. i .. "Variable"]:SetWidth(94); _G["WhoFrameButton" .. i .. "Variable"]:SetTextColor(unpack(C.mute))
+            _G["WhoFrameButton" .. i .. "Name"]:SetTextColor(unpack(C.text))
+        end
+    end)
+
+    -- Гільдія
+    Bed(GuildFrame, L, -80, R, -324); Bed(GuildFrame, L, -350, R, -412)
+    GuildFrameLFGFrame:ClearAllPoints(); GuildFrameLFGFrame:SetPoint("TOPRIGHT", f, "TOPLEFT", R + 8, -49)
+    for _, head in ipairs({ "GuildFrameColumnHeader", "GuildFrameGuildStatusColumnHeader" }) do
+        for i = 1, 4 do local b = _G[head .. i]; b:ClearAllPoints(); b:SetPoint("TOPLEFT", f, "TOPLEFT", L + (head == "GuildFrameColumnHeader" and { 1, 121, 221, 251 } or { 1, 109, 173, 262 })[i], -81) end
+    end
+    local function GuildHeads()
+        for i, w in ipairs({ 118, 100, 30, 90 }) do WhoFrameColumn_SetWidth(_G["GuildFrameColumnHeader" .. i], w) end
+        for i, w in ipairs({ 106, 62, 87, 79 }) do WhoFrameColumn_SetWidth(_G["GuildFrameGuildStatusColumnHeader" .. i], w) end
+        GuildFrameGuildListToggleButton:ClearAllPoints(); GuildFrameGuildListToggleButton:SetPoint("TOPRIGHT", f, "TOPLEFT", R, -326)
+        GuildFrameGuildListToggleButton:SetWidth(20); GuildFrameGuildListToggleButton:SetHeight(20)
+    end
+    Grid("GuildFrameButton", 13, -107, 16.5, { { "Name", 8, 112 }, { "Zone", 126, 94 }, { "Level", 224, 22 }, { "Class", 254, 74 } })
+    Grid("GuildFrameGuildStatusButton", 13, -107, 16.5, { { "Name", 8, 100 }, { "Rank", 113, 58 }, { "Note", 177, 82 }, { "Online", 266, 66 } })
+    GuildListScrollFrame:ClearAllPoints(); GuildListScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", L, -107); GuildListScrollFrame:SetWidth(R - L - 13); GuildListScrollFrame:SetHeight(215)
+    GuildFrameTotals:ClearAllPoints(); GuildFrameTotals:SetPoint("TOPLEFT", f, "TOPLEFT", L + 2, -329)
+    GuildFrameNotesLabel:ClearAllPoints(); GuildFrameNotesLabel:SetPoint("TOPLEFT", f, "TOPLEFT", L + 8, -356)
+    GuildFrameNotesText:SetWidth(R - L - 16); GuildFrameNotesText:SetHeight(36)
+    Line(FOOTER, GuildFrameGuildInformationButton, GuildFrameAddMemberButton, GuildFrameControlButton)
+    GuildHeads()
+    hooksecurefunc("GuildStatus_Update", function()
+        GuildHeads()
+        for i = 1, 13 do
+            local b, s = _G["GuildFrameButton" .. i], _G["GuildFrameGuildStatusButton" .. i]
+            _G["GuildFrameButton" .. i .. "Zone"]:SetWidth(94); _G["GuildFrameGuildStatusButton" .. i .. "Note"]:SetWidth(82)
+            local on = b.guildIndex and select(9, GetGuildRosterInfo(b.guildIndex))
+            if on then _G["GuildFrameButton" .. i .. "Name"]:SetTextColor(unpack(C.text)); _G["GuildFrameButton" .. i .. "Zone"]:SetTextColor(unpack(C.mute)) end
+            if s.guildIndex and select(9, GetGuildRosterInfo(s.guildIndex)) then _G["GuildFrameGuildStatusButton" .. i .. "Name"]:SetTextColor(unpack(C.text)) end
+        end
+    end)
+
+    -- Канали
+    Bed(ChannelFrame, L, -80, 188, -410); Bed(ChannelFrame, 194, -80, R, -410)
+    ChannelFrameAutoJoin:ClearAllPoints(); ChannelFrameAutoJoin:SetPoint("TOPLEFT", f, "TOPLEFT", L + 2, -56)
+    ChannelListScrollFrame:ClearAllPoints(); ChannelListScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", L + 5, -85); ChannelListScrollFrame:SetHeight(320)
+    ChannelMemberButton1:ClearAllPoints(); ChannelMemberButton1:SetPoint("TOPLEFT", f, "TOPLEFT", 200, -102)
+    ChannelRosterChannelName:ClearAllPoints(); ChannelRosterChannelName:SetPoint("TOPLEFT", f, "TOPLEFT", 203, -86)
+    ChannelRosterScrollFrame:ClearAllPoints(); ChannelRosterScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 194, -84); ChannelRosterScrollFrame:SetWidth(R - 194 - 13); ChannelRosterScrollFrame:SetHeight(322)
+    A.SkinPushButton(ChannelFrameNewButton); A.ButtonFont(ChannelFrameNewButton)
+    ChannelFrameNewButton:ClearAllPoints(); ChannelFrameNewButton:SetWidth(110); ChannelFrameNewButton:SetHeight(24); ChannelFrameNewButton:SetPoint("TOPRIGHT", f, "TOPLEFT", R, FOOTER)
+
+    -- Рейд, поки групи немає
+    RaidFrameRaidDescription:ClearAllPoints(); RaidFrameRaidDescription:SetPoint("TOPLEFT", f, "TOPLEFT", L + 4, -92); RaidFrameRaidDescription:SetWidth(R - L - 8)
+    RaidFrameRaidDescription:SetTextColor(unpack(C.text)); RaidFrameRaidBrowserDescription:SetTextColor(unpack(C.mute)); RaidFrameRaidBrowserDescription:SetWidth(R - L - 8)
+    A.SkinPushButton(RaidFrameNotInRaidRaidBrowserButton); A.ButtonFont(RaidFrameNotInRaidRaidBrowserButton); RaidFrameNotInRaidRaidBrowserButton:SetHeight(26)
+    for _, b in ipairs({ RaidFrameConvertToRaidButton, RaidFrameRaidInfoButton }) do A.SkinPushButton(b); A.ButtonFont(b); b:SetHeight(24); b:SetWidth(130); b:ClearAllPoints() end
+    RaidFrameConvertToRaidButton:SetPoint("TOPLEFT", f, "TOPLEFT", L, -50); RaidFrameRaidInfoButton:SetPoint("TOPRIGHT", f, "TOPLEFT", R, -50)
 
     for _, name in ipairs({ "GuildInfoEditBox", "AddFriendNoteEditBox", "FriendsFriendsNoteEditBox" }) do if _G[name] then _G[name].amdirSkin = true end end -- рамка вже є в полотна довкола
     for _, name in ipairs({ "AddFriendNoteFrame", "FriendsFriendsNoteFrame" }) do
@@ -194,15 +295,25 @@ function A.SkinSocial()
         if mask then for _, r in ipairs({ mask:GetRegions() }) do if r:IsObjectType("FontString") then r:SetFont(A.TEXT, 11) end end end
     end
 
+    -- кнопки чорного списку: гра міняє їм ширину, а третя з'являється лише з увімкненим голосом
+    function A.PlaceIgnore()
+        if FriendsFrameMutePlayerButton:IsShown() then Line(FOOTER, FriendsFrameIgnorePlayerButton, FriendsFrameMutePlayerButton, FriendsFrameUnsquelchButton)
+        else Line(FOOTER, FriendsFrameIgnorePlayerButton, FriendsFrameUnsquelchButton) end
+    end
+    hooksecurefunc("FriendsFrame_Update", A.PlaceIgnore)
+
     local function Fill()
-        Home()
         kit.Inside(f, true)
+        -- вибір стовпця сидить рівно в заголовку
+        local pick = WhoFrameDropDown.amdirBox
+        if pick then pick:ClearAllPoints(); pick:SetPoint("TOPLEFT", WhoFrameColumnHeader2, 0, -1); pick:SetPoint("BOTTOMRIGHT", WhoFrameColumnHeader2, -2, 1) end
+        for _, name in ipairs({ "AmdirVoiceGuildButton", "FriendsFrameIgnorePlayerButton", "FriendsFrameUnsquelchButton", "FriendsFrameMutePlayerButton" }) do if _G[name] then A.ButtonFont(_G[name]) end end
         Rows("FriendsFrameFriendsScrollFrameButton", 30); Rows("FriendsFrameIgnoreButton", 30); Rows("WhoFrameButton", 17)
         Channels(); Rows("GuildFrameButton", 13); Rows("GuildFrameGuildStatusButton", 13)
+        A.PlaceIgnore()
     end
     -- кнопка гільд-войсу з'являється пізніше за вікно
     for _, w in ipairs({ f, WhoFrame, GuildFrame, ChannelFrame, RaidFrame }) do w:HookScript("OnShow", Fill) end
-    hooksecurefunc(f, "SetParent", Home)
     Fill()
     A.SkinRaid()
 end
@@ -213,16 +324,15 @@ local home = {}
 local function Top()
     local look, ready, info = RaidFrameRaidBrowserButton, RaidFrameReadyCheckButton, RaidFrameRaidInfoButton
     if not look or not ready or not info then return end
-    for _, b in ipairs({ look, info }) do if not home[b] then home[b] = { b:GetPoint() } end end
     if GetNumRaidMembers() == 0 then
-        if home.moved then home.moved = nil; for _, b in ipairs({ look, info }) do b:ClearAllPoints(); b:SetPoint(unpack(home[b])) end end
+        if home.moved then
+            home.moved = nil
+            RaidFrameRaidInfoButton:SetWidth(130); info:ClearAllPoints(); info:SetPoint("TOPRIGHT", FriendsFrame, "TOPLEFT", R, -50)
+        end
         return
     end
     home.moved = true
-    local three = ready:IsShown()
-    look:ClearAllPoints(); look:SetPoint("TOPLEFT", RaidFrame, "TOPLEFT", three and 44 or 90, -37)
-    if three then ready:ClearAllPoints(); ready:SetPoint("LEFT", look, "RIGHT", 2, 0) end
-    info:ClearAllPoints(); info:SetPoint("LEFT", three and ready or look, "RIGHT", 2, 0)
+    if ready:IsShown() then Line(-50, look, ready, info) else Line(-50, look, info) end
 end
 local function Raid()
     for g = 1, 8 do
@@ -230,8 +340,21 @@ local function Raid()
         if f and not f.amdirSkin then
             f.amdirSkin = true
             Bare(f)
+            local label = _G["RaidGroup" .. g .. "Label"]
+            local head = label and label:GetFontString()
+            if head then head:ClearAllPoints(); head:SetPoint("LEFT", 6, 1) end
+            -- картка групи: рамка, смуга заголовка з кількістю, відступи від рядків
+            local card = CreateFrame("Frame", nil, f)
+            card:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
+            card:SetPoint("TOPLEFT", -2, 17); card:SetPoint("BOTTOMRIGHT", 3, -2)
+            A.Fill(card, "BACKGROUND", C.panel, 0.75):SetAllPoints()
+            local strip = A.Fill(card, "BORDER", C.raised, 1)
+            strip:SetPoint("TOPLEFT"); strip:SetPoint("BOTTOMRIGHT", card, "TOPRIGHT", 0, -17)
+            A.Edge(card, RIM, 1, 0, "ARTWORK")
+            f.amdirCount = A.Text(card, 10, C.mute, "RIGHT"); f.amdirCount:SetPoint("TOPRIGHT", -7, -3)
             for i = 1, 5 do
                 local b = _G["RaidGroup" .. g .. "Slot" .. i]
+                for _, t in ipairs({ b:GetRegions() }) do if t:IsObjectType("FontString") then t:ClearAllPoints(); t:SetPoint("LEFT", 6, 0) end end
                 local bg = A.Fill(b, "BACKGROUND", C.black, 0.35)
                 bg:SetPoint("TOPLEFT", 1, -1); bg:SetPoint("BOTTOMRIGHT", -1, 1)
                 local h = b:GetHighlightTexture()
@@ -252,6 +375,12 @@ local function Raid()
             end
         end
     end
+    A.Safe("raidcards", function()
+        for g = 1, 8 do
+            local f = _G["RaidGroup" .. g]
+            if f then f:ClearAllPoints(); f:SetPoint("TOPLEFT", FriendsFrame, "TOPLEFT", L + 2 + (g - 1) % 2 * 175, -99 - math.floor((g - 1) / 2) * 105) end
+        end
+    end)
     -- іконки класів збоку: у грі картинка зсунута з кнопки під кам'яну вкладку, садимо її рівно на кнопку
     local coords = {}
     for _, v in pairs(RAID_CLASS_BUTTONS) do coords[v.button] = v.coords end
@@ -266,21 +395,22 @@ local function Raid()
             local c = coords[i]
             if c then local x, y = (c[2] - c[1]) * 0.12, (c[4] - c[3]) * 0.12; icon:SetTexCoord(c[1] + x, c[2] - x, c[3] + y, c[4] - y) end
             A.Edge(b, C.line, 1, 0, "OVERLAY")
-            if i == 13 then b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", RaidFrame, "BOTTOMRIGHT", -29, 95) end
+            if i == 13 then b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", RaidFrame, "BOTTOMRIGHT", -8, 95) end
         end
     end
     if A.raidRows then return end
     A.raidRows = true
-    -- рядок гравця: місце під три значки, довше ім'я, клас - іконкою
+    -- рядок гравця: ім'я від лівого краю, за ним три значки, рівень і клас іконкою
     local function Members()
         Top()
+        A.SizeSocial()
         for i = 1, GetNumRaidMembers() do
             local b = _G["RaidGroupButton" .. i]
             if b and b.name then
                 local class = _G["RaidGroupButton" .. i .. "Class"]
                 if not b.amdirClass then
                     local name, level = _G["RaidGroupButton" .. i .. "Name"], _G["RaidGroupButton" .. i .. "Level"]
-                    name:SetWidth(82); name:ClearAllPoints(); name:SetPoint("LEFT", 36, 0)
+                    name:SetWidth(79); name:ClearAllPoints(); name:SetPoint("LEFT", 6, 0); name:SetJustifyH("LEFT")
                     level:ClearAllPoints(); level:SetPoint("LEFT", 120, 0)
                     class:Hide()
                     local t = b:CreateTexture(nil, "OVERLAY")
@@ -288,6 +418,14 @@ local function Raid()
                     t:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
                     b.amdirClass = t
                 end
+                -- звання, роль і здобич: гра щоразу садить їх на лівий край, тобто на ім'я
+                local at = 86
+                for _, n in ipairs({ "Rank", "Role", "Loot" }) do
+                    local icon = _G["RaidGroupButton" .. i .. n]
+                    if icon and icon:IsShown() then icon:ClearAllPoints(); icon:SetPoint("LEFT", b, at, 0); at = at + 11 end
+                end
+                local check = _G["RaidGroupButton" .. i .. "ReadyCheck"]
+                if check then check:ClearAllPoints(); check:SetPoint("LEFT", b, 108, 0) end
                 local c = CLASS_ICON_TCOORDS[b.class or ""]
                 if c then
                     local x, y = (c[2] - c[1]) * 0.12, (c[4] - c[3]) * 0.12
@@ -298,10 +436,15 @@ local function Raid()
             end
         end
         -- «Пусто» під зайнятим місцем: хвостик літери визирав з-під рядка
-        for g = 1, 8 do for i = 1, 5 do
+        for g = 1, 8 do local count = 0; for i = 1, 5 do
             local slot = _G["RaidGroup" .. g .. "Slot" .. i]
             for _, t in ipairs({ slot:GetRegions() }) do if t:IsObjectType("FontString") then t:SetAlpha(slot.button and 0 or 1) end end
-        end end
+            if slot.button then count = count + 1 end
+        end
+            local text = _G["RaidGroup" .. g].amdirCount
+            _G["RaidGroup" .. g]:SetAlpha(count > 0 and 1 or 0.8) -- гра гасить порожні групи до половини, рамка зникала
+            text:SetText(count .. "/5"); text:SetTextColor(unpack(count > 0 and C.text or C.mute))
+        end
     end
     hooksecurefunc("RaidGroupFrame_Update", Members)
     Members()

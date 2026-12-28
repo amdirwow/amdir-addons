@@ -9,7 +9,7 @@ local GROUPS = {
     { "Бій", { "combat", "units", "raid", "plates", "cast", "targetfx", "cooldowns", "meter", "tops" } },
     { "Панелі й карта", { "bars", "auras", "minimap", "buttons", "info" } },
     { "Чат", { "chat", "chatplus", "chatbar" } },
-    { "Сумка й вікна", { "bags", "windows", "skins", "tooltip", "notices", "rolls", "fonts" } },
+    { "Сумка й вікна", { "bags", "quests", "drag", "windows", "skins", "tooltip", "notices", "rolls", "fonts" } },
 }
 local heads, unfolded = {}, nil
 local function GroupOf(id) for i, g in ipairs(GROUPS) do for _, m in ipairs(g[2]) do if m == id then return i end end end end
