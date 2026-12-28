@@ -153,6 +153,9 @@ local function Row(n)
     return r
 end
 
+-- Назви зон клієнт віддає російськими. Українізатор підміняє їх на екрані із запізненням, тож беремо його таблицю самі.
+local function Zone(title) return AmdirUkrainizerZones and AmdirUkrainizerZones[title] or title end
+
 local function Clamp() first = math.max(0, math.min(first, #list - ROWS)) end
 
 function A.DrawQuests()
@@ -168,7 +171,7 @@ function A.DrawQuests()
             if q.head then
                 r.level:SetText(""); r.watch:Hide()
                 r.name:SetPoint("LEFT", 8, 0); r.name:SetPoint("RIGHT", -28, 0)
-                r.name:SetText(q.title); r.name:SetTextColor(unpack(C.brass))
+                r.name:SetText(Zone(q.title)); r.name:SetTextColor(unpack(C.brass))
                 r.side:SetText(field:GetText() ~= "" and "" or q.folded and "+" or "-"); r.side:SetTextColor(unpack(C.brass))
             else
                 local c = GetQuestDifficultyColor(q.level)
