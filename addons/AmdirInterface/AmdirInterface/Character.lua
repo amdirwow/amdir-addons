@@ -242,6 +242,11 @@ local function Skills()
     end
     for i = 1, shown do Bar("SkillRankFrame" .. i); Strip(_G["SkillTypeLabel" .. i]) end
     Bar("SkillDetailStatusBar")
+    local drop = SkillDetailStatusBarUnlearnButton -- «Відмовитися від навички»
+    if drop then
+        Blank(drop); A.Cross(drop)
+        drop:ClearAllPoints(); drop:SetPoint("LEFT", SkillDetailStatusBar, "RIGHT", 6, 0)
+    end
     hooksecurefunc("SkillFrame_SetStatusBar", function(i, index) Tint("SkillRankFrame" .. i, index) end)
     hooksecurefunc("SkillFrame_UpdateSkills", function()
         for i = 1, shown do local b = _G["SkillTypeLabel" .. i]; if b:IsShown() then Fold(b, 11); b:GetFontString():SetTextColor(unpack(C.brass)) end end
@@ -252,6 +257,9 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- Валюта
+
+-- у самій грі ці заголовки лишилися російськими
+local GROUPS = { ["Разное"] = "Різне", ["Подземелья и рейды"] = "Підземелля й рейди", ["Неактивно"] = "Неактивні", ["Праздники"] = "Свята", ["Рейд"] = "Рейд" }
 
 local function Tokens()
     local page = TokenFrame
@@ -273,7 +281,7 @@ local function Tokens()
                 b.amdirSign = A.Text(b, 13, C.brass, "RIGHT"); b.amdirSign:SetPoint("RIGHT", -8, 0)
                 b.highlight:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.18)
             end
-            if b.isHeader then b.amdirStrip:Show(); b.amdirSign:SetText(b.isExpanded and "-" or "+") else b.amdirStrip:Hide(); b.amdirSign:SetText("") end
+            if b.isHeader then local uk = GROUPS[b:GetText() or ""]; if uk then b:SetText(uk) end; b.amdirStrip:Show(); b.amdirSign:SetText(b.isExpanded and "-" or "+") else b.amdirStrip:Hide(); b.amdirSign:SetText("") end
             if b.name then b.name:SetTextColor(unpack(b.isHeader and C.brass or C.text)) end
         end
     end
@@ -307,10 +315,18 @@ function A.SkinCharacter()
     A.SkinTabs(f, "CharacterFrameTab", 5, 8, -3, -8, 6)
     -- гра пересуває вкладки, коли ховає сторінку вихованців, тож ставимо їх щоразу; прихована місця не займає
     local function Places()
+        -- ширина - за написом: поля навколо нього стискаємо, доки весь ряд не влізе у вікно
         local last
+        local n, text = 0, 0
+        for i = 1, 5 do
+            local t = _G["CharacterFrameTab" .. i]
+            if t:IsShown() then _G[t:GetName() .. "Text"]:SetWidth(0); n = n + 1; text = text + t:GetTextWidth() end
+        end
+        local pad = math.min(18, (R - L + 16 - 2 * (n - 1) - text) / math.max(1, n))
         for i = 1, 5 do
             local t = _G["CharacterFrameTab" .. i]
             if t:IsShown() then
+                t:SetWidth(t:GetTextWidth() + pad + 16)
                 t:ClearAllPoints()
                 if last then t:SetPoint("LEFT", last, "RIGHT", -14, 0) else t:SetPoint("BOTTOMLEFT", f, L - 16, 45) end
                 last = t
@@ -321,6 +337,8 @@ function A.SkinCharacter()
     f:HookScript("OnShow", Places)
     if PetPaperDollFrame_UpdateTabs then hooksecurefunc("PetPaperDollFrame_UpdateTabs", Places) end
     if PetTab_Update then hooksecurefunc("PetTab_Update", Places) end
+    if CharacterFrame_TabBoundsCheck then hooksecurefunc("CharacterFrame_TabBoundsCheck", Places) end
+    hooksecurefunc("PanelTemplates_UpdateTabs", function(who) if who == f then Places() end end)
     Places()
     Doll(); Pets(); Reputation(); Skills(); Tokens()
     A:On("ADDON_LOADED", function(_, addon) if addon == "Blizzard_TokenUI" then Tokens() end end)

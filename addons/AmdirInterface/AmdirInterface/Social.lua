@@ -270,9 +270,13 @@ function A.SkinSocial()
     Bed(ChannelFrame, L, -80, 188, -410); Bed(ChannelFrame, 194, -80, R, -410)
     ChannelFrameAutoJoin:ClearAllPoints(); ChannelFrameAutoJoin:SetPoint("TOPLEFT", f, "TOPLEFT", L + 2, -56)
     ChannelListScrollFrame:ClearAllPoints(); ChannelListScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", L + 5, -85); ChannelListScrollFrame:SetHeight(320)
-    ChannelMemberButton1:ClearAllPoints(); ChannelMemberButton1:SetPoint("TOPLEFT", f, "TOPLEFT", 200, -102)
+    -- гра щоразу повертає список учасників на своє місце, просто на назву каналу
+    local function Members() ChannelMemberButton1:ClearAllPoints(); ChannelMemberButton1:SetPoint("TOPLEFT", f, "TOPLEFT", 200, -102) end
+    for i = 1, MAX_CHANNEL_MEMBER_BUTTONS or 22 do _G["ChannelMemberButton" .. i]:SetHeight(13.8) end
+    hooksecurefunc("ChannelList_SetScroll", Members)
+    Members()
     ChannelRosterChannelName:ClearAllPoints(); ChannelRosterChannelName:SetPoint("TOPLEFT", f, "TOPLEFT", 203, -86)
-    ChannelRosterScrollFrame:ClearAllPoints(); ChannelRosterScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 194, -84); ChannelRosterScrollFrame:SetWidth(R - 194 - 13); ChannelRosterScrollFrame:SetHeight(322)
+    ChannelRosterScrollFrame:ClearAllPoints(); ChannelRosterScrollFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 194, -84); ChannelRosterScrollFrame:SetWidth(R - 194 - 21); ChannelRosterScrollFrame:SetHeight(322)
     A.SkinPushButton(ChannelFrameNewButton); A.ButtonFont(ChannelFrameNewButton)
     ChannelFrameNewButton:ClearAllPoints(); ChannelFrameNewButton:SetWidth(110); ChannelFrameNewButton:SetHeight(24); ChannelFrameNewButton:SetPoint("TOPRIGHT", f, "TOPLEFT", R, FOOTER)
 
