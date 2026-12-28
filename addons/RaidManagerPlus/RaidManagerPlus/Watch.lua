@@ -1,12 +1,12 @@
--- Raid Manager Plus: бойовий журнал - відновлення рейду, корисні закляття в чат, помилки на босах.
+-- Raid Manager Plus: бойовий журнал - відновлення рейду, корисні заклинання в чат, помилки на босах.
 local _, R = ...
 local Print = R.Print
 
--- Куди писати про закляття кожної групи: "off", "me" (лише собі), "raid".
+-- Куди писати про заклинання кожної групи: "off", "me" (лише собі), "raid".
 R.CATS = {
     { id = "raid", name = "Рейдові", tip = "Героїзм, гімни, тотем мани, аури" },
     { id = "tank", name = "Прожимки танків", tip = "Коли танк увімкнув захист і коли той скінчився" },
-    { id = "save", name = "Порятунок", tip = "Длані, покладання рук, рятівні закляття жерців" },
+    { id = "save", name = "Порятунок", tip = "Длані, покладання рук, рятівні заклинання жерців" },
     { id = "res", name = "Воскресіння", tip = "Бойове воскресіння й камінь душі" },
     { id = "help", name = "Допомога", tip = "Озаріння, придання сил, перенаправлення" },
     { id = "arms", name = "Роззброєння", tip = "Хто роззброїв ворога" },
@@ -73,10 +73,10 @@ R.SPELLS = {
     { id = 67826, cat = "food" },
 }
 
--- Журнал дає назву мовою клієнта, а рангів у закляття багато - тож шукаємо за назвою.
+-- Журнал дає назву мовою клієнта, а рангів у заклинання багато - тож шукаємо за назвою.
 local byName, byId = {}, {}
 for i, s in ipairs(R.SPELLS) do
-    s.order, s.kind = i, s.cat -- kind - рідний ряд: від нього залежить, як закляття ловити
+    s.order, s.kind = i, s.cat -- kind - рідний ряд: від нього залежить, як заклинання ловити
     s.name, _, s.icon = GetSpellInfo(s.id)
     byId[s.id] = s
     if s.name then byName[s.name] = s end
@@ -90,8 +90,8 @@ for id, what in pairs({ [69766] = "instability", [69770] = "backlash", [70106] =
 end
 local LIMIT = { instability = 3, chill = 6, prison = 10 } -- з якого стаку вже час кричати
 
-R.cd = {}   -- [ім'я][закляття] = коли буде готове
-R.seen = {} -- [ім'я][закляття] = бачили в справі
+R.cd = {}   -- [ім'я][заклинання] = коли буде готове
+R.seen = {} -- [ім'я][заклинання] = бачили в справі
 R.log = {}
 
 function R:LoadWatch()
@@ -107,15 +107,22 @@ function R:LoadWatch()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Ряди й порядок заклять: гравець перетягує їх мишкою. Без його правок у db лежить nil.
+-- Ряди й порядок заклинань: гравець перетягує їх мишкою, перейменовує, прибирає й додає свої. Без його правок у db лежить nil.
+-- w.names - свої назви, w.gone - прибрані рідні ряди, w.own - ряди гравця. "none" - заклинання без ряду: у чат не йдуть.
+
+R.MAXROWS = 12
 
 function R:LoadSets()
     local w = self.db.watch
-    local cats, taken = {}, {}
-    for _, c in ipairs(R.CATS) do cats[c.id] = c end
-    R.ROWS, R.SETS = {}, {}
-    for _, id in ipairs(w.rows or {}) do if cats[id] and not taken[id] then taken[id] = true; table.insert(R.ROWS, cats[id]) end end
-    for _, c in ipairs(R.CATS) do R.SETS[c.id] = {}; if not taken[c.id] then table.insert(R.ROWS, c) end end
+    local names, gone, own = w.names or {}, w.gone or {}, w.own or {}
+    local all, taken = {}, {}
+    R.CAT = {}
+    for _, c in ipairs(R.CATS) do if not gone[c.id] then all[#all + 1] = { id = c.id, name = names[c.id] or c.name, tip = c.tip } end end
+    for _, id in ipairs(own) do all[#all + 1] = { id = id, name = names[id] or "Мій набір", tip = "Власний набір. Перетягни сюди заклинання з інших рядів", own = true } end
+    for _, c in ipairs(all) do R.CAT[c.id] = c; w.mode[c.id] = w.mode[c.id] or "me" end
+    R.ROWS, R.SETS = {}, { none = {} }
+    for _, id in ipairs(w.rows or {}) do if R.CAT[id] and not taken[id] then taken[id] = true; table.insert(R.ROWS, R.CAT[id]) end end
+    for _, c in ipairs(all) do R.SETS[c.id] = {}; if not taken[c.id] then table.insert(R.ROWS, c) end end
     local used = {}
     for cat, list in pairs(w.sets or {}) do
         for _, id in ipairs(R.SETS[cat] and list or {}) do
@@ -123,19 +130,70 @@ function R:LoadSets()
             if s and not used[id] then used[id] = true; table.insert(R.SETS[cat], s) end
         end
     end
-    for _, s in ipairs(R.SPELLS) do if not used[s.id] then table.insert(R.SETS[s.kind], s) end end -- нові закляття стають у свій ряд
+    for _, s in ipairs(R.SPELLS) do if not used[s.id] then table.insert(R.SETS[s.kind] or R.SETS.none, s) end end -- нові заклинання стають у свій ряд
     local n = 0
-    for _, c in ipairs(R.ROWS) do for _, s in ipairs(R.SETS[c.id]) do n = n + 1; s.cat, s.order = c.id, n end end
+    local function Number(id) for _, s in ipairs(R.SETS[id]) do n = n + 1; s.cat, s.order = id, n end end
+    for _, c in ipairs(R.ROWS) do Number(c.id) end
+    Number("none")
 end
 
 local function SaveSets()
     local w = R.db.watch
     w.rows, w.sets = {}, {}
-    for i, c in ipairs(R.ROWS) do
-        w.rows[i], w.sets[c.id] = c.id, {}
-        for j, s in ipairs(R.SETS[c.id]) do w.sets[c.id][j] = s.id end
+    for i, c in ipairs(R.ROWS) do w.rows[i] = c.id end
+    for id, list in pairs(R.SETS) do
+        w.sets[id] = {}
+        for j, s in ipairs(list) do w.sets[id][j] = s.id end
     end
     R:LoadSets()
+end
+
+-- Куди писати про ряд; прибраний ряд мовчить.
+function R:Mode(cat) return R.CAT[cat] and self.db.watch.mode[cat] or "off" end
+
+function R:AddRow()
+    local w = self.db.watch
+    if #R.ROWS >= R.MAXROWS then return end
+    w.own = w.own or {}
+    local n = 1
+    while R.CAT["own" .. n] do n = n + 1 end
+    table.insert(w.own, "own" .. n)
+    self:LoadSets()
+    SaveSets()
+    return "own" .. n
+end
+function R:RemoveRow(id)
+    local w = self.db.watch
+    if not R.CAT[id] then return end
+    for _, s in ipairs(R.SETS[id]) do table.insert(R.SETS.none, s) end
+    R.SETS[id] = {}
+    SaveSets()
+    if R.CAT[id].own then
+        for i, v in ipairs(w.own) do if v == id then table.remove(w.own, i) break end end
+        w.mode[id] = nil
+        if w.names then w.names[id] = nil end
+    else
+        w.gone = w.gone or {}
+        w.gone[id] = true
+    end
+    self:LoadSets()
+    SaveSets()
+end
+function R:RestoreRow(id)
+    if #R.ROWS >= R.MAXROWS then return end
+    self.db.watch.gone[id] = nil
+    self:LoadSets()
+    SaveSets()
+end
+-- Порожня назва повертає звичну.
+function R:RenameRow(id, name)
+    local w = self.db.watch
+    if not R.CAT[id] then return end
+    name = name:gsub("|", ""):match("^%s*(.-)%s*$")
+    w.names = w.names or {}
+    w.names[id] = name ~= "" and name or nil
+    self:LoadSets()
+    SaveSets()
 end
 
 -- at - перед котрою за рахунком іконкою (рядом) поставити.
@@ -151,7 +209,12 @@ end
 function R:MoveRow(cat, at)
     for i, c in ipairs(R.ROWS) do if c.id == cat then Put(R.ROWS, i, R.ROWS, at) return end end
 end
-function R:ResetSets() self.db.watch.rows, self.db.watch.sets = nil, nil; self:LoadSets() end
+function R:ResetSets()
+    local w = self.db.watch
+    for _, id in ipairs(w.own or {}) do w.mode[id] = nil end
+    w.rows, w.sets, w.names, w.gone, w.own = nil, nil, nil, nil, nil
+    self:LoadSets()
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Повідомлення
@@ -176,8 +239,8 @@ function R:IsSpeaker()
     return best == me
 end
 
--- names - хто згаданий: у своєму чаті вони кольором класу, решта тексту біла.
-function R:Tell(cat, text, names)
+-- names - хто згаданий: у своєму чаті вони кольором класу, решта тексту біла. kind - рідний ряд заклинання.
+function R:Tell(cat, text, names, kind)
     local w = self.db.watch
     local own = text
     for _, n in ipairs(names or {}) do
@@ -187,8 +250,9 @@ function R:Tell(cat, text, names)
     self.log[#self.log + 1] = { at = date("%H:%M:%S"), text = own }
     if #self.log > 200 then table.remove(self.log, 1) end
     if self.DrawLog then self:DrawLog() end
-    local mode = w.mode[cat]
-    if mode == "off" or (w.onlyCombat and cat ~= "food" and cat ~= "boss" and not UnitAffectingCombat("player")) then return end
+    local mode = self:Mode(cat)
+    kind = kind or cat
+    if mode == "off" or (w.onlyCombat and kind ~= "food" and kind ~= "boss" and not UnitAffectingCombat("player")) then return end
     if mode == "raid" and self:IsSpeaker() then R.Say(text)
     elseif not w.onlyLead or R.CanManage() then DEFAULT_CHAT_FRAME:AddMessage(own, 1, 1, 1) end
 end
@@ -218,7 +282,7 @@ function R:BossDied(guid)
     end
 end
 
--- Рядки панелі: за закляттями, у межах закляття - хто готовий раніше.
+-- Рядки панелі: за заклинаннями, у межах заклинання - хто готовий раніше.
 function R:Cooldowns()
     local out, now, w = {}, GetTime(), self.db.watch
     for _, p in ipairs(self.list or {}) do
@@ -277,8 +341,8 @@ function R:FightCheck()
     fight = nil
     if #out == 0 then return end
     local w = self.db.watch
-    if w.mode.boss == "raid" and self:IsSpeaker() then R.SayList("Помилки за бій: ", out, "; ")
-    elseif w.mode.boss ~= "off" and (not w.onlyLead or R.CanManage()) then DEFAULT_CHAT_FRAME:AddMessage("Помилки за бій: " .. table.concat(out, "; "), 1, 1, 1) end
+    if self:Mode("boss") == "raid" and self:IsSpeaker() then R.SayList("Помилки за бій: ", out, "; ")
+    elseif self:Mode("boss") ~= "off" and (not w.onlyLead or R.CanManage()) then DEFAULT_CHAT_FRAME:AddMessage("Помилки за бій: " .. table.concat(out, "; "), 1, 1, 1) end
     self.log[#self.log + 1] = { at = date("%H:%M:%S"), text = "Помилки за бій: " .. table.concat(out, "; ") }
     if self.DrawLog then self:DrawLog() end
 end
@@ -352,14 +416,14 @@ function R:COMBAT_LOG_EVENT_UNFILTERED(_, sub, _, src, _, dst, dstName, _, id, s
         local c = clicks[src]
         if not c or GetTime() - c.at > 10 then c = { n = 0 }; clicks[src] = c end
         c.n, c.at = c.n + 1, GetTime()
-        if c.n == 4 then self:Tell(s.cat, src .. " виклацує їжу!", { src }) end
+        if c.n == 4 then self:Tell(s.cat, src .. " виклацує їжу!", { src }, s.kind) end
     end
     if self.db.watch.mute[s.id] then return end
     local link = GetSpellLink(id) or "[" .. spell .. "]"
     if s.kind == "tank" then
         if src == dstName and IsTank(p) then
-            if sub == "SPELL_AURA_APPLIED" and Fresh("on" .. src .. s.id, 1) then self:Tell(s.cat, src .. ": " .. link, { src })
-            elseif sub == "SPELL_AURA_REMOVED" and Fresh("no" .. src .. s.id, 1) then self:Tell(s.cat, src .. ": " .. link .. " скінчилось", { src }) end
+            if sub == "SPELL_AURA_APPLIED" and Fresh("on" .. src .. s.id, 1) then self:Tell(s.cat, src .. ": " .. link, { src }, s.kind)
+            elseif sub == "SPELL_AURA_REMOVED" and Fresh("no" .. src .. s.id, 1) then self:Tell(s.cat, src .. ": " .. link .. " скінчилось", { src }, s.kind) end
         end
         return
     end
@@ -367,7 +431,7 @@ function R:COMBAT_LOG_EVENT_UNFILTERED(_, sub, _, src, _, dst, dstName, _, id, s
     if s.create then hit = sub == "SPELL_CREATE" elseif s.aura then hit = sub == "SPELL_AURA_APPLIED" else hit = cast end
     if hit and Fresh(src .. s.id .. (dstName or ""), s.kind == "food" and 10 or 3) then
         local to = dstName and dstName ~= src and dstName or nil
-        self:Tell(s.cat, src .. ": " .. link .. (to and " на " .. to or ""), { src, to })
+        self:Tell(s.cat, src .. ": " .. link .. (to and " на " .. to or ""), { src, to }, s.kind)
     end
 end
 

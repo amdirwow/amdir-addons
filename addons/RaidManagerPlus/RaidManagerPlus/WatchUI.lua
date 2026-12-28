@@ -18,7 +18,7 @@ local function SpellButton(parent, s, size, click, isOn, more)
         self.icon:SetAlpha(on and 1 or 0.3)
     end
     b:SetScript("OnClick", function(self) PlaySound("igMainMenuOptionCheckBoxOn"); click(); self:Draw(); R:Changed() end)
-    b:SetScript("OnEnter", function(self) Tip(self, s.name, (s.cd and "Відновлення " .. R.Clock(s.cd) .. ". " or "") .. "Клік вмикає й вимикає." .. (more or "")) end)
+    b:SetScript("OnEnter", function(self) Tip(self, s.name, (s.cd and "Відновлення " .. R.Clock(s.cd) .. ". " or "") .. (type(more) == "function" and more() or "Клік вмикає й вимикає." .. (more or ""))) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
@@ -63,12 +63,12 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Вкладка "Бій"
 
-local LEFT, LOGROWS = 578, 21
+local LEFT, LOGROWS, MAXLOG = 578, 21, 28
 local logOffset = 0
 local MODES = { { "off", "Ні" }, { "me", "Мені" }, { "raid", "У рейд" } }
 
 -- Перетягування: іконка чи ряд їде за мишкою, риска показує, куди стане.
-local PITCH, ICONS, ROWH, TOP = 19.4, 288, 27, 17
+local PITCH, ICONS, ROWH, TOP, LOOSE = 19.4, 300, 27, 17, 92
 local ghost
 local function Drag(b, paint, target, drop)
     b:RegisterForDrag("LeftButton")
@@ -108,14 +108,17 @@ local function Drag(b, paint, target, drop)
         R:Changed()
     end)
 end
-local function Pitch(cat) return math.min(PITCH, (LEFT - ICONS) / math.max(1, #R.SETS[cat])) end
+-- Де в ряду починаються іконки: у рядку "Без набору" кнопок нема, тож місця більше.
+local function Start(cat) return cat == "none" and LOOSE or ICONS end
+local function Pitch(cat) return math.min(PITCH, (LEFT - Start(cat)) / math.max(1, #R.SETS[cat])) end
 local function SpellTarget(p, x, y, mark)
-    local c = R.ROWS[math.floor((y - TOP) / ROWH) + 1]
-    if not c or c.id == "boss" or x < ICONS - 20 or x > LEFT + 10 then return end
-    local step = Pitch(c.id)
-    local at = math.max(1, math.min(#R.SETS[c.id] + 1, math.floor((x - ICONS) / step + 0.5) + 1))
-    if mark then mark:ClearAllPoints(); Size(mark, 2, 22); mark:SetPoint("CENTER", p.rows[c.id], "LEFT", ICONS + (at - 1) * step - 1, 0) end
-    return c.id, at
+    local i = math.floor((y - TOP) / ROWH) + 1
+    local id = R.ROWS[i] and R.ROWS[i].id or i == #R.ROWS + 1 and p.none:IsShown() and "none"
+    if not id or id == "boss" or x < -20 or x > LEFT + 10 then return end
+    local step, from = Pitch(id), Start(id)
+    local at = math.max(1, math.min(#R.SETS[id] + 1, math.floor((x - from) / step + 0.5) + 1))
+    if mark then mark:ClearAllPoints(); Size(mark, 2, 22); mark:SetPoint("CENTER", id == "none" and p.none or p.rows[id], "LEFT", from + (at - 1) * step - 1, 0) end
+    return id, at
 end
 local function RowTarget(p, x, y, mark)
     if x < -20 or x > LEFT + 10 or y < 0 or y > TOP + #R.ROWS * ROWH + 14 then return end
@@ -124,89 +127,169 @@ local function RowTarget(p, x, y, mark)
     return at
 end
 
+StaticPopupDialogs["RAIDMANAGERPLUS_ROW"] = {
+    text = "Прибрати набір \"%s\"? Його заклинання лишаться внизу, в рядку \"Без набору\".", button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1,
+    OnAccept = function(_, id) R:RemoveRow(id); battle:Place(); R:Changed() end,
+}
+StaticPopupDialogs["RAIDMANAGERPLUS_ROWS"] = {
+    text = "Повернути набори й заклинання, як було спочатку? Власні набори й назви зникнуть.", button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1,
+    OnAccept = function() R:ResetSets(); battle:Place(); R:Changed() end,
+}
+
+-- Поле назви одне на всі ряди: стає поверх підпису. Enter і клік повз зберігають, Esc скасовує.
+local function Rename(id)
+    local p = battle
+    local e = p.field
+    if not e then
+        e = ui.Edit(p, 130, 22, "", nil, nil, 20)
+        e:SetTextInsets(4, 4, 0, 0)
+        e:HookScript("OnEditFocusLost", function(self)
+            local row, text = self.row, self:GetText()
+            self.row = nil
+            self:Hide()
+            if row and not self.cancel then R:RenameRow(row, text) end
+            p:Place()
+            R:Changed()
+        end)
+        e:SetScript("OnEscapePressed", function(self) self.cancel = true; self:ClearFocus() end)
+        e:HookScript("OnHide", function(self) if self.row then self:ClearFocus() end end)
+        p.field = e
+    end
+    if e.row then e:ClearFocus() end
+    e.row, e.cancel = id, nil
+    e:ClearAllPoints(); e:SetPoint("LEFT", p.rows[id], "LEFT", 0, 0)
+    e:SetFrameLevel(p.rows[id]:GetFrameLevel() + 6)
+    e:SetText(R.CAT[id].name)
+    e:Show(); e:SetFocus(); e:HighlightText()
+end
+
+local function CreateRow(p, id)
+    local w = R.db.watch
+    local row = CreateFrame("Button", nil, p)
+    Size(row, LEFT, 26)
+    row.label = Text(row, 12)
+    row.label:SetPoint("LEFT")
+    Size(row.label, 110, 14)
+    local function Named() return row:IsMouseOver() and GetCursorPosition() / row:GetEffectiveScale() - row:GetLeft() < 112 end
+    row:SetScript("OnEnter", function(self) local c = R.CAT[id]; if c then Tip(self, c.name, c.tip .. ". Клік по назві змінює її, а перетягнути можна весь ряд.") end end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row:SetScript("OnMouseDown", function(self) self.dragged = nil end)
+    row:SetScript("OnClick", function(self) if not self.dragged and Named() then GameTooltip:Hide(); Rename(id) end end)
+    row.del = Button(row, 16, 16, "x", function()
+        if #R.SETS[id] == 0 then R:RemoveRow(id); p:Place(); R:Changed() return end
+        local d = StaticPopup_Show("RAIDMANAGERPLUS_ROW", R.CAT[id].name)
+        if d then d.data = id end
+    end, "Прибрати набір")
+    row.del:SetPoint("LEFT", 113, 0)
+    row.del:SetAlpha(0.6)
+    row.mode = {}
+    for j, m in ipairs(MODES) do
+        local b = Button(row, 50, 22, m[2], function() w.mode[id] = m[1]; R:Changed() end)
+        b:SetPoint("LEFT", 135 + (j - 1) * 53, 0)
+        row.mode[m[1]] = b
+    end
+    Drag(row, function(g) row.dragged = true; Size(g, 120, 20); g.text:SetText(R.CAT[id].name) end, RowTarget, function(at) R:MoveRow(id, at) end)
+    p.rows[id] = row
+    return row
+end
+
 local function BuildBattle()
     local w = R.db.watch
     local p = Page("battle")
     battle = p
     Head(p, "ПИСАТИ В ЧАТ", 0, 0)
     p.rows = {}
-    for _, c in ipairs(R.CATS) do
-        local row = CreateFrame("Frame", nil, p)
-        Size(row, LEFT, 26)
-        row:EnableMouse(true)
-        row:SetScript("OnEnter", function(self) Tip(self, c.name, c.tip .. ". Ряд можна перетягнути за назву.") end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        local label = Text(row, 12)
-        label:SetPoint("LEFT")
-        label:SetText(c.name)
-        row.mode = {}
-        for j, m in ipairs(MODES) do
-            local b = Button(row, 50, 22, m[2], function() w.mode[c.id] = m[1]; R:Changed() end)
-            b:SetPoint("LEFT", 122 + (j - 1) * 53, 0)
-            row.mode[m[1]] = b
-        end
-        Drag(row, function(g) Size(g, 120, 20); g.text:SetText(c.name) end, RowTarget, function(at) R:MoveRow(c.id, at) end)
-        p.rows[c.id] = row
-    end
+    p.none = CreateFrame("Frame", nil, p)
+    Size(p.none, LEFT, 26)
+    p.none:EnableMouse(true)
+    p.none:SetScript("OnEnter", function(self) Tip(self, "Без набору", "Про ці заклинання в чат не пишемо. Перетягни їх у будь-який набір.") end)
+    p.none:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local none = Text(p.none, 12, C.mute)
+    none:SetPoint("LEFT"); none:SetText("Без набору")
     p.spells = {}
     for _, s in ipairs(R.SPELLS) do
         if s.name then
-            local b = SpellButton(p, s, 18, function() w.mute[s.id] = not w.mute[s.id] or nil end, function() return w.mode[s.cat] ~= "off" and not w.mute[s.id] end, " Перетягни мишкою на інше місце чи в інший ряд.")
+            local b = SpellButton(p, s, 18, function() if s.cat ~= "none" then w.mute[s.id] = not w.mute[s.id] or nil end end, function() return R:Mode(s.cat) ~= "off" and not w.mute[s.id] end,
+                function() return s.cat == "none" and "Без набору. Перетягни в потрібний ряд." or "Клік вмикає й вимикає. Перетягни мишкою на інше місце чи в інший ряд." end)
             Drag(b, function(g) Size(g, 22, 22); g.icon:SetTexture(s.icon) end, SpellTarget, function(cat, at) R:MoveSpell(s, cat, at) end)
             p.spells[s.id] = b
         end
     end
-    p.reset = Button(p, 136, 16, "Звичний порядок", function() R:ResetSets(); p:Place(); R:Changed() end)
+    p.reset = Button(p, 136, 16, "Звичний порядок", function() StaticPopup_Show("RAIDMANAGERPLUS_ROWS") end)
     p.reset:SetPoint("TOPRIGHT", p, "TOPLEFT", LEFT, 2)
-    p.reset.tip = "Повернути ряди й закляття, як було спочатку"
+    p.reset.tip = "Повернути набори й заклинання, як було спочатку"
+    p.add = Button(p, 104, 16, "+ Свій набір", function() local id = R:AddRow(); if id then p:Place(); R:Changed(); Rename(id) end end, "Додати набір", "Назви його й перетягни сюди заклинання з інших рядів.")
+    p.add:SetPoint("TOPLEFT", 135, 2)
+    -- у помилок на босах нема іконок, тож повернути цей ряд можна лише кнопкою
+    p.boss = Button(p, 140, 16, "+ Помилки в ЦКК", function() R:RestoreRow("boss"); p:Place(); R:Changed() end, "Повернути ряд \"Помилки в ЦКК\"")
+    p.boss:SetPoint("LEFT", p.add, "RIGHT", 6, 0)
+    -- усе нижче рядів з'їжджає разом з ними
+    local low = CreateFrame("Frame", nil, p)
+    Size(low, LEFT, 200)
+    p.low = low
     -- Панель відновлень тримає той самий порядок, що й ряди вгорі.
     function p:Place()
-        for i, c in ipairs(R.ROWS) do
-            local row, step, n = self.rows[c.id], Pitch(c.id), 0
+        for _, row in pairs(self.rows) do row:Hide() end
+        local function Set(row, id, i)
+            local step, n = Pitch(id), 0
             row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, -TOP - (i - 1) * ROWH)
-            for _, s in ipairs(R.SETS[c.id]) do
+            row:Show()
+            for _, s in ipairs(R.SETS[id]) do
                 local b = self.spells[s.id]
                 if b then
                     b:SetParent(row); b:SetFrameLevel(row:GetFrameLevel() + 2)
                     Size(b, math.min(18, step - 1), math.min(18, step - 1))
-                    b:ClearAllPoints(); b:SetPoint("LEFT", ICONS + n * step, 0)
+                    b:ClearAllPoints(); b:SetPoint("LEFT", Start(id) + n * step, 0)
                     n = n + 1
                 end
             end
         end
+        local count = #R.ROWS
+        for i, c in ipairs(R.ROWS) do
+            local row = self.rows[c.id] or CreateRow(self, c.id)
+            row.label:SetText(c.name)
+            Set(row, c.id, i)
+        end
+        if #R.SETS.none > 0 then count = count + 1; Set(self.none, "none", count) else self.none:Hide() end
+        count = math.max(count, #R.CATS)
+        self.low:ClearAllPoints(); self.low:SetPoint("TOPLEFT", 0, -TOP - count * ROWH - 6)
+        ui.extra.battle = (count - #R.CATS) * ROWH
+        LOGROWS = math.min(MAXLOG, 21 + math.floor(ui.extra.battle / 19))
+        for i, line in ipairs(self.lines or {}) do if i <= LOGROWS then line.at:Show(); line.text:Show() else line.at:Hide(); line.text:Hide() end end
+        self.add:Use(#R.ROWS < R.MAXROWS)
+        if R.CAT.boss then self.boss:Hide() else self.boss:Show(); self.boss:Use(#R.ROWS < R.MAXROWS) end
         table.sort(self.panel, function(a, b) return a.spell.order < b.spell.order end)
         for i, b in ipairs(self.panel) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", ((i - 1) % 25) * 23.2, self.panelY - math.floor((i - 1) / 25) * 26) end
         if w.sets then self.reset:Show() else self.reset:Hide() end
     end
-    local y = -17 - #R.CATS * 27 - 6
-    p.lead = Switch(p, 274, "Мені - лише коли я лідер чи помічник", function() return w.onlyLead end, function(v) w.onlyLead = v end)
+    local y = 0
+    p.lead = Switch(low, 274, "Мені - лише коли я лідер чи помічник", function() return w.onlyLead end, function(v) w.onlyLead = v end)
     p.lead:SetPoint("TOPLEFT", 0, y)
-    p.combat = Switch(p, 274, "Закляття - лише в бою", function() return w.onlyCombat end, function(v) w.onlyCombat = v end, "Їжі, порталів і помилок на босах це не стосується.")
+    p.combat = Switch(low, 274, "Заклинання - лише в бою", function() return w.onlyCombat end, function(v) w.onlyCombat = v end, "Їжі, порталів і помилок на босах це не стосується.")
     p.combat:SetPoint("TOPLEFT", 300, y)
 
     y = y - 36
-    Head(p, "ПАНЕЛЬ ВІДНОВЛЕНЬ", 0, y)
-    p.show = Switch(p, 274, "Показувати на екрані", function() return w.show end, function(v) w.show = v; R:DrawPanel() end, "З'являється в групі й рейді. Клік по рядку пише в рейд, скільки лишилось.")
+    Head(low, "ПАНЕЛЬ ВІДНОВЛЕНЬ", 0, y)
+    p.show = Switch(low, 274, "Показувати на екрані", function() return w.show end, function(v) w.show = v; R:DrawPanel() end, "З'являється в групі й рейді. Клік по рядку пише в рейд, скільки лишилось.")
     p.show:SetPoint("TOPLEFT", 0, y - 15)
-    p.lock = Switch(p, 274, "Закріпити на місці", function() return w.lock end, function(v) w.lock = v end)
+    p.lock = Switch(low, 274, "Закріпити на місці", function() return w.lock end, function(v) w.lock = v end)
     p.lock:SetPoint("TOPLEFT", 300, y - 15)
     p.panel = {}
     for _, s in ipairs(R.SPELLS) do
         if s.class and s.name then
-            local b = SpellButton(p, s, 22, function() w.panel[s.id] = not w.panel[s.id] end, function() return w.panel[s.id] end)
+            local b = SpellButton(low, s, 22, function() w.panel[s.id] = not w.panel[s.id] end, function() return w.panel[s.id] end)
             b.spell = s
             p.panel[#p.panel + 1] = b
         end
     end
 
     p.panelY = y - 45
-    p:Place()
 
-    p.back = Slider(p, 274, "Фон панелі", function() return w.back end, function(v) w.back = v; R:DrawPanel() end)
+    p.back = Slider(low, 274, "Фон панелі", function() return w.back end, function(v) w.back = v; R:DrawPanel() end)
     p.back:SetPoint("TOPLEFT", 0, y - 108)
-    p.cols = Slider(p, 274, "Стовпців", function() return w.cols end, function(v) w.cols = v; R:DrawPanel() end, 0, 8, 1, function(v) return v == 0 and "авто" or tostring(v) end)
+    p.cols = Slider(low, 274, "Стовпців", function() return w.cols end, function(v) w.cols = v; R:DrawPanel() end, 0, 8, 1, function(v) return v == 0 and "авто" or tostring(v) end)
     p.cols:SetPoint("TOPLEFT", 300, y - 108)
-    p.wide = Slider(p, 274, "Ширина стовпця", function() return w.wide end, function(v) w.wide = v; R:DrawPanel() end, 90, 220, 10, tostring)
+    p.wide = Slider(low, 274, "Ширина стовпця", function() return w.wide end, function(v) w.wide = v; R:DrawPanel() end, 90, 220, 10, tostring)
     p.wide:SetPoint("TOPLEFT", 300, y - 132)
 
     local X = LEFT + 22
@@ -219,7 +302,7 @@ local function BuildBattle()
     box:EnableMouseWheel(true)
     box:SetScript("OnMouseWheel", function(_, d) logOffset = math.max(0, math.min(#R.log - LOGROWS, logOffset + d * 3)); R:DrawLog() end)
     p.lines = {}
-    for i = 1, LOGROWS do
+    for i = 1, MAXLOG do
         local at, t = Text(box, 11, C.mute), Text(box, 11)
         at:SetPoint("TOPLEFT", 7, -7 - (i - 1) * 19)
         t:SetPoint("TOPLEFT", 66, -7 - (i - 1) * 19)
@@ -231,12 +314,14 @@ local function BuildBattle()
     p.empty:SetPoint("TOPLEFT", 10, -10)
     p.empty:SetWidth(WIDE - LEFT - 22 - 20)
     p.empty:SetText("Тут буде все, що помітив аддон, навіть коли в чат воно не пишеться. Чує лише тих, хто поруч.")
+    p:Place()
 end
 
 function R:DrawLog()
     if not battle or not battle:IsVisible() then return end
     logOffset = math.max(0, math.min(logOffset, #self.log - LOGROWS))
-    for i, line in ipairs(battle.lines) do
+    for i = 1, LOGROWS do
+        local line = battle.lines[i]
         local e = self.log[math.max(0, #self.log - LOGROWS) - logOffset + i]
         line.at:SetText(e and e.at or "")
         line.text:SetText(e and e.text or "")
@@ -247,7 +332,7 @@ end
 local function DrawBattle()
     local p, w = battle, R.db.watch
     for id, row in pairs(p.rows) do
-        for m, b in pairs(row.mode) do b:On(w.mode[id] == m) end
+        for m, b in pairs(row.mode) do b:On(R:Mode(id) == m) end
     end
     for _, b in pairs(p.spells) do b:Draw() end
     for _, b in ipairs(p.panel) do b:Draw() end

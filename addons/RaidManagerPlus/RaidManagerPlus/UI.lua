@@ -859,7 +859,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Вікно
 
-R.ui = { C = C, W = W, PAD = PAD, Size = Size, Fill = Fill, Text = Text, Edge = Edge, Tip = Tip, Button = Button, Switch = Switch, Head = Head, Page = Page, ClassColor = ClassColor }
+R.ui = { C = C, W = W, PAD = PAD, Size = Size, Fill = Fill, Text = Text, Edge = Edge, Tip = Tip, Button = Button, Switch = Switch, Head = Head, Page = Page, Edit = Edit, ClassColor = ClassColor, extra = {} }
 
 local TABS = { { "raid", "Рейд", DrawRaid, BuildRaid }, { "recruit", "Збір", DrawRecruit, BuildRecruit }, { "specs", "Зміна спеку", DrawSpecs, BuildSpecs }, { "settings", "Налаштування", DrawSettings, BuildSettings } }
 R.ui.TABS = TABS -- WatchUI.lua додає свої вкладки
@@ -868,6 +868,7 @@ R.ui.TABS = TABS -- WatchUI.lua додає свої вкладки
 local function Fit()
     local w, h = W, H
     if tab == "raid" then w, h = RAID_W, RAID_H + ((pages.raid.shown or USUAL) > COLS * 2 and GH + GAP or 0) end
+    h = h + (R.ui.extra[tab] or 0)
     if math.abs(win:GetWidth() - w) < 1 and math.abs(win:GetHeight() - h) < 1 or win.moving then return end
     local left, top = win:GetLeft(), win:GetTop()
     Size(win, w, h)
