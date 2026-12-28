@@ -11,8 +11,7 @@ local SPEC = { -- спек за нумерацією Skada
 }
 local CLASS = { ROGUE = "melee", WARRIOR = "melee", DEATHKNIGHT = "melee", MAGE = "ranged", WARLOCK = "ranged", HUNTER = "ranged" }
 
-local function Kind(name, a)
-    if db.kinds[name] then return db.kinds[name] end
+local function Guess(a)
     if a.role == "TANK" then return "tank" end
     if a.role == "HEALER" then return "heal" end
     if SPEC[a.spec] then return SPEC[a.spec] end
@@ -25,23 +24,123 @@ local function Kind(name, a)
     return swing and (swing.amount or 0) > a:GetDamage() * 0.1 and "melee" or "ranged"
 end
 
--- { ranged = { {name, class, value}, ... }, melee = ..., heal = ... }, від найбільшого
-function A.Tops(set)
-    local out, boss = { ranged = {}, melee = {}, heal = {}, tank = {} }, nil
-    if not set or not set.actors then return out end
-    if db.by == "boss" then
-        local rows, name = A.MeterRows("boss", set)
-        if name and #rows > 0 then boss = {}; for _, r in ipairs(rows) do boss[r.name] = r.value end end
-    end
-    for name, a in pairs(set.actors) do
+-- Усе, що треба для топу, без самої Skada: такий замір переживає її очищення й вихід із гри
+local function Measure(set)
+    if not set or not set.actors then return end
+    local m, by = { name = set.mobname or set.name, time = math.max(1, Skada:GetSetTime(set)), start = set.starttime, id = set.gotboss, list = {} }, {}
+    local rows, name = A.MeterRows("boss", set)
+    if name and #rows > 0 then m.boss = true; for _, r in ipairs(rows) do by[r.name] = r.value end end
+    for who, a in pairs(set.actors) do
         if not a.enemy and not a.fake and a.class and RAID_CLASS_COLORS[a.class] then
-            local k = Kind(name, a)
-            local v = k == "heal" and a:GetAbsorbHeal() or boss and (boss[name] or 0) or k ~= "heal" and not boss and a:GetDamage() or 0
-            if v > 0 then tinsert(out[k], { name = name, class = a.class, value = v, role = a.role, spec = a.spec }) end
+            m.list[#m.list + 1] = { name = who, class = a.class, role = a.role, spec = a.spec, kind = Guess(a), all = a:GetDamage(), boss = by[who] or 0, heal = a:GetAbsorbHeal() }
         end
+    end
+    return m
+end
+
+-- { ranged = { {name, class, value}, ... }, melee = ..., heal = ... }, від найбільшого
+local function Tops(m)
+    local out = { ranged = {}, melee = {}, heal = {}, tank = {} }
+    for _, a in ipairs(m and m.list or {}) do
+        local k = db.kinds[a.name] or a.kind
+        local v = k == "heal" and a.heal or k ~= "heal" and (db.by == "boss" and m.boss and a.boss or not (db.by == "boss" and m.boss) and a.all) or 0
+        if v > 0 then tinsert(out[k], { name = a.name, class = a.class, value = v, role = a.role, spec = a.spec }) end
     end
     for _, l in pairs(out) do table.sort(l, function(a, b) if a.value == b.value then return a.name < b.name end return a.value > b.value end) end
     return out
+end
+function A.Tops(set) return Tops(Measure(set)) end
+
+---------------------------------------------------------------------------------------------------
+-- Замір: топ одного боса запам'ятовано, і далі здобич ділять за ним. У кожного рейду свій: бос із РС не зачіпає ЦКК.
+
+local HOLD = 12 * 3600 -- вчорашній замір сьогоднішньому рейдові ні до чого
+local ZARITHRIAN = 39746 -- у Рубіновому святилищі міряють по генералу, а здобич - з Галіона
+local Redraw = function() end
+
+local function Zone()
+    local name, kind, _, _, size = GetInstanceInfo()
+    if kind == "raid" then return name, name .. " " .. (size or 0) end
+end
+local function Good(m) return m and m.me == UnitName("player") and time() - m.at < HOLD end
+-- замір цього рейду; поза рейдом - найсвіжіший
+local function Fixed()
+    local _, key = Zone()
+    if key then return Good(db.fixed[key]) and db.fixed[key] or nil, key end
+    local best
+    for k, m in pairs(db.fixed) do if Good(m) and (not best or m.at > db.fixed[best].at) then best = k end end
+    return best and db.fixed[best], best
+end
+local function Fix(set)
+    local m = Measure(set)
+    if not m or #m.list == 0 then A.Print("у цьому бою ще немає чого міряти.") return end
+    local _, key = Zone()
+    m.at, m.me = time(), UnitName("player")
+    db.fixed[key or ""] = m
+    A.Print("топ зафіксовано: " .. m.name .. ". Триньки ділимо за ним, наступні бої його не змінять.")
+    Redraw()
+    return true
+end
+local function Defeated(_, set)
+    local zone = Zone()
+    if not set or not zone or set.amdirKill then return end
+    -- номер боса Skada знає не завжди, тоді звіряємо ім'я
+    if set ~= Skada.current then set = Skada:GetSet(tostring(set.starttime)) else set = Skada:GetSet("current") end
+    if not set then return end
+    set.amdirKill, set.amdirZone = true, zone
+    local w = db.auto[zone]
+    if w == nil and set.gotboss == ZARITHRIAN or w and (w.id == set.gotboss or w.name == set.mobname) then Fix(set) end
+end
+
+-- Skada чекає десяту частку секунди й не позначає перемоги, якщо бій скінчився разом із босом: смерть ловимо самі
+local late, dead = CreateFrame("Frame"), {}
+late:Hide()
+late:SetScript("OnUpdate", function(self, dt)
+    self.wait = self.wait - dt
+    if self.wait > 0 then return end
+    self:Hide() -- останній удар Skada вже порахувала
+    for _, set in pairs({ Skada.last or false, Skada.current or false }) do
+        if set and set.gotboss and dead[set.gotboss] and not set.amdirKill then Defeated(nil, set) end
+    end
+    wipe(dead)
+end)
+local function Died(_, _, what, _, _, _, guid)
+    if what ~= "UNIT_DIED" and what ~= "PARTY_KILL" then return end -- про Лорда Ребрада приходить лише друге
+    local id = tonumber(guid:sub(7, 12), 16)
+    if not id or id == 0 then return end
+    dead[id] = true
+    if not late:IsShown() then late.wait = 0.3; late:Show() end
+end
+
+function A.MeasureName()
+    local m = Fixed()
+    return m and m.name, m and date("%H:%M", m.at)
+end
+function A.MeasureMenu(owner)
+    local list, m, key = {}, Fixed()
+    local zone = Zone()
+    if m then list[1] = { "Зняти замір: рахувати цей бій", function() db.fixed[key] = nil; Redraw() end } end
+    local current, listed = Skada:GetSet("current"), 0
+    if current and current.actors and not current.success and not current.amdirKill and next(current.actors) then list[#list + 1] = { "Зафіксувати цей бій", function() Fix(current) end } end
+    local seen = {}
+    local function Kill(set)
+        if not set or not (set.success or set.amdirKill) or not set.gotboss or listed >= 10 or seen[set.starttime] then return end
+        seen[set.starttime] = true
+        listed = listed + 1
+        list[#list + 1] = { (set.mobname or set.name) .. (m and m.start == set.starttime and "  (замір)" or "  " .. date("%H:%M", set.endtime or time())), function()
+            -- обраного боса запам'ятовуємо: після наступної перемоги над ним замір стане сам
+            if Fix(set) and set.amdirZone then db.auto[set.amdirZone] = { id = type(set.gotboss) == "number" and set.gotboss or nil, name = set.mobname or set.name } end
+        end }
+    end
+    Kill(current)
+    for i = 1, #Skada.sets do Kill(Skada:GetSet(i)) end
+    local w = zone and db.auto[zone]
+    if w or zone and w == nil and m and m.id == ZARITHRIAN then
+        list[#list + 1] = { "Більше не міряти самому", function() db.auto[zone] = false end }
+    end
+    if #list == 0 then A.Print("ще немає бою, який можна зафіксувати. Убийте боса й відкрийте це меню.") return end
+    A.Menu(owner, "По чому рахувати топ", list)
+    return true
 end
 
 -- Вкладка «Топи»: звичайний режим Skada, тож працюють бої, коліщатко й копіювання
@@ -49,8 +148,11 @@ function A.TopsMode()
     if A.MeterMode("Amdir Tops") then return end
     local mode = { moduleName = "Amdir Tops", localeName = "Топи", metadata = { ordersort = true, icon = "Interface\\Icons\\Achievement_Arena_3v3_7" } }
     function mode:Update(win, set)
-        win.title = "Топи"
-        local tops, nr, time = A.Tops(set), 0, set and math.max(1, Skada:GetSetTime(set)) or 1
+        -- у вікні з «цим боєм» стоїть замір; обраний руками інший бій показуємо як є
+        local m = win.selectedset == "current" and Fixed() or nil
+        win.title = m and "Топи: " .. m.name or "Топи"
+        m = m or Measure(set)
+        local tops, nr, time = Tops(m), 0, m and m.time or 1
         local most = 1
         for _, k in ipairs(KINDS) do if db[k[1]] and tops[k[1]][1] then most = math.max(most, tops[k[1]][1].value) end end
         if win.metadata then win.metadata.maxvalue = most end
@@ -156,10 +258,11 @@ local function Add(link, quiet)
 end
 A.AddTrinket = Add
 
-local function Set()
-    if not Skada then return end
+local function Now()
+    local m = Fixed()
+    if m or not Skada then return Tops(m), m end
     local w = Skada:GetWindows()[1]
-    return w and w:GetSelectedSet() or Skada:GetSet("current")
+    return A.Tops(w and w:GetSelectedSet() or Skada:GetSet("current"))
 end
 -- перші n гравців без цієї триньки; решта - хто стоїть вище, але вже має
 local function Choose(list, item)
@@ -172,14 +275,14 @@ local function Choose(list, item)
 end
 
 local function Announce()
-    local item, tops, to = items[now or 0], A.Tops(Set()), Channel()
+    local item, to, tops, m = items[now or 0], Channel(), Now()
     if not item then A.Print("спершу обери триньку.") return end
     local function Say(s)
         if not to then print(s) return end
         local warn = to == "RAID" and (IsRaidLeader() or IsRaidOfficer())
         SendChatMessage(s, warn and "RAID_WARNING" or to)
     end
-    Say(item.link .. " - ролять:")
+    Say(item.link .. " - ролять" .. (m and " (замір: " .. m.name .. ")" or "") .. ":")
     for _, k in ipairs(KINDS) do if db[k[1]] then
         local names = {}
         for _, r in ipairs((Choose(tops[k[1]], item))) do names[#names + 1] = r.name end
@@ -225,15 +328,17 @@ end
 
 function Draw()
     if not box or not box:IsShown() then return end
-    local item, tops = items[now or 0], A.Tops(Set())
+    local item, tops, m = items[now or 0], Now()
+    box.measure.label:SetText(m and "Замір: " .. m.name .. ", " .. date("%H:%M", m.at) or "Замір: немає, цей бій")
+    box.measure:On(m and true or false)
     for i = 1, 6 do
         local c, it = box.cells[i], items[i]
         if it then c.icon:SetTexture(it.icon); c:SetEdge(i == now and C.brass or C.black); c.icon:SetAlpha(i == now and 1 or 0.55); c:Show() else c:Hide() end
     end
     box.name:SetText(item and item.link or "Перетягни сюди триньку")
     box.name:ClearAllPoints()
-    local y = -28
-    if #items > 0 then box.name:SetPoint("TOPLEFT", 10, -60); y = -78 else box.name:SetPoint("TOPLEFT", 10, -32); y = -50 end
+    local y
+    if #items > 0 then box.name:SetPoint("TOPLEFT", 10, -84); y = -102 else box.name:SetPoint("TOPLEFT", 10, -56); y = -74 end
     local n = 0
     local function Line(text, val, who, class, has)
         n = n + 1
@@ -277,6 +382,8 @@ local function Create()
     A.Button(box, 18, 18, "x", function() box.wanted = nil; box:Hide(); if db.window == "always" then db.window = "off" end end, "Закрити", "Повернути: /ai, «Топи й триньки», або /trinket."):SetPoint("TOPRIGHT", -5, -5)
     box.name = A.Text(box, 12, C.mute); box.name:SetWidth(190); box.name:SetHeight(14)
     box.rows, box.cells = {}, {}
+    box.measure = A.Button(box, 190, 20, "", function(self) A.MeasureMenu(self) end, "По чому рахувати топ", "Обери вбитого боса: топ по ньому запам'ятається, і наступні бої його не змінять. Надалі після перемоги над цим босом замір стане сам. У кожного рейду свій бос.")
+    box.measure:SetPoint("TOPLEFT", 10, -27)
     local function Drop()
         local kind, _, link = GetCursorInfo()
         if kind ~= "item" then return end
@@ -286,7 +393,7 @@ local function Create()
     box:SetScript("OnReceiveDrag", Drop); box:SetScript("OnMouseUp", Drop)
     for i = 1, 6 do
         local c = CreateFrame("Button", nil, box)
-        c:SetWidth(26); c:SetHeight(26); c:SetPoint("TOPLEFT", 10 + (i - 1) * 32, -28)
+        c:SetWidth(26); c:SetHeight(26); c:SetPoint("TOPLEFT", 10 + (i - 1) * 32, -52)
         c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetAllPoints(); A.Crop(c.icon)
         A.Edge(c, C.black, 1, 1, "OVERLAY")
         c:RegisterForClicks("AnyUp")
@@ -311,6 +418,8 @@ local function Create()
     box:SetScript("OnShow", function() wait = 1 end)
 end
 
+Redraw = function() Draw(); if Skada and Skada.UpdateDisplay then Skada:UpdateDisplay(true) end end
+
 function A.RefreshTops()
     if not box then return end
     if db.window == "always" or db.window == "loot" and box.wanted then box:Show() else box:Hide() end
@@ -326,19 +435,22 @@ A:Module("tops", {
         { key = "ranged", type = "switch", text = "РДД", default = true, apply = "RefreshTops" },
         { key = "melee", type = "switch", text = "МДД", default = true, apply = "RefreshTops" },
         { key = "heal", type = "switch", text = "Хіли", default = true, apply = "RefreshTops" },
-        { key = "owned", default = {} }, { key = "kinds", default = {} },
+        { key = "owned", default = {} }, { key = "kinds", default = {} }, { key = "fixed", default = {} }, { key = "auto", default = {} },
     },
     Page = function(p, y, w)
         local t = A.Text(p, 12, C.mute)
         t:SetPoint("TOPLEFT", 0, y); t:SetWidth(w)
-        t:SetText("Хто вже має триньку, вікно дізнається саме: зі здобичі в чаті, з огляду сусідів поза боєм і від гравців, у кого теж Amdir Interface. Решту відміть кліком по імені, тоді на його місце стане наступний.")
-        A.Button(p, 239, 26, "Забути, хто що має", function() wipe(db.owned); wipe(looked); wipe(asked); Draw() end, "Забути, хто що має", "Очищає відмітки про триньки в усіх гравців."):SetPoint("TOPLEFT", 0, y - 54)
+        t:SetText("Замір: клікни «Замір» у вікні триньок або вкладку «Топи» правою кнопкою й обери вбитого боса. Топ по ньому не зміниться від наступних боїв, а після перемоги над цим босом іншого разу оновиться сам. У Рубіновому святилищі генерал уже обраний.\n\nХто вже має триньку, вікно дізнається саме: зі здобичі в чаті, з огляду сусідів поза боєм і від гравців, у кого теж Amdir Interface. Решту відміть кліком по імені, тоді на його місце стане наступний.")
+        A.Button(p, 239, 26, "Забути, хто що має", function() wipe(db.owned); wipe(looked); wipe(asked); Draw() end, "Забути, хто що має", "Очищає відмітки про триньки в усіх гравців."):SetPoint("TOPLEFT", 0, y - 116)
     end,
     Enable = function(_, d)
         db = d
         if not Skada or not A.db.on.meter then return end
         A.TopsMode()
         Create()
+        for k, m in pairs(db.fixed) do if type(m) ~= "table" or time() - (m.at or 0) > HOLD then db.fixed[k] = nil end end
+        LibStub("AceEvent-3.0").RegisterMessage("AmdirInterfaceTops", "COMBAT_BOSS_DEFEATED", Defeated)
+        A:On("COMBAT_LOG_EVENT_UNFILTERED", Died)
         A:On("LOOT_OPENED", function() for i = 1, GetNumLootItems() do local l = GetLootSlotLink(i); if l then Add(l, true) end end end)
         A:On("START_LOOT_ROLL", function(_, id) local l = GetLootRollItemLink(id); if l then Add(l, true) end end)
         -- лідер кидає посилання в оголошення: воно й починає розіграш

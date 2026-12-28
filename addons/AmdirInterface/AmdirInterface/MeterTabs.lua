@@ -96,6 +96,11 @@ local function Peek(win, tab, owner)
         pcall(Skada.ShowTooltip, Skada, p, boss and (id or boss) or mode.moduleName, boss or mode.moduleName)
     end
     if GameTooltip:NumLines() == 0 then GameTooltip:AddLine(tab.text, 1, 0.86, 0.52) end
+    if tab.id == "tops" and A.MeasureName then
+        local name, at = A.MeasureName()
+        GameTooltip:AddLine(name and ("Замір: %s, %s"):format(name, at) or "Заміру немає: показано цей бій", 0.84, 0.63, 0.24)
+        GameTooltip:AddLine("Правий клік: зафіксувати топ по босу", 0.93, 0.91, 0.85)
+    end
     GameTooltip:AddLine(tab.tip, 0.56, 0.60, 0.68, true)
     GameTooltip:Show()
 end
@@ -133,6 +138,7 @@ function A.MeterTabs(win, m)
             b.tab = t
             b.pic:SetTexture("Interface\\Icons\\" .. t.icon)
             b:SetScript("OnClick", function(self, button)
+                if button == "RightButton" and t.id == "tops" and A.MeasureMenu then A.MeasureMenu(self) return end
                 if button == "RightButton" then win:RightClick() else A.MeterTab(win, t.id) end
                 if db.folded then A.FoldMeter(false) end
                 f.Paint(); Peek(win, t, self)
