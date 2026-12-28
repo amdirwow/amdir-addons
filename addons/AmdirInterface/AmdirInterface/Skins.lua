@@ -13,6 +13,15 @@ function A.Sheet(f, anchor, l, t, r, b, color, alpha)
     return { line, fill }
 end
 
+-- М'яка тінь довкола полотна
+function A.SheetShadow(f, sheet, size)
+    local s = CreateFrame("Frame", nil, f)
+    s:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
+    s:SetPoint("TOPLEFT", sheet[1]); s:SetPoint("BOTTOMRIGHT", sheet[1])
+    A.Shadow(s, size or 6, 0.75).amdirBack = true -- це тінь, а не чуже тло
+    return s
+end
+
 local function Path(b)
     local t = b.GetNormalTexture and b:GetNormalTexture()
     local p = t and t:GetTexture()
@@ -176,7 +185,7 @@ local function Window(f, l, t, r, b, title)
     f.amdirWindow = true
     if f:GetBackdrop() then f:SetBackdrop(nil) end
     A.Strip(f)
-    A.Sheet(f, f, l, t, r, b, C.ink, 0.96)
+    A.SheetShadow(f, A.Sheet(f, f, l, t, r, b, C.ink, 0.96))
     if title then title:SetFont(A.TITLE, 16); title:SetTextColor(unpack(C.brass)); title:ClearAllPoints(); title:SetPoint("TOP", f, "TOP", 0, t - 8) end
 end
 
@@ -195,7 +204,7 @@ local function Lists()
     for i = 1, UIDROPDOWNMENU_MAXLEVELS do Popup(_G["DropDownList" .. i .. "Backdrop"]); Popup(_G["DropDownList" .. i .. "MenuBackdrop"]) end
 end
 
-A.SkinKit = { Window = Window, Inside = Inside }
+A.SkinKit = { Window = Window, Inside = Inside, Popup = Popup }
 
 local LATER = {
     Blizzard_BindingUI = function()

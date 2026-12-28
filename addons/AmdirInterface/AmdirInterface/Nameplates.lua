@@ -3,7 +3,7 @@ local _, A = ...
 local C = A.C
 
 A:Module("plates", {
-    name = "Імена над головами", tip = "Смуга здоров'я, закляття, ціль підсвічено. Загроза: золота - зриваєш, червона - вже б'ють тебе.",
+    name = "Імена над головами", tip = "Смуга здоров'я, заклинання, ціль підсвічено. Загроза: золота - зриваєш, червона - вже б'ють тебе.",
     rivals = { "TidyPlates", "Kui_Nameplates", "Aloft", "caelNameplates", "Healers-Have-To-Die" },
     options = {
         { key = "w", type = "slider", text = "Ширина", min = 80, max = 180, step = 5, default = 120, reload = true },

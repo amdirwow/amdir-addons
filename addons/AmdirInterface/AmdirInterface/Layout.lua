@@ -322,7 +322,7 @@ function A.Plan()
             Put("micro", "micro", microT, microL, "BOTTOMRIGHT", -g - colX, g)
             colX = colX + microT + gap
         end
-        -- закляття: два ряди на дванадцять, над ними блок на шість і стійки поруч
+        -- заклинання: два ряди на дванадцять, над ними блок на шість і стійки поруч
         local block = 0
         for i = 1, math.min(3, A.BarCount()) do w = Dim(i, i == 3 and 6 or 12, s); block = math.max(block, w) end
         if A.CLASS == "SHAMAN" and A.BarCount() > 2 and not (db.pos and db.pos.totems) then block = math.max(block, Dim(3, 6, s) + 11 + (A.TotemBox())) end -- тотеми поруч довші за стійки

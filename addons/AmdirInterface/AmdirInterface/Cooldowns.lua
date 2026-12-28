@@ -2,9 +2,9 @@
 local _, A = ...
 
 A:Module("cooldowns", {
-    name = "Час на іконках", tip = "Скільки лишилось, цифрами просто на іконці закляття, аури чи речі.", rivals = { "OmniCC", "tullaCC", "CooldownCount" },
+    name = "Час на іконках", tip = "Скільки лишилось, цифрами просто на іконці заклинання, аури чи речі.", rivals = { "OmniCC", "tullaCC", "CooldownCount" },
     options = {
-        { key = "spells", type = "switch", text = "На закляттях і речах", default = true, apply = "RefreshTimes" },
+        { key = "spells", type = "switch", text = "На заклинаннях і речах", default = true, apply = "RefreshTimes" },
         { key = "buffs", type = "switch", text = "На бафах біля рамок", default = true, apply = "RefreshTimes" },
         { key = "debuffs", type = "switch", text = "На дебафах біля рамок", default = true, apply = "RefreshTimes", tip = "І в рейді. Час на твоїх бафах біля карти вмикається в розділі «Бафи»." },
         { key = "min", type = "slider", text = "Не показувати коротші за, с", min = 2, max = 10, step = 1, default = 2 },

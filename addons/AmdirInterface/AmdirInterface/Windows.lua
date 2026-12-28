@@ -19,7 +19,7 @@ local function Shade(f, deep)
     for _, r in ipairs({ f:GetRegions() }) do
         if r:IsObjectType("Texture") and not r.amdirShade then
             local path = r:GetTexture()
-            local skip = type(path) ~= "string"
+            local skip = type(path) ~= "string" or path:lower() == "solidtexture" or path == A.WHITE or path:lower():find("amdirinterface", 1, true) -- суцільні кольори наші, їх не гасимо
             if not skip then
                 path = path:lower()
                 for _, k in ipairs(KEEP) do if path:find(k, 1, true) and not path:find("ui-character", 1, true) then skip = true end end
@@ -54,7 +54,7 @@ A.SkinPushButton = SkinPushButton
 
 A:Module("windows", {
     name = "Темні вікна", tip = "Меню Esc, налаштування гри, клавіші, макроси й запитання у нашому вигляді, решта ігрових вікон - темніші.", rivals = { "Aurora", "Skinner" },
-    options = { { key = "shade", type = "switch", text = "Притлумлювати ігрові вікна", default = true, reload = true, tip = "Персонаж, торговець, таланти, аукціон та інші. Книгу заклять не чіпаємо." },
+    options = { { key = "shade", type = "switch", text = "Притлумлювати ігрові вікна", default = true, reload = true, tip = "Персонаж, торговець, таланти, аукціон та інші. Книгу заклинань не чіпаємо." },
         { key = "paper", type = "switch", text = "Темні завдання й розмови", default = true, reload = true, tip = "Завдання, розмови, журнал і книги: світлий текст на темному замість пергаменту." } },
     Enable = function(_, db)
         GameMenuFrame:SetBackdrop(nil)
@@ -79,6 +79,7 @@ A:Module("windows", {
         end
         A.SkinOptions()
         A.SkinSocial()
+        if A.SkinCharacter then A.SkinCharacter() end -- файл новий: без перезапуску гри його ще нема
         if db.paper then A.DarkPaper() end
         if not db.shade then return end
         local function All(list) for _, name in ipairs(list) do

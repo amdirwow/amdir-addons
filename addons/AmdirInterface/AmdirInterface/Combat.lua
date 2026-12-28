@@ -15,7 +15,7 @@ local function Away() return UnitIsDeadOrGhost("player") or UnitInVehicle("playe
 local function Grouped() return GetNumRaidMembers() + GetNumPartyMembers() > 0 end
 
 ---------------------------------------------------------------------------------------------------
--- Спалах: закляття чи тринька знову готові
+-- Спалах: заклинання чи тринька знову готові
 
 local watch, queue, muted = {}, {}, {}
 local function Trouble() return IsAddOnLoaded("Doom_CooldownPulse") end
@@ -32,7 +32,7 @@ local function Mute()
 end
 
 local function Pulse()
-    local m = A:Mover("pulse", "Спалах готового закляття", db.size, db.size, "CENTER", 0, 90)
+    local m = A:Mover("pulse", "Спалах готового заклинання", db.size, db.size, "CENTER", 0, 90)
     m.Fit = function() m:SetWidth(db.size); m:SetHeight(db.size) end
     local f = Icon(m, db.size)
     f:SetPoint("CENTER"); f:Hide()
@@ -69,7 +69,7 @@ local function Pulse()
     A:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, name)
         if unit ~= "player" or not name or not db.pulse then return end
         local icon = GetSpellTexture(name)
-        if not icon then return end -- не з книги заклять: речі, ефекти
+        if not icon then return end -- не з книги заклинань: речі, ефекти
         A.After("pulse" .. name, 0.3, function() Follow(name, name, icon, function() return GetSpellCooldown(name) end) end)
     end)
     A:On("BAG_UPDATE_COOLDOWN", function()
@@ -274,11 +274,11 @@ A:Module("combat", {
     options = {
         { key = "remind", type = "choice", text = "Нагадувати про бафи, стійку й отруту", list = { { "group", "У групі й бою" }, { "always", "Усюди, крім міст" }, { "off", "Ні" } }, default = "group" },
         { key = "res", type = "choice", text = "Руни, серія прийомів, тотеми", list = { { "auto", "Коли немає наших рамок" }, { "on", "Завжди" }, { "off", "Ні" } }, default = "auto", reload = true },
-        { key = "mute", type = "text", text = "Не спалахувати для цих заклять (через кому)", default = "", apply = "RefreshCombat" },
+        { key = "mute", type = "text", text = "Не спалахувати для цих заклинань (через кому)", default = "", apply = "RefreshCombat" },
         { key = "size", type = "slider", text = "Розмір спалаху", min = 32, max = 120, step = 4, default = 60, apply = "RefreshCombat" },
         { key = "least", type = "slider", text = "Відновлення від, с", min = 3, max = 60, step = 1, default = 8, tip = "Коротші не спалахують." },
         { key = "low", type = "slider", text = "Мало здоров'я, %", min = 0, max = 60, step = 5, default = 30, tip = "0 - не попереджати." },
-        { key = "pulse", type = "switch", text = "Спалах готового закляття", default = true, tip = "Якщо стоїть Doom_CooldownPulse, спалахує лише він." },
+        { key = "pulse", type = "switch", text = "Спалах готового заклинання", default = true, tip = "Якщо стоїть Doom_CooldownPulse, спалахує лише він." },
         { key = "threat", type = "switch", text = "Попереджати про загрозу", default = true, tip = "Лише в групі. Танкові не заважає: дивиться на стійку, присутність і форму." },
     },
     Enable = function(_, d)

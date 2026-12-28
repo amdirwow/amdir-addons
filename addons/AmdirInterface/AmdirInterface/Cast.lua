@@ -1,4 +1,4 @@
--- Amdir Interface: власна смуга закляття. Не залежить від «Рамок»: працює і зі стандартними.
+-- Amdir Interface: власна смуга заклинання. Не залежить від «Рамок»: працює і зі стандартними.
 local _, A = ...
 local C = A.C
 local db
@@ -25,7 +25,7 @@ local function Update(h)
     local kind, name, icon, from, to, locked = Read(unit)
     if not kind and A.unlocked then -- приклад, поки розставляють елементи
         local t = now % 3
-        kind, name, icon, from, to = "cast", "Приклад закляття", "Interface\\Icons\\Spell_Holy_FlashHeal", now - t, now - t + 3
+        kind, name, icon, from, to = "cast", "Приклад заклинання", "Interface\\Icons\\Spell_Holy_FlashHeal", now - t, now - t + 3
     end
     if kind then
         h.fade, h.failed = nil, nil
@@ -100,7 +100,7 @@ end
 function A.RefreshCast() for _, h in pairs(bars) do Fit(h) end end
 
 A:Module("cast", {
-    name = "Смуга закляття", tip = "Своя смуга закляття замість ігрової. Рухається й тягнеться в режимі редагування. Працює і без наших рамок.",
+    name = "Смуга заклинання", tip = "Своя смуга заклинання замість ігрової. Рухається й тягнеться в режимі редагування. Працює і без наших рамок.",
     rivals = { "Quartz" },
     options = {
         { key = "time", type = "choice", text = "Час", list = { { "left", "Скільки лишилось" }, { "both", "Лишилось / усього" }, { "none", "Не показувати" } }, default = "left", apply = "RefreshCast" },
@@ -108,20 +108,20 @@ A:Module("cast", {
         { key = "w", type = "slider", text = "Ширина", min = 120, max = 500, step = 2, default = 244, apply = "RefreshCast" },
         { key = "h", type = "slider", text = "Висота", min = 12, max = 48, step = 1, default = 22, apply = "RefreshCast" },
         { key = "font", type = "slider", text = "Розмір шрифту", min = 8, max = 22, step = 1, default = 11, apply = "RefreshCast" },
-        { key = "icon", type = "switch", text = "Іконка закляття", default = true, apply = "RefreshCast" },
-        { key = "lag", type = "switch", text = "Затримка зв'язку", default = true, apply = "RefreshCast", tip = "Червоний кінець смуги: наступне закляття вже можна натискати." },
-        { key = "target", type = "switch", text = "Окрема смуга цілі", default = false, reload = true, tip = "Така сама велика смуга для закляття цілі, стоїть де поставиш. Сіра - перервати не можна." },
+        { key = "icon", type = "switch", text = "Іконка заклинання", default = true, apply = "RefreshCast" },
+        { key = "lag", type = "switch", text = "Затримка зв'язку", default = true, apply = "RefreshCast", tip = "Червоний кінець смуги: наступне заклинання вже можна натискати." },
+        { key = "target", type = "switch", text = "Окрема смуга цілі", default = false, reload = true, tip = "Така сама велика смуга для заклинання цілі, стоїть де поставиш. Сіра - перервати не можна." },
         { key = "focus", type = "switch", text = "Окрема смуга фокуса", default = false, reload = true },
     },
     Enable = function(_, d)
         db = d
         for _, f in ipairs({ CastingBarFrame, PetCastingBarFrame }) do f:UnregisterAllEvents(); f:Hide() end
-        New("castbar", "Закляття", "player", 181)
-        if d.target then New("casttarget", "Закляття цілі", "target", 330) end
-        if d.focus then New("castfocus", "Закляття фокуса", "focus", 362) end
+        New("castbar", "Заклинання", "player", 181)
+        if d.target then New("casttarget", "Заклинання цілі", "target", 330) end
+        if d.focus then New("castfocus", "Заклинання фокуса", "focus", 362) end
         A:On("UNIT_SPELLCAST_SENT", function(_, unit) if unit == "player" then sent = GetTime() end end)
         A:On("UNIT_SPELLCAST_START", function(_, unit) if unit == "player" and sent then lag, sent = math.min(1, GetTime() - sent), nil end end)
-        -- FAILED приходить і тоді, коли натиснули друге закляття під час першого: тоді перше ще йде, і напис не з'явиться
+        -- FAILED приходить і тоді, коли натиснули друге заклинання під час першого: тоді перше ще йде, і напис не з'явиться
         A:On("UNIT_SPELLCAST_INTERRUPTED UNIT_SPELLCAST_FAILED", function(event, unit)
             local h = bars[unit]
             if h and h.body:IsShown() and not h.fade then h.failed = event == "UNIT_SPELLCAST_INTERRUPTED" and "Перервано" or h.failed or "Не вийшло" end

@@ -10,7 +10,7 @@ local TABS = {
     { id = "taken", mode = "Damage Taken", text = "Отримано", short = "Отр.", tip = "Хто скільки отримав шкоди.", icon = "Ability_Defend" },
     { id = "deaths", mode = "Deaths", text = "Смерті", tip = "Хто помер. Клік по імені покаже останні удари.", on = true, icon = "Ability_Rogue_FeignDeath" },
     { id = "dispels", mode = "Dispels", text = "Розсіювання", short = "Розс.", tip = "Хто скільки зняв шкідливих ефектів.", on = true, icon = "Spell_Holy_DispelMagic" },
-    { id = "kicks", mode = "Interrupts", text = "Переривання", short = "Перер.", tip = "Хто скільки разів перервав закляття.", on = true, icon = "Ability_Kick" },
+    { id = "kicks", mode = "Interrupts", text = "Переривання", short = "Перер.", tip = "Хто скільки разів перервав заклинання.", on = true, icon = "Ability_Kick" },
     { id = "fails", mode = "Fails", text = "Помилки", short = "Пом.", tip = "Хто стояв там, де не слід.", icon = "Ability_Creature_Cursed_02" },
     { id = "tops", mode = "Amdir Tops", text = "Топи", tip = "Перші в кожній ролі: РДД, МДД, хіли. Скільки місць і які ролі - у /ai, «Топи й триньки».", on = true, icon = "Achievement_Arena_3v3_7" },
     { id = "threat", mode = "Threat", text = "Загроза", short = "Загр.", tip = "Загроза на цілі.", icon = "Ability_Warrior_Challange" },

@@ -28,7 +28,7 @@ local function Press(key)
     Tip()
 end
 
--- Набір клавіш: 1 - спільний для акаунта, 2 - лише цього персонажа. Клавіша тримається місця на панелі, а не закляття.
+-- Набір клавіш: 1 - спільний для акаунта, 2 - лише цього персонажа. Клавіша тримається місця на панелі, а не заклинання.
 local function Use(set)
     if InCombatLockdown() then return end
     SaveBindings(GetCurrentBindingSet()) -- щойно призначене не губимо

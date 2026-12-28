@@ -1,4 +1,4 @@
--- Amdir Interface: панелі дій. Кнопки лишаються ігрові (закляття, макроси й призначені клавіші на своїх місцях),
+-- Amdir Interface: панелі дій. Кнопки лишаються ігрові (заклинання, макроси й призначені клавіші на своїх місцях),
 -- нове тут - самі панелі та вигляд.
 local _, A = ...
 local C = A.C
@@ -383,7 +383,7 @@ function A.Totems()
 end
 
 A:Module("bars", {
-    name = "Панелі дій", tip = "До десяти панелей, улюбленець, стійки, мікроменю. Твої закляття й клавіші лишаються на місцях.",
+    name = "Панелі дій", tip = "До десяти панелей, улюбленець, стійки, мікроменю. Твої заклинання й клавіші лишаються на місцях.",
     rivals = { "Bartender4", "Dominos", "Macaroon", "RazerNaga" },
     options = {
         { key = "low", type = "slider", text = "Відступ від низу", min = 0, max = 60, step = 1, default = 4, apply = "Relayout", tip = "0 - панелі, чат і меню лежать на самому краю екрана." },
@@ -392,7 +392,7 @@ A:Module("bars", {
         { key = "empty", type = "switch", text = "Порожні комірки", default = true, reload = true, tip = "Показувати комірки, в які ще нічого не покладено. Нижній ряд видно завжди." },
         { key = "keys", type = "switch", text = "Підписи клавіш", default = true, reload = true },
         { key = "macros", type = "switch", text = "Назви макросів", default = false, reload = true },
-        { key = "down", type = "switch", text = "Спрацьовувати на натисканні", default = false, reload = true, tip = "Закляття йде, щойно клавішу натиснуто, а не коли відпущено." },
+        { key = "down", type = "switch", text = "Спрацьовувати на натисканні", default = false, reload = true, tip = "Заклинання йде, щойно клавішу натиснуто, а не коли відпущено." },
     },
     Page = function(p, y, w, Changed) A.BarsPage(p, y, w, Changed) end,
     Enable = function(_, d)

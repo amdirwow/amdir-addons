@@ -8,7 +8,7 @@ A:Module("tooltip", {
     options = {
         { key = "cursor", type = "switch", text = "Біля курсора", default = false },
         { key = "target", type = "switch", text = "На кого дивиться", default = true },
-        { key = "ids", type = "switch", text = "Номери речей і заклять", default = false, tip = "Знадобиться, коли пишеш про помилку." },
+        { key = "ids", type = "switch", text = "Номери речей і заклинань", default = false, tip = "Знадобиться, коли пишеш про помилку." },
         { key = "combat", type = "switch", text = "Ховати підказки істот у бою", default = false },
     },
     Enable = function(_, db)
@@ -110,11 +110,11 @@ A:Module("tooltip", {
         ItemRefTooltip:HookScript("OnTooltipSetItem", Item)
         GameTooltip:HookScript("OnTooltipSetSpell", function(self)
             local id = db.ids and select(3, self:GetSpell())
-            if id then self:AddLine("Закляття " .. id, unpack(C.mute)); self:Show() end
+            if id then self:AddLine("Заклинання " .. id, unpack(C.mute)); self:Show() end
         end)
         hooksecurefunc(GameTooltip, "SetUnitAura", function(self, unit, i, filter)
             local id = db.ids and select(11, UnitAura(unit, i, filter))
-            if id then self:AddLine("Закляття " .. id, unpack(C.mute)); self:Show() end
+            if id then self:AddLine("Заклинання " .. id, unpack(C.mute)); self:Show() end
         end)
     end,
 })

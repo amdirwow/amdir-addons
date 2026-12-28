@@ -243,7 +243,7 @@ function A:Welcome()
     p:SetPoint("TOPLEFT", 18, -48); p:SetPoint("BOTTOMRIGHT", -18, 56)
     local n = A.Text(p, 13, C.text)
     n:SetPoint("TOPLEFT"); n:SetWidth(WIDE)
-    n:SetText("Закляття, клавіші й макроси лишились на своїх місцях. Склади екран, як тобі зручно. Усе можна змінити будь-коли: команда /ai або кнопка AI внизу.")
+    n:SetText("Заклинання, клавіші й макроси лишились на своїх місцях. Склади екран, як тобі зручно. Усе можна змінити будь-коли: команда /ai або кнопка AI внизу.")
     local draw
     ScaleButtons(p, 0, -48, 156, function() if draw then draw() end end)
     draw = A.LayoutControls(p, -90, WIDE, function() end, true)

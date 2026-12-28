@@ -432,7 +432,7 @@ local function Style(self, unit)
         self.Debuffs = AuraRow(self, size, 16, w)
         self.Buffs = AuraRow(self, math.floor(size * 0.77 + 0.5), 11, w)
         self.Buffs.showStealableBuffs, self.Buffs.kind = true, "buffs"
-        -- Ефекти впритул до рамки. Під рамкою смуга закляття стає вже після них.
+        -- Ефекти впритул до рамки. Під рамкою смуга заклинання стає вже після них.
         local function Tall(d, n)
             local step = d.size + d.spacing
             return math.ceil((n or 0) / math.max(1, math.floor(d:GetWidth() / step + 0.5))) * step
@@ -497,7 +497,7 @@ local function Style(self, unit)
         end
     end
 
-    -- Смуги заклять
+    -- Смуги заклинань
     if db.castbar then
         if kind == "target" then
             Castbar(self, w, 18, true):SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -6)
@@ -550,7 +550,7 @@ A:Module("units", {
         { key = "hpother", type = "choice", text = "Здоров'я цілі, фокуса, босів і групи", list = HP, default = "both", apply = "RefreshUnits" },
         { key = "tot", type = "switch", text = "Іконка цілі цілі", default = true, reload = true, tip = "Клас гравця або портрет істоти праворуч від рамки." },
         { key = "smooth", type = "switch", text = "Плавні смуги", default = true, reload = true },
-        { key = "castbar", type = "switch", text = "Смуги заклять під рамками", default = true, reload = true, tip = "Ціль, фокус і боси. Твоя власна смуга - окремий розділ «Смуга закляття»." },
+        { key = "castbar", type = "switch", text = "Смуги заклинань під рамками", default = true, reload = true, tip = "Ціль, фокус і боси. Твоя власна смуга - окремий розділ «Смуга заклинання»." },
         { key = "width", type = "slider", text = "Ширина гравця й цілі", min = 120, max = 300, step = 10, default = 230, reload = true },
         { key = "height", type = "slider", text = "Висота гравця й цілі", min = 24, max = 60, step = 2, default = 44, reload = true },
         { key = "small", type = "slider", text = "Решта рамок, %", min = 60, max = 120, step = 5, default = 100, reload = true, tip = "Ціль цілі, улюбленець, фокус і боси." },

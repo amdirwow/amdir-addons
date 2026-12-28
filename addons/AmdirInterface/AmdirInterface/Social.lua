@@ -27,6 +27,7 @@ local function Tabs(owner, prefix, n, l, t, r, b)
             Bare(tab)
             A.ButtonFonts() -- вибрану вкладку гра робить «вимкненою»
             tab:SetNormalFontObject(A.FontPlain); tab:SetHighlightFontObject(A.FontPlain); tab:SetDisabledFontObject(A.FontOn)
+            tab:SetFrameLevel(owner:GetFrameLevel() + 3)
             local box = CreateFrame("Frame", nil, tab)
             box:SetFrameLevel(math.max(0, tab:GetFrameLevel() - 1))
             box:SetPoint("TOPLEFT", l, t); box:SetPoint("BOTTOMRIGHT", r, b)
@@ -42,6 +43,8 @@ local function Tabs(owner, prefix, n, l, t, r, b)
     owner:HookScript("OnShow", Paint)
     Paint()
 end
+
+A.SkinTabs, A.BareFrame = Tabs, Bare
 
 -- Назви стовпців
 local function Heads(prefix, n)
@@ -66,7 +69,9 @@ local function Rows(prefix, n)
             b.amdirRow = true
             b:SetHighlightTexture(A.WHITE)
             local h = b:GetHighlightTexture()
-            h:SetVertexColor(C.brass[1], C.brass[2], C.brass[3], 0.18); h:SetAllPoints()
+            h:SetVertexColor(C.brass[1], C.brass[2], C.brass[3], 0.20); h:SetAllPoints()
+            local mark = A.Fill(b, "HIGHLIGHT", C.brass) -- латунна риска, як у журналі завдань
+            mark:SetPoint("TOPLEFT"); mark:SetPoint("BOTTOMLEFT"); mark:SetWidth(2)
         end
     end
 end
@@ -79,7 +84,7 @@ local function Bed(f, x1, y1, x2, y2)
     local p = CreateFrame("Frame", nil, f)
     p:SetFrameLevel(f:GetFrameLevel())
     p:SetPoint("TOPLEFT", FriendsFrame, x1, y1); p:SetPoint("BOTTOMRIGHT", FriendsFrame, "TOPLEFT", x2, y2)
-    A.Fill(p, "BACKGROUND", C.black, 0.35):SetAllPoints()
+    A.Fill(p, "BACKGROUND", C.panel, 0.55):SetAllPoints()
     A.Edge(p, RIM, 1, 0)
     return p
 end
@@ -124,6 +129,8 @@ local function Cross(b)
     x:SetPoint("CENTER"); x:SetText("x")
 end
 
+A.Cross = Cross
+
 function A.SkinSocial()
     local f, kit = FriendsFrame, A.SkinKit
     if not f or f.amdirSocial then return end
@@ -131,29 +138,45 @@ function A.SkinSocial()
 
     -- Полотно: ліворуч L, праворуч R, угорі заголовок, під ним рядок кнопок, далі список, унизу дії.
     Bare(f)
-    local sheet = A.Sheet(f, f, L - 10, -12, R + 10 - 384, 60, C.ink, 0.97)
-    sheet[1]:SetTexture(RIM[1], RIM[2], RIM[3], 1)
+    local sheet = A.Sheet(f, f, L - 10, -5, R + 10 - 384, 26, C.ink, 0.97)
+    A.SheetShadow(f, sheet)
     -- у рейді вікно вище: вісім груп окремими картками
     function A.SizeSocial()
         local more = f.selectedTab == 5 and GetNumRaidMembers() > 0 and 56 or 0
         if f.amdirMore == more then return end
         f.amdirMore = more
-        sheet[1]:SetPoint("BOTTOMRIGHT", f, R + 11 - 384, 59 - more)
-        sheet[2]:SetPoint("BOTTOMRIGHT", f, R + 10 - 384, 60 - more)
+        sheet[1]:SetPoint("BOTTOMRIGHT", f, R + 11 - 384, 25 - more)
+        sheet[2]:SetPoint("BOTTOMRIGHT", f, R + 10 - 384, 26 - more)
         FriendsFrameTab1:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", L - 18, 27 - more)
     end
     hooksecurefunc("FriendsFrame_Update", A.SizeSocial)
     local head = f:CreateTexture(nil, "ARTWORK")
     head:SetTexture(C.panel[1], C.panel[2], C.panel[3], 1)
-    head:SetPoint("TOPLEFT", L - 10, -12); head:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", R + 10, -42)
+    head:SetPoint("TOPLEFT", L - 10, -5); head:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", R + 10, -42)
     local rule = f:CreateTexture(nil, "OVERLAY")
     rule:SetTexture(C.line[1], C.line[2], C.line[3], 1)
     rule:SetPoint("TOPLEFT", L - 10, -42); rule:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", R + 10, -42 - A.Px(f))
+    -- смуга вкладок унизу, усередині вікна
+    local foot, cut = A.Fill(f, "ARTWORK", C.panel), A.Fill(f, "OVERLAY", C.line)
+    foot:SetPoint("BOTTOMLEFT", sheet[2]); foot:SetPoint("BOTTOMRIGHT", sheet[2]); foot:SetHeight(34)
+    cut:SetPoint("BOTTOMLEFT", foot, "TOPLEFT"); cut:SetPoint("BOTTOMRIGHT", foot, "TOPRIGHT"); cut:SetHeight(A.Px(f))
+    local count = A.Text(f, 12, C.mute, "RIGHT"); count:SetPoint("TOPRIGHT", f, "TOPLEFT", R - 28, -17)
+    local function Count()
+        local at, name, a, b = f.selectedTab, nil, 0, 0
+        if at == 1 and FriendsListFrame:IsShown() then name = "У мережі"; b, a = GetNumFriends()
+        elseif at == 5 and GetNumRaidMembers() > 0 then
+            name, b = "У мережі", GetNumRaidMembers()
+            for i = 1, b do if select(8, GetRaidRosterInfo(i)) then a = a + 1 end end
+        end
+        count:SetText(name and b and b > 0 and name .. " |cffede8d9" .. (a or 0) .. " / " .. b .. "|r" or "")
+    end
+    A.SocialCount = Count
+    hooksecurefunc("FriendsFrame_Update", Count); hooksecurefunc("FriendsList_Update", Count)
     local title = FriendsFrameTitleText
-    title:SetFont(A.TITLE, 17); title:SetTextColor(unpack(C.brass)); title:SetJustifyH("LEFT"); title:SetWidth(R - L - 34); title:SetHeight(18)
-    title:ClearAllPoints(); title:SetPoint("TOPLEFT", L + 2, -18); title:SetDrawLayer("OVERLAY")
+    title:SetFont(A.TITLE, 18); title:SetTextColor(unpack(C.brass)); title:SetJustifyH("LEFT"); title:SetWidth(R - L - 130); title:SetHeight(20)
+    title:ClearAllPoints(); title:SetPoint("TOPLEFT", L + 2, -14); title:SetDrawLayer("OVERLAY")
     Cross(FriendsFrameCloseButton)
-    FriendsFrameCloseButton:ClearAllPoints(); FriendsFrameCloseButton:SetPoint("TOPRIGHT", f, "TOPLEFT", R + 5, -16)
+    FriendsFrameCloseButton:ClearAllPoints(); FriendsFrameCloseButton:SetPoint("TOPRIGHT", f, "TOPLEFT", R + 4, -13)
     Tabs(f, "FriendsFrameTab", 5, 8, -3, -8, 6)
     for i = 1, 5 do
         local t = _G["FriendsFrameTab" .. i]
@@ -306,6 +329,7 @@ function A.SkinSocial()
         kit.Inside(f, true)
         -- вибір стовпця сидить рівно в заголовку
         local pick = WhoFrameDropDown.amdirBox
+        WhoFrameDropDownText:SetWidth(70)
         if pick then pick:ClearAllPoints(); pick:SetPoint("TOPLEFT", WhoFrameColumnHeader2, 0, -1); pick:SetPoint("BOTTOMRIGHT", WhoFrameColumnHeader2, -2, 1) end
         for _, name in ipairs({ "AmdirVoiceGuildButton", "FriendsFrameIgnorePlayerButton", "FriendsFrameUnsquelchButton", "FriendsFrameMutePlayerButton" }) do if _G[name] then A.ButtonFont(_G[name]) end end
         Rows("FriendsFrameFriendsScrollFrameButton", 30); Rows("FriendsFrameIgnoreButton", 30); Rows("WhoFrameButton", 17)
@@ -404,6 +428,7 @@ local function Raid()
     local function Members()
         Top()
         A.SizeSocial()
+        A.SocialCount()
         for i = 1, GetNumRaidMembers() do
             local b = _G["RaidGroupButton" .. i]
             if b and b.name then

@@ -591,7 +591,7 @@ local function Grid()
         local less, more, many
         local function Draw() local n = A.BarCount(); many:SetText("Панелей дій: " .. n); less:Use(n > 1); more:Use(n < #A.BARS) end
         local function Step(d) A.Hold(); A.SetBarCount(A.BarCount() + d); Draw() end
-        less = A.Button(bar, 210, 24, "- панель", function() Step(-1) end, "Прибрати останню панель", "Закляття на ній лишаються: повернеш панель, і вони на місці.")
+        less = A.Button(bar, 210, 24, "- панель", function() Step(-1) end, "Прибрати останню панель", "Заклинання на ній лишаються: повернеш панель, і вони на місці.")
         less:SetPoint("BOTTOMLEFT", 16, 38)
         more = A.Button(bar, 210, 24, "+ панель", function() Step(1) end, "Додати панель", "Найбільше від 6 до 10, залежно від класу.")
         more:SetPoint("BOTTOMRIGHT", -16, 38)

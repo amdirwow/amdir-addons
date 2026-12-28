@@ -14,7 +14,7 @@ function A.MeterOn() return A.db.on.meter and A.db.meter.place and IsAddOnLoaded
 A:Module("meter", {
     name = "Лічильник", tip = "Шкода, зцілення, бос, смерті й решта вкладками в одному вікні. Усередині - Skada, її меню під шестернею.", rivals = { "Skada" },
     options = {
-        { key = "details", type = "switch", text = "Подробиці у «Усе»", default = true, apply = "MeterDetails", tip = "Закляття й цілі кожного гравця не лише за один бій, а й за всі разом. Збираються з наступного бою. Займає більше пам'яті." },
+        { key = "details", type = "switch", text = "Подробиці у «Усе»", default = true, apply = "MeterDetails", tip = "Заклинання й цілі кожного гравця не лише за один бій, а й за всі разом. Збираються з наступного бою. Займає більше пам'яті." },
         { key = "folded", default = false },
         { key = "copyrows", default = 10 }, { key = "copy_damage", default = true }, { key = "copy_boss", default = true }, { key = "copy_heal", default = true },
         { key = "place", type = "switch", text = "Ставити на наше місце", default = true, reload = true, tip = "Навіть тоді вікно можна відтягнути за заголовок і розтягнути за вкладки, край чи кут, а потім повернути кнопкою зі стрілкою." },
@@ -208,7 +208,7 @@ A:Module("meter", {
             g:SetTexture(A.BAR)
             g:SetBarBackgroundColor(C.panel[1], C.panel[2], C.panel[3], 0.55 * a)
             g:SetFont(A.TEXT, db.font, "", A.TEXT, db.font, "")
-            -- смуги без кольору класу (список режимів, закляття) - у наш латунний тон, а не сині
+            -- смуги без кольору класу (список режимів, заклинання) - у наш латунний тон, а не сині
             local p = win.db
             if p.barcolor ~= CALM then colors[p] = p.barcolor or false; p.barcolor = CALM end
             if g.UnsetAllColors then g:UnsetAllColors(); g:SetColorAt(0, CALM.r, CALM.g, CALM.b, 1) elseif g.SetColor then g:SetColor(CALM.r, CALM.g, CALM.b, 1) end
