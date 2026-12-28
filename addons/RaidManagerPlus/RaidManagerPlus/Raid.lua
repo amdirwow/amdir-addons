@@ -255,6 +255,41 @@ function R:SetAssist(name, on)
     if on then PromoteToAssistant(name) else DemoteAssistant(name) end
 end
 
+-- Головний танк (МТ) і головний помічник (ОТ) у самій грі. Ставить їх макрос захищеної кнопки, див. UI.lua.
+-- Знімати можна лише в того, хто справді призначений: сервер на "зняти" прибирає позначку в будь-кого.
+local GAME = {
+    MT = { flag = "MAINTANK", on = "MAINTANKON", off = "MAINTANKOFF", back = "/maintank" },
+    OT = { flag = "MAINASSIST", on = "MAINASSISTON", off = "MAINASSISTOFF", back = "/mainassist" },
+}
+local function Line(role, name, on)
+    local g = GAME[role]
+    return (_G["SLASH_" .. (on and g.on or g.off) .. "1"] or g.back .. (on and "" or "off")) .. " " .. name
+end
+local function Has(p, role) return GetPartyAssignment(GAME[role].flag, p.unit) end
+
+-- Клієнт приймає одне призначення на секунду, решту мовчки губить. Тому за клік - один крок, призначення важливіше за зняття.
+-- Крок для гравця p, який отримує роль role (або втрачає її)
+function R:TankMacro(p, role)
+    if GAME[role] and not Has(p, role) then return Line(role, p.name, true) end
+    for _, id in ipairs({ "MT", "OT" }) do if id ~= role and Has(p, id) then return Line(id, p.name) end end
+end
+-- Наступний крок, щоб гра збіглася з відміченими ролями: макрос і напис на кнопку. Місце в грі одне: хто вже має
+-- його за роллю, той і лишається. Кого призначили в грі, а ролі не дали, не чіпаємо.
+function R:TankStep()
+    local off, label
+    for _, id in ipairs({ "MT", "OT" }) do
+        local first, ok
+        for _, p in ipairs(self.list or {}) do
+            local role, own = self:Role(p.name)
+            if role == id and own then first = first or p; if Has(p, id) then ok = true end
+            elseif own and Has(p, id) and not off then off, label = Line(id, p.name), "Зняти " .. R.ROLE[id].name .. ": " .. p.name end
+        end
+        if first and not ok then return Line(id, first.name, true), "Зробити " .. R.ROLE[id].name .. ": " .. first.name end
+    end
+    return off, label
+end
+function R:TankHint() return InCombatLockdown() and "Під час бою гра не дає призначати танків. Натисни ще раз після бою." or "Призначати МТ і ОТ може лідер або помічник рейду." end
+
 function R:SetAutoAssist(name, on)
     name = Name(name)
     self.db.autoAssist[name] = on and true or nil

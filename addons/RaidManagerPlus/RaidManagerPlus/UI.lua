@@ -3,6 +3,8 @@ local _, R = ...
 local Print = R.Print
 
 local W, H, PAD, SIDE = 920, 530, 14, 206
+-- Вкладка "Рейд" вужча за решту: три стовпці груп. Шоста, сьома й восьма група з'являються на вимогу.
+local RAID_W, RAID_H, GH, GAP, COLS, USUAL = 760, 514, 182, 8, 3, 5
 local C = {
     ink = { 0.030, 0.036, 0.052 }, panel = { 0.055, 0.066, 0.094 }, raised = { 0.095, 0.113, 0.158 }, line = { 0.20, 0.23, 0.30 },
     brass = { 0.84, 0.63, 0.24 }, text = { 0.93, 0.91, 0.85 }, mute = { 0.56, 0.60, 0.68 }, green = { 0.49, 0.86, 0.42 }, red = { 0.95, 0.40, 0.34 },
@@ -191,6 +193,8 @@ local function DropTarget()
         for s = 1, 5 do local b = slots[g][s]; if b:IsVisible() and MouseIsOver(b) then return g, b.name ~= drag.name and b.name or nil, b end end
         if boxes[g]:IsVisible() and MouseIsOver(boxes[g]) then return g, nil, boxes[g] end
     end
+    local plus = pages.raid.plus
+    if plus:IsVisible() and MouseIsOver(plus) then return plus.group, nil, plus end
 end
 
 local function DragUpdate(self)
@@ -227,7 +231,7 @@ local function SlotTip(b)
     else GameTooltip:AddLine("Роль не визначена", unpack(C.red)) end
     if R:HasSpec(p.name, "HEALSPEC") then GameTooltip:AddLine("Має другий спек: хіл", 0.6, 0.9, 0.6) end
     if R:HasSpec(p.name, "TANKSPEC") then GameTooltip:AddLine("Має другий спек: танк", 0.6, 0.8, 1) end
-    if p.zone and p.zone ~= "" then GameTooltip:AddLine(p.zone, unpack(C.mute)) end
+    if p.zone and p.zone ~= "" then GameTooltip:AddLine(AmdirUkrainizerZones and AmdirUkrainizerZones[p.zone] or p.zone, unpack(C.mute)) end
     if R.users[p.name] then GameTooltip:AddLine("Має цей аддон, версія " .. R.users[p.name], unpack(C.mute)) end
     GameTooltip:Show()
 end
@@ -308,11 +312,11 @@ local GROUP_NOTE = { [25] = { "мілі", "мілі", "рендж", "рендж"
 
 local function BuildRaid()
     local p = Page("raid")
-    local gw, gh = math.floor((W - PAD * 2 - SIDE - 8 * 4) / 4), 182
+    local gw, gh = math.floor((RAID_W - PAD * 2 - SIDE - GAP * COLS) / COLS), GH
     for g = 1, 8 do
         local box = CreateFrame("Frame", nil, p)
         Size(box, gw, gh)
-        box:SetPoint("TOPLEFT", ((g - 1) % 4) * (gw + 8), -math.floor((g - 1) / 4) * (gh + 8))
+        box:SetPoint("TOPLEFT", ((g - 1) % COLS) * (gw + GAP), -math.floor((g - 1) / COLS) * (gh + GAP))
         Fill(box, "BACKGROUND", C.panel):SetAllPoints()
         Edge(box, C.line)
         box:EnableMouse(true)
@@ -322,6 +326,18 @@ local function BuildRaid()
         box.count:SetPoint("TOPRIGHT", -7, -7)
         boxes[g], slots[g] = box, {}
         for s = 1, 5 do slots[g][s] = CreateSlot(box, g, s) end
+        if g > USUAL then
+            box.less = Button(box, 16, 16, "x", function() R.groups = g - 1; R:Changed() end, "Прибрати порожню групу")
+            box.less:SetPoint("TOPRIGHT", -5, -5)
+        end
+    end
+    -- "+" завжди на тому самому місці внизу, поруч із класами, і додає по одній групі
+    p.plus = Button(p, 104, 26, "", function(self) R.groups = self.group; R:Changed() end, "Додати групу", "Сюди можна й перетягнути гравця: він одразу стане в нову групу.")
+    p.plus:SetPoint("BOTTOMRIGHT", p, "BOTTOMLEFT", COLS * gw + (COLS - 1) * GAP, 4)
+    function p.plus:Place(shown)
+        self.group = shown + 1
+        self.label:SetText("+ Група " .. self.group)
+        if shown < 8 then self:Show() else self:Hide() end
     end
     drag = CreateFrame("Frame", nil, UIParent)
     Size(drag, 130, 24)
@@ -336,35 +352,35 @@ local function BuildRaid()
     -- Коли рейду ще нема
     local empty = CreateFrame("Frame", nil, p)
     empty:SetPoint("TOPLEFT", gw + 24, 0)
-    Size(empty, gw * 3, gh)
+    Size(empty, gw * 2, gh)
     empty.title = Text(empty, 16)
     empty.title:SetPoint("TOPLEFT", 10, -20)
     empty.text = Text(empty, 12, C.mute)
     empty.text:SetPoint("TOPLEFT", 10, -46)
-    empty.text:SetWidth(430)
-    empty.make = Button(empty, 170, 30, "Створити рейд", function() R:CreateRaid() end):Kind("gold")
+    empty.text:SetWidth(gw * 2 - 20)
+    empty.make = Button(empty, 150, 30, "Створити рейд", function() R:CreateRaid() end):Kind("gold")
     empty.make:SetPoint("TOPLEFT", 10, -96)
-    empty.find = Button(empty, 170, 30, "Зібрати людей", function() R:Open("recruit", true) end)
+    empty.find = Button(empty, 150, 30, "Зібрати людей", function() R:Open("recruit", true) end)
     empty.find:SetPoint("LEFT", empty.make, "RIGHT", 8, 0)
     p.empty = empty
 
     -- Класи в рейді
     local strip = CreateFrame("Frame", nil, p)
     strip:SetPoint("BOTTOMLEFT")
-    Size(strip, gw * 4 + 24, 34)
+    Size(strip, COLS * gw + (COLS - 1) * GAP, 34)
     strip.icons = {}
     for i, class in ipairs(R.CLASSES) do
         local f = CreateFrame("Frame", nil, strip)
-        Size(f, 58, 26)
-        f:SetPoint("LEFT", (i - 1) * 66, 0)
+        Size(f, 38, 26)
+        f:SetPoint("LEFT", (i - 1) * 40, 0)
         f:EnableMouse(true)
         f.tex = f:CreateTexture(nil, "ARTWORK")
-        Size(f.tex, 24, 24)
+        Size(f.tex, 20, 20)
         f.tex:SetPoint("LEFT")
         f.tex:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
         f.tex:SetTexCoord(unpack(CLASS_ICON_TCOORDS[class]))
-        f.count = Text(f, 13)
-        f.count:SetPoint("LEFT", f.tex, "RIGHT", 6, 0)
+        f.count = Text(f, 12)
+        f.count:SetPoint("LEFT", f.tex, "RIGHT", 4, 0)
         f:SetScript("OnEnter", function(self)
             local names = {}
             for _, x in ipairs(R.list) do if x.class == class then names[#names + 1] = x.name end end
@@ -401,6 +417,8 @@ local function BuildRaid()
     Head(all, "РОЛІ", 10, y); y = y - 17
     all.scan = Row(Button(all, w, 24, "Визначити за талантами", function() R:DetectAll() end, "Визначити за талантами",
         "Оглядає по черзі тих, хто поруч і ще без ролі. Танків серед лицарів смерті й друїдів відміть сам."))
+    all.tanks = Row(Button(all, w, 24, "МТ і ОТ у рейд", function() Print(R:TankHint()) end, "МТ і ОТ у рейд",
+        "Відмічені МТ і ОТ стають головним танком і головним помічником у самій грі: їх побачать усі, навіть без цього аддона. Гра приймає одне призначення на секунду, тож клік - один крок."))
     all.roles = Row(Button(all, w, 24, "Оголосити ролі", function() R:ReportRoles() end))
     all.clear = Row(Button(all, w, 24, "Скинути ролі", function() StaticPopup_Show("RAIDMANAGERPLUS_CLEAR") end), 9)
     Head(all, "ПЕРЕД БОЄМ", 10, y); y = y - 17
@@ -430,7 +448,11 @@ local function BuildRaid()
     Head(one, "РОЛЬ", 10, y); y = y - 17
     one.role = {}
     for i, r in ipairs(R.ROLES) do
-        local b = Button(one, w / 2 - 3, 26, r.name, function() R:SetRole(R.selected, R.db.role[R.selected] ~= r.id and r.id or nil) end, r.tip, "Ще один клік знімає позначку."):Icon(r.icon)
+        local b = Button(one, w / 2 - 3, 26, r.name, function()
+            local add = R.db.role[R.selected] ~= r.id
+            R:SetRole(R.selected, add and r.id or nil)
+            if add and (r.id == "MT" or r.id == "OT") and InCombatLockdown() and R.InRaid() then Print("Під час бою гра не дає призначати танків. Після бою натисни \"Зробити " .. r.name .. "\" праворуч.") end
+        end, r.tip, r.id == "MT" and "У рейді одразу стає головним танком. Ще один клік знімає." or r.id == "OT" and "У рейді одразу стає головним помічником: другого танка гра не має. Ще один клік знімає." or "Ще один клік знімає позначку."):Icon(r.icon)
         b:SetPoint("TOPLEFT", 10 + ((i - 1) % 2) * (w / 2 + 3), y)
         one.role[r.id] = b
         if i % 2 == 0 then y = y - 31 end
@@ -447,6 +469,59 @@ local function BuildRaid()
     one.kick = Row(Button(one, w, 24, "Виключити", function() R.kick = R.selected; StaticPopup_Show("RAIDMANAGERPLUS_KICK", R.selected) end)):Kind("red")
 end
 
+---------------------------------------------------------------------------------------------------
+-- Головного танка й помічника гра дозволяє ставити лише захищеним кнопкам. Тому поверх наших кнопок лежать
+-- прозорі захищені: клік виконує макрос гри, а потім і звичайну дію. Чіпляти їх до вікна не можна -
+-- тоді й саме воно стало б захищеним і в бою не відкривалось би.
+
+local covers = {}
+local function HideCovers(keep)
+    if InCombatLockdown() then return end
+    for key, c in pairs(covers) do if not (keep and keep[key]) then c:Hide() end end
+end
+local function Cover(key, base, text, keep)
+    if not text or text == "" or not base:IsVisible() or base:IsEnabled() ~= 1 then return end
+    local c = covers[key]
+    if not c then
+        c = CreateFrame("Button", "RaidManagerPlusTank" .. key, UIParent, "SecureActionButtonTemplate")
+        c:SetFrameStrata("DIALOG")
+        c:RegisterForClicks("LeftButtonUp")
+        c:SetAttribute("type", "macro")
+        c:SetScript("OnEnter", function() base:GetScript("OnEnter")(base) end)
+        c:SetScript("OnLeave", function() base:GetScript("OnLeave")(base) end)
+        c:SetScript("PostClick", function() if key ~= "all" then base:Click() end
+            R.tankWait = GetTime() + 1.1
+            R.After("tanks", 1.2, function() R:Changed() end)
+            R:Changed()
+        end)
+        covers[key] = c
+    end
+    keep[key] = true
+    c:SetAttribute("macrotext", text)
+    local k = base:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    Size(c, base:GetWidth() * k, base:GetHeight() * k)
+    c:ClearAllPoints()
+    c:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", base:GetLeft() * k, base:GetBottom() * k)
+    c:Show()
+end
+local function PlaceCovers()
+    if InCombatLockdown() then return end
+    if not win:IsShown() or win.moving or tab ~= "raid" or not R.InRaid() or not R.CanManage() then HideCovers() return end
+    local keep = {}
+    local p, s = pages.raid, R.selected and R.by[R.selected]
+    if s then
+        local own = R.db.role[s.name]
+        for id, b in pairs(p.one.role) do Cover(id, b, R:TankMacro(s, own ~= id and id or nil), keep) end
+    else
+        Cover("all", p.all.tanks, (R:TankStep()), keep)
+    end
+    HideCovers(keep)
+end
+local watcher = CreateFrame("Frame")
+watcher:RegisterEvent("PLAYER_REGEN_DISABLED") -- приходить ще до заборони
+watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+watcher:SetScript("OnEvent", function(_, e) if e == "PLAYER_REGEN_DISABLED" then HideCovers() else R:Changed() end end)
+
 local function DrawRaid()
     local p = pages.raid
     local raid, manage, lead = R.InRaid(), R.CanManage(), R.IsLeader()
@@ -454,13 +529,21 @@ local function DrawRaid()
     for g = 1, 8 do groups[g] = {} end
     for _, x in ipairs(R.list) do table.insert(groups[x.group], x) end
     local ten = R.db.recruit.size == 10 and #R.list <= 10
+    local top, shown = 0, 1
+    for g = 1, 8 do if #groups[g] > 0 then top = g end end
+    if raid then shown = math.max(USUAL, R.groups or 0, top) else R.groups = nil end
+    p.shown = shown
+    if raid then p.plus:Place(shown) else p.plus:Hide() end
     for g = 1, 8 do
-        if raid or g == 1 then
+        if g <= shown then
+            if boxes[g].less then
+                if g == shown and g > top then boxes[g].less:Show() else boxes[g].less:Hide() end
+            end
             boxes[g]:Show()
             local note = raid and GROUP_NOTE[ten and 10 or 25][g]
             boxes[g].title:SetText("Група " .. g .. (note and "  |cff8f99ad" .. note .. "|r" or ""))
             boxes[g].count:SetText(#groups[g] > 0 and tostring(#groups[g]) or "")
-            boxes[g]:SetAlpha((#groups[g] > 0 or g <= (ten and 2 or 5)) and 1 or 0.45)
+            boxes[g]:SetAlpha((#groups[g] > 0 or g <= (ten and 2 or 5)) and 1 or 0.7)
             for s = 1, 5 do slots[g][s]:Draw(groups[g][s]) end
         else
             boxes[g]:Hide()
@@ -469,7 +552,7 @@ local function DrawRaid()
     if raid then p.empty:Hide() else
         local party = GetNumPartyMembers() > 0
         p.empty.title:SetText(party and "Група ще не рейд" or "Рейду ще немає")
-        p.empty.text:SetText(party and "Перетвори групу на рейд, і тут з'являться всі вісім груп." or "Запроси гравців, запусти збір в чаті або ввімкни автоприйом у налаштуваннях.")
+        p.empty.text:SetText(party and "Перетвори групу на рейд, і тут з'являться групи." or "Запроси гравців, запусти збір в чаті або ввімкни автоприйом у налаштуваннях.")
         p.empty.make:Use(party and lead)
         p.empty:Show()
     end
@@ -503,6 +586,11 @@ local function DrawRaid()
         a.auto:Draw()
         a.scan.label:SetText(R.scan and "Визначаю..." or "Визначити за талантами")
         a.scan:Use(R.InGroup() and not R.scan)
+        local step, label = R:TankStep()
+        local wait = R.tankWait and GetTime() < R.tankWait
+        a.tanks.label:SetText(raid and step and (wait and "Секунду..." or label) or "МТ і ОТ у рейд")
+        a.tanks:Kind(step and not wait and "gold" or "plain")
+        a.tanks:Use(raid and manage and step and not wait)
         a.roles:Use(R.InGroup()); a.ready:Use(manage); a.notready:Use(R.ready and true); a.mc:Use(R.InGroup()); a.mcw:Use(R.InGroup())
     end
 end
@@ -776,9 +864,22 @@ R.ui = { C = C, W = W, PAD = PAD, Size = Size, Fill = Fill, Text = Text, Edge = 
 local TABS = { { "raid", "Рейд", DrawRaid, BuildRaid }, { "recruit", "Збір", DrawRecruit, BuildRecruit }, { "specs", "Зміна спеку", DrawSpecs, BuildSpecs }, { "settings", "Налаштування", DrawSettings, BuildSettings } }
 R.ui.TABS = TABS -- WatchUI.lua додає свої вкладки
 
+-- Розмір залежить від вкладки; лівий верхній кут лишається на місці.
+local function Fit()
+    local w, h = W, H
+    if tab == "raid" then w, h = RAID_W, RAID_H + ((pages.raid.shown or USUAL) > COLS * 2 and GH + GAP or 0) end
+    if math.abs(win:GetWidth() - w) < 1 and math.abs(win:GetHeight() - h) < 1 or win.moving then return end
+    local left, top = win:GetLeft(), win:GetTop()
+    Size(win, w, h)
+    if left and top then
+        win:ClearAllPoints()
+        win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left, top - UIParent:GetHeight())
+    end
+end
+
 local function Create()
     win = CreateFrame("Frame", "RaidManagerPlusFrame", UIParent)
-    Size(win, W, H)
+    Size(win, tab == "raid" and RAID_W or W, tab == "raid" and RAID_H or H)
     local at = R.db.window
     if at then win:SetPoint(at[1], UIParent, at[1], at[2], at[3]) else win:SetPoint("CENTER", 0, 20) end
     win:SetFrameStrata("HIGH")
@@ -787,14 +888,16 @@ local function Create()
     win:SetClampedToScreen(true)
     win:EnableMouse(true)
     win:RegisterForDrag("LeftButton")
-    win:SetScript("OnDragStart", win.StartMoving)
+    win:SetScript("OnDragStart", function(self) self.moving = true; HideCovers(); self:StartMoving() end)
     win:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
+        self.moving = nil
+        R:Changed()
         local point, _, _, x, y = self:GetPoint(1)
         R.db.window = { point, x, y }
     end)
     win:Hide()
-    win:SetScript("OnHide", function() R.selected = nil; drag:Hide(); PlaySound("igCharacterInfoClose") end)
+    win:SetScript("OnHide", function() R.selected = nil; win.moving = nil; drag:Hide(); HideCovers(); PlaySound("igCharacterInfoClose") end)
     win:SetScript("OnShow", function() PlaySound("igCharacterInfoOpen") end)
     tinsert(UISpecialFrames, "RaidManagerPlusFrame")
     Fill(win, "BACKGROUND", C.ink, 0.97):SetAllPoints()
@@ -846,6 +949,8 @@ function R:Draw()
         if on then b.mark:Show(); pages[t[1]]:Show(); t[3]() else b.mark:Hide(); pages[t[1]]:Hide() end
         b.label:SetTextColor(unpack(on and C.text or C.mute))
     end
+    Fit()
+    PlaceCovers()
     if self.recruiting then tabs.recruit.dot:Show() else tabs.recruit.dot:Hide() end
     if self.handing then tabs.potions.dot:Show() else tabs.potions.dot:Hide() end
     if self.db.settings.inviteEnabled then tabs.settings.dot:Show() else tabs.settings.dot:Hide() end
