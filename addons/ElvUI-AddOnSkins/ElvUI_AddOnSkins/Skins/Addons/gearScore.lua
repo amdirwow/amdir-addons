@@ -14,6 +14,7 @@ local GetItemQualityColor = GetItemQualityColor
 
 S:AddCallbackForAddon("GearScore", "GearScore", function()
 	if not E.private.addOnSkins.GearScore then return end
+	if not GS_DisplayFrame then return end -- 4.0 має власний вигляд
 
 	GS_DisplayFrame:SetTemplate("Transparent")
 
