@@ -1,7 +1,7 @@
 {
   "title": "GearScore",
   "category": "Персонаж і речі",
-  "description": "Amdir-версія GearScore для швидкої оцінки екіпірування персонажів.",
+  "description": "Оцінка спорядження гравців: підказки, профіль з речами й характеристиками, база групи, гільдії й друзів, порівняння здобичі. Команда: /gs",
   "source": "https://amdir.in.ua/addons.php",
   "icon": "INV_Chest_Plate16",
   "tags": [
