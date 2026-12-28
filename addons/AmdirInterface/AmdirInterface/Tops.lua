@@ -54,6 +54,7 @@ function A.Tops(set) return Tops(Measure(set)) end
 ---------------------------------------------------------------------------------------------------
 -- Замір: топ одного боса запам'ятовано, і далі здобич ділять за ним. У кожного рейду свій: бос із РС не зачіпає ЦКК.
 
+local box -- вікно роздачі, нижче
 local HOLD = 12 * 3600 -- вчорашній замір сьогоднішньому рейдові ні до чого
 local ZARITHRIAN = 39746 -- у Рубіновому святилищі міряють по генералу, а здобич - з Галіона
 local Redraw = function() end
@@ -118,8 +119,12 @@ function A.MeasureName()
 end
 function A.MeasureMenu(owner)
     local list, m, key = {}, Fixed()
+    if not box or owner ~= box.measure then
+        list[1] = { "Рол для топ", function() A.OpenTrinkets() end }
+        list[2] = { "Хто вже має триньку", function() A.OpenTrinkets(true) end }
+    end
     local zone = Zone()
-    if m then list[1] = { "Зняти замір: рахувати цей бій", function() db.fixed[key] = nil; Redraw() end } end
+    if m then list[#list + 1] = { "Зняти замір: рахувати цей бій", function() db.fixed[key] = nil; Redraw() end } end
     local current, listed = Skada:GetSet("current"), 0
     if current and current.actors and not current.success and not current.amdirKill and next(current.actors) then list[#list + 1] = { "Зафіксувати цей бій", function() Fix(current) end } end
     local seen = {}
@@ -139,7 +144,7 @@ function A.MeasureMenu(owner)
         list[#list + 1] = { "Більше не міряти самому", function() db.auto[zone] = false end }
     end
     if #list == 0 then A.Print("ще немає бою, який можна зафіксувати. Убийте боса й відкрийте це меню.") return end
-    A.Menu(owner, "По чому рахувати топ", list)
+    A.Menu(owner, owner == (box and box.measure) and "По чому рахувати топ" or "Топи", list)
     return true
 end
 
@@ -178,10 +183,22 @@ end
 -- Хто вже має триньку. Дізнаємося чотирма шляхами: здобич у чаті, огляд, відповідь аддона гравця, клік рукою.
 
 local PREFIX = "AmdirTrinket"
-local box, items, now = nil, {}, nil  -- items: { { link, name, icon }, ... }
+local items, now = {}, nil  -- items: { { link, name, icon, keep }, ... }; keep - обрано заздалегідь, переживає вихід
 local Draw
 
-local function Owned(item) db.owned[item] = db.owned[item] or {}; return db.owned[item] end
+-- Триньки, які обирають ще до бою: звичайна, героїчна, назва (клієнт може ще не знати речі)
+local KNOWN = {
+    { 54569, 54590, "Загострена сутінкова луска" }, { 54572, 54588, "Обвуглена сутінкова луска" }, { 54573, 54589, "Сяюча сутінкова луска" }, { 54571, 54591, "Скам'яніла сутінкова луска" },
+    { 50362, 50363, "Воля Смертоносного" }, { 50342, 50343, "Шепітливий ікластий череп" }, { 50351, 50706, "Мініатюрне поганище у колбі" }, { 50360, 50365, "Філактерія безіменного ліча" },
+    { 50353, 50348, "Об'єкт з іншого виміру" }, { 50354, 50726, "Підвіска істинної крові" }, { 50359, 50366, "Рахівниця Алтора" }, { 50361, 50364, "Бездоганне ікло Синдрагоси" },
+    { 50341, 50344, "Невідомий орган" }, { 50352, 50349, "Монета на удачу" },
+}
+local PAIR = {}
+for _, k in ipairs(KNOWN) do PAIR[k[1]], PAIR[k[2]] = k[2], k[1] end
+-- героїчний череп у перекладі зветься інакше, а тринька та сама
+local SAME = { ["Шепкий ікластий череп"] = "Шепітливий ікластий череп" }
+
+local function Owned(item) item = SAME[item] or item; db.owned[item] = db.owned[item] or {}; return db.owned[item] end
 local function Mark(name, item, v)
     if not name or not item then return end
     local t = Owned(item)
@@ -197,8 +214,10 @@ end
 local function Mine(link)
     local name = GetItemInfo(link)
     if (GetItemCount(link, true) or 0) > 0 then return true end
+    local other = PAIR[tonumber(link:match("item:(%d+)")) or 0]
+    if other and (GetItemCount(other, true) or 0) > 0 then return true end
     if not name then return false end
-    for slot = 13, 14 do local l = GetInventoryItemLink("player", slot); if l and GetItemInfo(l) == name then return true end end
+    for slot = 13, 14 do local l = GetInventoryItemLink("player", slot); if l and (GetItemInfo(l) == name or l:match("item:(%d+)") == tostring(other)) then return true end end
     return (GetItemCount(name, true) or 0) > 0 -- героїчна й звичайна звуться однаково
 end
 local function Channel() return GetNumRaidMembers() > 0 and "RAID" or GetNumPartyMembers() > 0 and "PARTY" or nil end
@@ -246,17 +265,44 @@ end
 -- Вікно
 
 local function Select(i) now = i; if items[i] then Ask(items[i]) end; if Draw then Draw() end end
-local function Add(link, quiet)
+local function Save() db.items = {}; for _, it in ipairs(items) do if it.keep then tinsert(db.items, it) end end end
+local function Add(link, quiet, keep)
     local name, full, icon = IsTrinket(link)
     if not name then return end
-    for i, it in ipairs(items) do if it.name == name then if not quiet then Select(i) end return true end end
-    tinsert(items, { link = full, name = name, icon = icon })
-    if #items > 6 then tremove(items, 1) end
+    for i, it in ipairs(items) do if (SAME[it.name] or it.name) == (SAME[name] or name) then
+        it.keep = it.keep or keep; Save()
+        if not quiet then Select(i) end
+        return true
+    end end
+    tinsert(items, { link = full, name = name, icon = icon, keep = keep })
+    if #items > 6 then -- місця нема: спершу йдуть ті, що просто випали
+        local out = 1
+        for i = 1, #items - 1 do if not items[i].keep then out = i break end end
+        tremove(items, out)
+    end
+    Save()
     if db.window ~= "off" and box then box.wanted = true; box:Show() end
     Select(#items)
     return true
 end
 A.AddTrinket = Add
+
+-- Клієнт ще не бачив речі: просимо в сервера й додаємо, щойно відповість
+local asking, scan = {}, nil
+local function Plan(id)
+    if Add("item:" .. id, false, true) then return end
+    scan = scan or CreateFrame("GameTooltip", "AmdirInterfaceTrinketScan", UIParent, "GameTooltipTemplate")
+    scan:SetOwner(UIParent, "ANCHOR_NONE"); scan:SetHyperlink("item:" .. id)
+    asking[id] = GetTime()
+end
+local function PlanMenu(owner)
+    local list = {}
+    for _, k in ipairs(KNOWN) do list[#list + 1] = { k[3], function() Plan(k[1]) end } end
+    A.Menu(owner, "Яку триньку ділимо", list)
+end
+
+-- «Не ролить нічого» діє до кінця рейду, а не назавжди
+local function Out(name) local at = db.out[name]; return at and time() - at < HOLD end
 
 local function Now()
     local m = Fixed()
@@ -266,12 +312,36 @@ local function Now()
 end
 -- перші n гравців без цієї триньки; решта - хто стоїть вище, але вже має
 local function Choose(list, item)
-    local take, skip, t = {}, {}, item and db.owned[item.name] or {}
+    local take, skip, t = {}, {}, item and Owned(item.name) or {}
     for _, r in ipairs(list) do
         if #take >= db.count then break end
-        if t[r.name] then skip[#skip + 1] = r else take[#take + 1] = r end
+        if t[r.name] or Out(r.name) then skip[#skip + 1] = r else take[#take + 1] = r end
     end
     return take, skip
+end
+
+-- Увесь рейд за ролями, ще до першого бою. Роль: рукою, з заміру чи бою, інакше за класом.
+local ROLES = { KINDS[1], KINDS[2], KINDS[3], { "tank", "Танки" }, { "any", "Роль невідома" } }
+local function Roster(m)
+    local out, seen = { ranged = {}, melee = {}, heal = {}, tank = {}, any = {} }, {}
+    for _, a in ipairs(m and m.list or {}) do seen[a.name] = a.kind end
+    local set = Skada and Skada:GetSet("total")
+    for _, u in ipairs(Units()) do
+        local name, _, class = UnitName(u), UnitClass(u)
+        if name and name ~= UNKNOWNOBJECT then
+            local a = set and set.actors and set.actors[name]
+            local k = db.kinds[name] or seen[name] or a and a.class and a.GetDamage and a:GetDamage() + a:GetAbsorbHeal() > 0 and Guess(a) or CLASS[class] or "any"
+            tinsert(out[k], { name = name, class = class })
+        end
+    end
+    for _, l in pairs(out) do table.sort(l, function(a, b) if a.class ~= b.class then return (a.class or "") < (b.class or "") end return a.name < b.name end) end
+    return out
+end
+local function MarkAll(v)
+    local item = items[now or 0]
+    if not item then A.Print("спершу обери триньку.") return end
+    for _, u in ipairs(Units()) do local n = UnitName(u); if n then Owned(item.name)[n] = v end end
+    Draw()
 end
 
 local function Announce()
@@ -304,7 +374,8 @@ local function Row(i)
         if not b.who then return end
         b.hot:Show()
         local item = items[now or 0]
-        A.Tip(b, b.who, (not item and "Обери триньку зверху, щоб відмітити, хто її має." or b.has and "Вже має цю триньку. Клік: насправді не має." or "Клік: уже має цю триньку, хай ролить наступний.") .. "\nПравий клік: інша роль.")
+        local what = Out(b.who) and "Сьогодні не ролить нічого. Клік: знову ролить." or not item and "Обери триньку зверху, щоб відмітити, хто її має." or b.has and "Не ролить цю триньку: вже має. Клік: хай ролить." or "Клік: прибрати, цю триньку вже має."
+        A.Tip(b, b.who, what .. "\nПравий клік: інша роль або не ролить нічого.")
     end)
     b:SetScript("OnLeave", function() b.hot:Hide(); GameTooltip:Hide() end)
     b:SetScript("OnClick", function(_, button)
@@ -312,11 +383,14 @@ local function Row(i)
         local who, item = b.who, items[now or 0]
         if button == "RightButton" then
             local list = {}
-            for _, k in ipairs({ { "ranged", "РДД" }, { "melee", "МДД" }, { "heal", "Хіл" }, { "tank", "Танк, не показувати" }, { nil, "Визначати самому" } }) do
+            if Out(who) then list[1] = { "Знову ролить", function() db.out[who] = nil; Draw() end }
+            else list[1] = { "Не ролить нічого (цей рейд)", function() db.out[who] = time(); Draw() end } end
+            for _, k in ipairs({ { "ranged", "РДД" }, { "melee", "МДД" }, { "heal", "Хіл" }, { "tank", "Танк, без топу" }, { nil, "Визначати самому" } }) do
                 local id, text = k[1], k[2]
                 list[#list + 1] = { text, function() db.kinds[who] = id; Draw() end }
             end
             A.Menu(b, who, list)
+        elseif Out(who) then db.out[who] = nil; Draw()
         elseif item then
             Owned(item.name)[who] = not b.has
             Draw()
@@ -335,30 +409,42 @@ function Draw()
         local c, it = box.cells[i], items[i]
         if it then c.icon:SetTexture(it.icon); c:SetEdge(i == now and C.brass or C.black); c.icon:SetAlpha(i == now and 1 or 0.55); c:Show() else c:Hide() end
     end
-    box.name:SetText(item and item.link or "Перетягни сюди триньку")
-    box.name:ClearAllPoints()
-    local y
-    if #items > 0 then box.name:SetPoint("TOPLEFT", 10, -84); y = -102 else box.name:SetPoint("TOPLEFT", 10, -56); y = -74 end
-    local n = 0
-    local function Line(text, val, who, class, has)
-        n = n + 1
-        local b = Row(n)
-        b.who, b.has = who, has
-        b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4, y); b:SetPoint("TOPRIGHT", -4, y)
-        b.name:SetText(text); b.val:SetText(val or "")
-        if has then b.name:SetTextColor(0.42, 0.45, 0.52) elseif class then b.name:SetTextColor(A.ClassColor(class)) else b.name:SetTextColor(unpack(C.brass)) end
-        b:Show()
-        y = y - (who and 17 or 19)
+    box.more:ClearAllPoints(); box.more:SetPoint("TOPLEFT", 10 + #items * 27, -52)
+    box.name:SetText(item and item.link or "Обери триньку: + або перетягни")
+    box.list:On(box.roster);
+    if box.roster then box.all:Show(); box.none:Show() else box.all:Hide(); box.none:Hide() end
+
+    local lines = {}
+    local function Line(...) lines[#lines + 1] = { ... } end
+    if box.roster then
+        local all, t = Roster(m), item and Owned(item.name) or {}
+        for _, k in ipairs(ROLES) do if #all[k[1]] > 0 then
+            Line(k[2], #all[k[1]])
+            for _, r in ipairs(all[k[1]]) do Line(r.name, Out(r.name) and "не ролить" or t[r.name] and "має" or "", r.name, r.class, Out(r.name) or t[r.name]) end
+        end end
+    else
+        for _, k in ipairs(KINDS) do if db[k[1]] then
+            local take, skip = Choose(tops[k[1]], item)
+            Line(k[2], #take == 0 and "нікого")
+            for i, r in ipairs(take) do Line(i .. ". " .. r.name, A.Short(math.floor(r.value)), r.name, r.class) end
+            if #skip > 3 then Line("не ролять", #skip); skip = {} end -- поіменно вони в «Увесь рейд»
+            for _, r in ipairs(skip) do Line(r.name, Out(r.name) and "не ролить" or "має", r.name, r.class, true) end
+        end end
     end
-    for _, k in ipairs(KINDS) do if db[k[1]] then
-        local take, skip = Choose(tops[k[1]], item)
-        Line(k[2], #take == 0 and "нікого")
-        for i, r in ipairs(take) do Line(i .. ". " .. r.name, A.Short(math.floor(r.value)), r.name, r.class) end
-        for _, r in ipairs(skip) do Line(r.name, "має", r.name, r.class, true) end
-        y = y - 3
-    end end
-    for i = n + 1, #box.rows do box.rows[i]:Hide() end
-    box:SetHeight(-y + 32)
+    -- великий рейд - двома стовпчиками
+    local cols = #lines > 20 and 2 or 1
+    local per, top, low = math.ceil(#lines / cols), box.roster and -126 or -102, 0
+    for n, v in ipairs(lines) do
+        local b, col, y = Row(n), math.floor((n - 1) / per), top - ((n - 1) % per) * 18
+        b.who, b.has = v[3], v[5]
+        b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4 + col * 206, y); b:SetWidth(202)
+        b.name:SetText(v[1]); b.val:SetText(v[2] or "")
+        if v[5] then b.name:SetTextColor(0.42, 0.45, 0.52) elseif v[1] == "не ролять" then b.name:SetTextColor(unpack(C.mute)) elseif v[4] then b.name:SetTextColor(A.ClassColor(v[4])) else b.name:SetTextColor(unpack(C.brass)) end
+        b:Show()
+        low = math.min(low, y - 18)
+    end
+    for i = #lines + 1, #box.rows do box.rows[i]:Hide() end
+    box:SetWidth(4 + cols * 206); box:SetHeight(-(#lines > 0 and low or top) + 58)
 end
 
 local function Create()
@@ -380,7 +466,7 @@ local function Create()
     local t = A.Text(box, 13, C.brass, "LEFT", true)
     t:SetPoint("TOPLEFT", 10, -8); t:SetText("Триньки")
     A.Button(box, 18, 18, "x", function() box.wanted = nil; box:Hide(); if db.window == "always" then db.window = "off" end end, "Закрити", "Повернути: /ai, «Топи й триньки», або /trinket."):SetPoint("TOPRIGHT", -5, -5)
-    box.name = A.Text(box, 12, C.mute); box.name:SetWidth(190); box.name:SetHeight(14)
+    box.name = A.Text(box, 12, C.mute); box.name:SetWidth(190); box.name:SetHeight(14); box.name:SetPoint("TOPLEFT", 10, -82)
     box.rows, box.cells = {}, {}
     box.measure = A.Button(box, 190, 20, "", function(self) A.MeasureMenu(self) end, "По чому рахувати топ", "Обери вбитого боса: топ по ньому запам'ятається, і наступні бої його не змінять. Надалі після перемоги над цим босом замір стане сам. У кожного рейду свій бос.")
     box.measure:SetPoint("TOPLEFT", 10, -27)
@@ -388,19 +474,19 @@ local function Create()
         local kind, _, link = GetCursorInfo()
         if kind ~= "item" then return end
         ClearCursor()
-        if not Add(link) then A.Print("це не епічна тринька.") end
+        if not Add(link, false, true) then A.Print("це не епічна тринька.") end
     end
     box:SetScript("OnReceiveDrag", Drop); box:SetScript("OnMouseUp", Drop)
     for i = 1, 6 do
         local c = CreateFrame("Button", nil, box)
-        c:SetWidth(26); c:SetHeight(26); c:SetPoint("TOPLEFT", 10 + (i - 1) * 32, -52)
+        c:SetWidth(24); c:SetHeight(24); c:SetPoint("TOPLEFT", 10 + (i - 1) * 27, -52)
         c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetAllPoints(); A.Crop(c.icon)
         A.Edge(c, C.black, 1, 1, "OVERLAY")
         c:RegisterForClicks("AnyUp")
         c:SetScript("OnReceiveDrag", Drop)
         c:SetScript("OnClick", function(_, b)
             if GetCursorInfo() == "item" then Drop()
-            elseif b == "RightButton" then tremove(items, i); now = #items > 0 and math.min(now or 1, #items) or nil; GameTooltip:Hide(); Draw()
+            elseif b == "RightButton" then tremove(items, i); Save(); now = #items > 0 and math.min(now or 1, #items) or nil; GameTooltip:Hide(); Draw()
             elseif IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(items[i].link)
             else Select(i) end
         end)
@@ -408,17 +494,35 @@ local function Create()
         c:SetScript("OnLeave", function() GameTooltip:Hide() end)
         box.cells[i] = c
     end
+    box.more = A.Button(box, 24, 24, "+", PlanMenu, "Обрати триньку заздалегідь", "Триньки з Рубінового святилища й Цитаделі. Іншу перетягни у вікно. Обране лишається й після виходу з гри, прибрати - правою кнопкою.")
+    box.all = A.Button(box, 93, 20, "Мають усі", function() MarkAll(true) end, "Мають усі", "Прибирає весь рейд із розіграшу цієї триньки. Далі клікни тих, кому вона потрібна.")
+    box.all:SetPoint("TOPLEFT", 10, -100)
+    box.none = A.Button(box, 93, 20, "Скинути", function() MarkAll(nil) end, "Скинути", "Знімає відмітки цієї триньки з усього рейду.")
+    box.none:SetPoint("TOPLEFT", 107, -100)
+    box.list = A.Button(box, 190, 20, "Увесь рейд", function() box.roster = not box.roster; Draw() end, "Увесь рейд", "Показує всіх, навіть до першого бою: відміть, хто вже має триньку, і постав роль тому, хто в іншому спеку. Ще клік - назад до топу.")
+    box.list:SetPoint("BOTTOMLEFT", 10, 31)
     A.Button(box, 190, 20, "Оголосити в рейд", Announce, "Оголосити", "Пише, хто ролить обрану триньку: перші з кожної ролі, хто її ще не має."):SetPoint("BOTTOMLEFT", 10, 7)
     local wait, peek = 1, 0
     box:SetScript("OnUpdate", function(_, dt)
         wait, peek = wait + dt, peek + dt
         if peek > 1.6 then peek = 0; Look() end
-        if wait > 1 then wait = 0; Draw() end
+        if wait > 1 then
+            wait = 0
+            for id, at in pairs(asking) do if Add("item:" .. id, false, true) or GetTime() - at > 10 then asking[id] = nil break end end
+            Draw()
+        end
     end)
     box:SetScript("OnShow", function() wait = 1 end)
 end
 
 Redraw = function() Draw(); if Skada and Skada.UpdateDisplay then Skada:UpdateDisplay(true) end end
+
+function A.OpenTrinkets(roster)
+    if not box then return end
+    box.wanted, box.roster = true, roster
+    if db.window == "off" then db.window = "loot" end
+    box:Show(); Draw()
+end
 
 function A.RefreshTops()
     if not box then return end
@@ -435,13 +539,13 @@ A:Module("tops", {
         { key = "ranged", type = "switch", text = "РДД", default = true, apply = "RefreshTops" },
         { key = "melee", type = "switch", text = "МДД", default = true, apply = "RefreshTops" },
         { key = "heal", type = "switch", text = "Хіли", default = true, apply = "RefreshTops" },
-        { key = "owned", default = {} }, { key = "kinds", default = {} }, { key = "fixed", default = {} }, { key = "auto", default = {} },
+        { key = "owned", default = {} }, { key = "kinds", default = {} }, { key = "fixed", default = {} }, { key = "auto", default = {} }, { key = "items", default = {} }, { key = "out", default = {} },
     },
     Page = function(p, y, w)
         local t = A.Text(p, 12, C.mute)
         t:SetPoint("TOPLEFT", 0, y); t:SetWidth(w)
         t:SetText("Замір: клікни «Замір» у вікні триньок або вкладку «Топи» правою кнопкою й обери вбитого боса. Топ по ньому не зміниться від наступних боїв, а після перемоги над цим босом іншого разу оновиться сам. У Рубіновому святилищі генерал уже обраний.\n\nХто вже має триньку, вікно дізнається саме: зі здобичі в чаті, з огляду сусідів поза боєм і від гравців, у кого теж Amdir Interface. Решту відміть кліком по імені, тоді на його місце стане наступний.")
-        A.Button(p, 239, 26, "Забути, хто що має", function() wipe(db.owned); wipe(looked); wipe(asked); Draw() end, "Забути, хто що має", "Очищає відмітки про триньки в усіх гравців."):SetPoint("TOPLEFT", 0, y - 116)
+        A.Button(p, 239, 26, "Забути, хто що має", function() wipe(db.owned); wipe(db.out); wipe(looked); wipe(asked); Draw() end, "Забути, хто що має", "Очищає відмітки про триньки в усіх гравців."):SetPoint("TOPLEFT", 0, y - 116)
     end,
     Enable = function(_, d)
         db = d
@@ -449,6 +553,9 @@ A:Module("tops", {
         A.TopsMode()
         Create()
         for k, m in pairs(db.fixed) do if type(m) ~= "table" or time() - (m.at or 0) > HOLD then db.fixed[k] = nil end end
+        for n, at in pairs(db.out) do if time() - at > HOLD then db.out[n] = nil end end
+        for i, it in ipairs(db.items) do items[i] = it end
+        now = #items > 0 and 1 or nil
         LibStub("AceEvent-3.0").RegisterMessage("AmdirInterfaceTops", "COMBAT_BOSS_DEFEATED", Defeated)
         A:On("COMBAT_LOG_EVENT_UNFILTERED", Died)
         A:On("LOOT_OPENED", function() for i = 1, GetNumLootItems() do local l = GetLootSlotLink(i); if l then Add(l, true) end end end)
@@ -482,5 +589,5 @@ A:Module("tops", {
 SLASH_AMDIRTRINKET1, SLASH_AMDIRTRINKET2 = "/trinket", "/триньки"
 SlashCmdList["AMDIRTRINKET"] = function()
     if not box then A.Print("потрібні ввімкнені «Лічильник» і «Топи й триньки».") return end
-    if box:IsShown() then box.wanted = nil; box:Hide() else box.wanted = true; if db.window == "off" then db.window = "loot" end box:Show() end
+    if box:IsShown() then box.wanted = nil; box:Hide() else A.OpenTrinkets() end
 end

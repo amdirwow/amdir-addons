@@ -99,7 +99,7 @@ local function Peek(win, tab, owner)
     if tab.id == "tops" and A.MeasureName then
         local name, at = A.MeasureName()
         GameTooltip:AddLine(name and ("Замір: %s, %s"):format(name, at) or "Заміру немає: показано цей бій", 0.84, 0.63, 0.24)
-        GameTooltip:AddLine("Правий клік: зафіксувати топ по босу", 0.93, 0.91, 0.85)
+        GameTooltip:AddLine("Правий клік: рол для топ, замір по босу", 0.93, 0.91, 0.85)
     end
     GameTooltip:AddLine(tab.tip, 0.56, 0.60, 0.68, true)
     GameTooltip:Show()
