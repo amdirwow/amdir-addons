@@ -242,6 +242,8 @@ local function Skills()
     end
     for i = 1, shown do Bar("SkillRankFrame" .. i); Strip(_G["SkillTypeLabel" .. i]) end
     Bar("SkillDetailStatusBar")
+    -- «Усі» рівно над групами, які воно згортає
+    SkillFrameCollapseAllButton:ClearAllPoints(); SkillFrameCollapseAllButton:SetPoint("BOTTOMLEFT", SkillTypeLabel1, "TOPLEFT", 0, 6)
     local drop = SkillDetailStatusBarUnlearnButton -- «Відмовитися від навички»
     if drop then
         Blank(drop); A.Cross(drop)
