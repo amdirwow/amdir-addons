@@ -50,9 +50,8 @@ jobs:
             git push -qf "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" catalog
             cd ..
           fi
-          # Прибрати пакети, яких нема ні в новому, ні в попередньому каталозі (у когось ще відкрите старе вікно).
-          gh release view packages --json assets --jq '.assets[].name' | while read -r n; do
-            grep -qF "/$n" dist/index.tsv previous.tsv 2>/dev/null || gh release delete-asset packages "$n" -y
-          done
+          # Замінені пакети ще тиждень лишаються: у тих, хто в грі, відкритий старий каталог (див. tools/prune.py).
+          gh release view packages --json assets | python3 tools/prune.py dist/index.tsv previous.tsv > stale.txt
+          while read -r n; do gh release delete-asset packages "$n" -y; done < stale.txt
       - name: Підсумок
         run: exit ${{ steps.build.outputs.code }}
