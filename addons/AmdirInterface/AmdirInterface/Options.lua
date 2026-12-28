@@ -42,6 +42,7 @@ local function Window(name, w, h, title)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     A.Panel(f, 0.98)
     A.Shadow(f, 10)
+    f:SetHitRectInsets(-10, -10, -10, -10) -- разом з тінню: інакше клік трохи повз край крутив камеру, а курсор стрибав у центр
     local t = A.Text(f, 22, C.brass, "LEFT", true)
     t:SetPoint("TOPLEFT", 18, -14)
     t:SetText(title)

@@ -117,17 +117,37 @@ local function Track(s)
     if t then t:SetTexture(unpack(C.brass)); t:SetWidth(8); t:SetHeight(14) end
 end
 
+local MENU = { bgFile = A.WHITE, edgeFile = A.WHITE, edgeSize = 1 }
+local function Popup(f)
+    if not f or f.amdirSkin then return end
+    f.amdirSkin = true
+    local function Paint()
+        f:SetBackdrop(MENU)
+        f:SetBackdropColor(C.ink[1], C.ink[2], C.ink[3], 0.97); f:SetBackdropBorderColor(unpack(C.line))
+    end
+    f:HookScript("OnShow", Paint)
+    Paint()
+end
+
 local function Dropdown(f, name)
     if f.amdirSkin then return end
     f.amdirSkin = true
     for _, part in ipairs({ "Left", "Middle", "Right" }) do _G[name .. part]:SetTexture(nil) end
     local b = _G[name .. "Button"]
+    -- Тло малюємо на самому списку: окрема рамка всередині прокрутки лягає поверх тексту й стрілки.
     local bg = CreateFrame("Frame", nil, f)
     f.amdirBox = bg
-    bg:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
     bg:SetPoint("TOPLEFT", _G[name .. "Left"], "TOPLEFT", 17, -19); bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
-    A.Fill(bg, "BACKGROUND", C.panel):SetAllPoints()
-    A.Edge(bg)
+    local rim, fill = A.Fill(f, "BACKGROUND", C.line), A.Fill(f, "BORDER", C.panel)
+    rim:SetAllPoints(bg)
+    local px = A.Px(f)
+    fill:SetPoint("TOPLEFT", bg, px, -px); fill:SetPoint("BOTTOMRIGHT", bg, -px, px)
+    bg.SetEdge = function(_, c) rim:SetTexture(c[1], c[2], c[3], 1) end
+    -- клікається все поле, а не лише стрілка
+    local function Reach(_, w) b:SetHitRectInsets(math.min(0, b:GetWidth() - (w or bg:GetWidth())), 0, 0, 0) end
+    bg:SetScript("OnSizeChanged", Reach)
+    Reach()
+    if f.obj and f.obj.pullout then b:HookScript("OnClick", function() if f.obj.pullout then Popup(f.obj.pullout.frame) end end) end
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do local t = b[get](b); if t then t:SetTexture(nil); t:SetAlpha(0) end end
     local v = A.Text(b, 11, C.brass, "CENTER")
     v:SetPoint("CENTER"); v:SetText("v")
@@ -190,17 +210,6 @@ local function Window(f, l, t, r, b, title)
     if title then title:SetFont(A.TITLE, 16); title:SetTextColor(unpack(C.brass)); title:ClearAllPoints(); title:SetPoint("TOP", f, "TOP", 0, t - 8) end
 end
 
-local MENU = { bgFile = A.WHITE, edgeFile = A.WHITE, edgeSize = 1 }
-local function Popup(f)
-    if not f or f.amdirSkin then return end
-    f.amdirSkin = true
-    local function Paint()
-        f:SetBackdrop(MENU)
-        f:SetBackdropColor(C.ink[1], C.ink[2], C.ink[3], 0.97); f:SetBackdropBorderColor(unpack(C.line))
-    end
-    f:HookScript("OnShow", Paint)
-    Paint()
-end
 local function Lists()
     for i = 1, UIDROPDOWNMENU_MAXLEVELS do Popup(_G["DropDownList" .. i .. "Backdrop"]); Popup(_G["DropDownList" .. i .. "MenuBackdrop"]) end
 end
