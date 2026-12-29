@@ -83,6 +83,15 @@ local function Slot(b)
     Quality(b)
 end
 
+-- Чи характеристики досі на ігровому місці. Деякі аддони переносять їх убік від моделі ще до нас: повернувши назад лише
+-- лівий стовпчик, ми лишали в них порожні «Основні».
+local function StatsAtHome()
+    local row, home = PlayerStatFrameLeft1, CharacterAttributesFrame
+    local x, y, hx, hy = row:GetLeft(), row:GetTop(), home:GetLeft(), home:GetTop()
+    if not (x and y and hx and hy) then return true end
+    return math.abs(x - hx) < 14 and math.abs(y - hy) < 14
+end
+
 local function Doll()
     A.BareFrame(PaperDollFrame)
     Bed(PaperDollFrame, 63, -80, 300, -265)
@@ -90,13 +99,15 @@ local function Doll()
         Off(_G["PlayerStat" .. side .. "Top"], _G["PlayerStat" .. side .. "Middle"], _G["PlayerStat" .. side .. "Bottom"])
         for i = 1, 6 do _G["PlayerStatFrame" .. side .. i .. "Label"]:SetTextColor(unpack(C.mute)) end
     end
-    Bed(PaperDollFrame, 63, -289, 179, -377); Bed(PaperDollFrame, 184, -289, 300, -377)
+    if StatsAtHome() then
+        Bed(PaperDollFrame, 63, -289, 179, -377); Bed(PaperDollFrame, 184, -289, 300, -377)
+        PlayerStatFrameLeft1:SetPoint("TOPLEFT", CharacterAttributesFrame, 2, -3)
+    end
     for _, s in ipairs(SLOTS) do Slot(_G["Character" .. s .. "Slot"]) end
     hooksecurefunc("PaperDollItemSlotButton_Update", Quality)
     -- верх карток і слотів на одній лінії, над ними лишається повітря для звання
     CharacterHeadSlot:SetPoint("TOPLEFT", PaperDollFrame, 21, -80); CharacterHandsSlot:SetPoint("TOPLEFT", PaperDollFrame, 305, -80)
     CharacterModelFrame:SetPoint("TOPLEFT", PaperDollFrame, 65, -82); CharacterModelFrame:SetHeight(211)
-    PlayerStatFrameLeft1:SetPoint("TOPLEFT", CharacterAttributesFrame, 2, -3)
     GearManagerToggleButton:ClearAllPoints(); GearManagerToggleButton:SetPoint("CENTER", f, "TOPLEFT", 324, -60)
     CharacterResistanceFrame:SetPoint("TOPRIGHT", PaperDollFrame, "TOPLEFT", 298, -84)
 
