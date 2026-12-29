@@ -185,19 +185,33 @@ local function List(name)
     if s then A.Strip(s) end
 end
 
-local function Tab(b)
-    if not b or b.amdirSkin then return end
-    b.amdirSkin = true
-    b:SetHitRectInsets(0, 0, -3, -3) -- намальована трохи нижче за місце кліку
-    local n = b:GetName()
-    for _, r in ipairs({ b:GetRegions() }) do
-        local rn = r:GetName() or ""
-        if r:IsObjectType("Texture") then
-            if rn:find("Disabled$") then r:SetTexture(C.brass[1], C.brass[2], C.brass[3], 0.22) -- видно лише на вибраній
-            elseif rn == n .. "Left" or rn == n .. "Middle" or rn == n .. "Right" then r:SetTexture(C.raised[1], C.raised[2], C.raised[3], 0.9)
-            else r:SetTexture(nil); r:SetAlpha(0) end
+-- Вкладки вікна: однакові прямокутники, вибрана - латунна. Ігрові текстури вибраної вкладки нижчі за неї саму
+-- й лягали на список під нею.
+local function TabRow(f, tabs, w, h)
+    for _, b in ipairs(tabs) do
+        A.Strip(b)
+        b.amdirSkin = true
+        b.fill = A.Fill(b, "BACKGROUND", C.raised); b.fill:SetAllPoints()
+        A.Edge(b)
+    end
+    local function Paint()
+        local at = PanelTemplates_GetSelectedTab(f)
+        for i, b in ipairs(tabs) do
+            local on, t = at == i, _G[b:GetName() .. "Text"]
+            b:SetWidth(w); b:SetHeight(h)
+            t:ClearAllPoints(); t:SetPoint("CENTER"); t:SetWidth(w - 8); t:SetHeight(14)
+            b.fill:SetTexture(on and 0.26 or C.raised[1], on and 0.21 or C.raised[2], on and 0.11 or C.raised[3], 1)
+            b:SetEdge(on and C.brass or C.line)
         end
     end
+    for _, b in ipairs(tabs) do
+        b:HookScript("OnEnter", function() b:SetEdge(C.brass) end)
+        b:HookScript("OnLeave", Paint)
+        b:HookScript("OnShow", Paint) -- гра міряє ширину вкладки за написом щоразу, як показує її
+    end
+    hooksecurefunc("PanelTemplates_UpdateTabs", function(who) if who == f then Paint() end end)
+    f:HookScript("OnShow", Paint)
+    Paint()
 end
 
 -- Вікно з власним тлом: l, t, r, b - відступи справжніх країв від рамки.
@@ -233,30 +247,10 @@ local LATER = {
         MacroFrameText.amdirSkin = true
         Inside(f, true)
 
-        -- вкладки: однакові прямокутники, вибрана - латунна
         local tabs = { MacroFrameTab1, MacroFrameTab2 }
-        for i, b in ipairs(tabs) do
-            A.Strip(b)
-            b.amdirSkin = true
-            b.fill = A.Fill(b, "BACKGROUND", C.raised); b.fill:SetAllPoints()
-            A.Edge(b)
-            b:ClearAllPoints()
-            if i == 1 then b:SetPoint("TOPLEFT", f, 24, -46) else b:SetPoint("LEFT", tabs[1], "RIGHT", 6, 0) end
-            local t = _G[b:GetName() .. "Text"]
-            t:ClearAllPoints(); t:SetPoint("CENTER")
-            b:HookScript("OnEnter", function() b:SetEdge(C.brass) end)
-            b:HookScript("OnLeave", function() b:Paint() end)
-            function b:Paint()
-                local on = PanelTemplates_GetSelectedTab(f) == i
-                self:SetWidth(154); self:SetHeight(24); t:SetWidth(146); t:SetHeight(14)
-                self.fill:SetTexture(on and 0.26 or C.raised[1], on and 0.21 or C.raised[2], on and 0.11 or C.raised[3], 1)
-                self:SetEdge(on and C.brass or C.line)
-            end
-        end
-        local function Tabs() for _, b in ipairs(tabs) do b:Paint() end end
-        hooksecurefunc("PanelTemplates_UpdateTabs", function(who) if who == f then Tabs() end end)
-        f:HookScript("OnShow", Tabs)
-        Tabs()
+        MacroFrameTab1:ClearAllPoints(); MacroFrameTab1:SetPoint("TOPLEFT", f, 24, -46)
+        MacroFrameTab2:ClearAllPoints(); MacroFrameTab2:SetPoint("LEFT", MacroFrameTab1, "RIGHT", 6, 0)
+        TabRow(f, tabs, 154, 24)
 
         local function Slot(b)
             if not b or b.amdirSlot then return end
@@ -322,8 +316,13 @@ function A.SkinOptions()
         if f then
             Window(f, 4, -2, -4, 6, _G[name .. "HeaderText"])
             List(name .. "Categories"); List(name .. "AddOns"); List(name .. "CategoryFrame")
-            Tab(_G[name .. "Tab1"]); Tab(_G[name .. "Tab2"])
-            if _G[name .. "Tab2"] then _G[name .. "Tab2"]:ClearAllPoints(); _G[name .. "Tab2"]:SetPoint("TOPLEFT", _G[name .. "Tab1"], "TOPRIGHT", 3, 0) end
+            local one, two, side = _G[name .. "Tab1"], _G[name .. "Tab2"], _G[name .. "Categories"]
+            if one and two and side then
+                -- тло списку відступає на 2 від його рамки; вкладки ділять його ширину навпіл і стоять над ним
+                one:ClearAllPoints(); one:SetPoint("BOTTOMLEFT", side, "TOPLEFT", 2, 1)
+                two:ClearAllPoints(); two:SetPoint("LEFT", one, "RIGHT", 4, 0)
+                TabRow(f, { one, two }, (side:GetWidth() - 8) / 2, 22)
+            end
             local def = _G[name .. "Defaults"]
             if def then def:SetWidth(math.max(def:GetWidth(), def:GetTextWidth() + 20)) end
             local box = _G[name .. "PanelContainer"]
