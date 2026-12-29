@@ -3,6 +3,7 @@
 ## Notes: Лічильник бою Skada у складі Amdir Interface. Вмикається в /ai, Лічильник.
 ## Author: Kader (bkader#5341)
 ## Version: 1.8.87
+## X-Date: 2024-03-23 @ 11:22 |cff808080UTC|r
 ## X-Credits: Zarnivoop
 ## X-License: MIT/X
 ## LoadOnDemand: 1

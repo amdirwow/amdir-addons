@@ -32,12 +32,14 @@ for d, _, files in os.walk(DST):
 toc = open(os.path.join(DST, "Skada.toc"), encoding="utf-8").read()
 os.remove(os.path.join(DST, "Skada.toc"))
 version = re.search(r"## Version: (\S+)", toc)[1]
+date = re.search(r"## X-Date: (.+)", toc)[1].strip()  # без неї падають налаштування Skada в «Інтерфейс» і /skada version
 body = toc[toc.index("Libs\\Load.xml"):]
 open(os.path.join(DST, NAME + ".toc"), "w", encoding="utf-8").write(f"""## Interface: 30300
 ## Title: Amdir Interface: лічильник
 ## Notes: Лічильник бою Skada у складі Amdir Interface. Вмикається в /ai, Лічильник.
 ## Author: Kader (bkader#5341)
 ## Version: {version}
+## X-Date: {date}
 ## X-Credits: Zarnivoop
 ## X-License: MIT/X
 ## LoadOnDemand: 1
