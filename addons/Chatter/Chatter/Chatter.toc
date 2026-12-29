@@ -4,7 +4,7 @@
 ## Author: Antiarc
 ## OptionalDeps: Ace3, LibSharedMedia-3.0, LibSink-2.0
 ## X-Category: Chat/Communication
-## Version: 1.0
+## Version: 1.0-amdir1
 ## SavedVariables: ChatterDB
 ## X-Curse-Packaged-Version: v1.2.9-1-g9b3f993
 ## X-Curse-Project-Name: Chatter
